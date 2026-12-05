@@ -8,6 +8,7 @@ import { STARTER_LINE, fitsWith } from '~/utils/item-groups'
 import { STANDS_OUT, answerTo } from '~/utils/jev-needs'
 import { buysBoots } from '~/utils/sources/model'
 import { poolMeasure, sameGames } from '~/utils/sources/combined'
+import { QUEST_LINE, isQuestReward } from '~/utils/support-quest'
 
 /**
  * The Jev matchup page's build, its structure: every choice of a build — rune
@@ -98,9 +99,9 @@ export function plainAbility(text: string | undefined, max: number): string {
 const chosen = (id: number) => !isBoots(id) && !STARTER_LINE.has(id)
 const pathOf = (core: ItemOption) => core.itemIds.filter(chosen)
 
-/** Six item slots; the starting item that grows by itself (a support's World Atlas, a jungle pet) keeps one. */
+/** Six item slots; only a support quest item keeps a slot permanently (jungle pets hatch and free their slot). */
 export const INVENTORY = 6
-export const roomFor = (starter: number[]) => INVENTORY - (starter.some(id => STARTER_LINE.has(id)) ? 1 : 0)
+export const roomFor = (starter: number[]) => INVENTORY - (starter.some(id => QUEST_LINE.has(id) || isQuestReward(id)) ? 1 : 0)
 
 /** The support item: World Atlas, which every support starts with (`STARTER_LINE`). */
 export const WORLD_ATLAS = 3865
@@ -371,7 +372,8 @@ export function coreSlot(options: BuildOptions, index: number, chosen: number[],
   }
   if (!at.size) return null
   const total = [...at.values()].reduce((sum, entry) => sum + entry.games, 0)
-  const measuredHere = reliable(withOwed([...at].map(([id, entry]) => ({ itemIds: [id], games: entry.games, winRate: entry.games ? entry.wins / entry.games : 0, pickRate: total ? entry.games / total : 0 })), owed, chosen)).slice(0, 4)
+  const own = reliable([...at].map(([id, entry]) => ({ itemIds: [id], games: entry.games, winRate: entry.games ? entry.wins / entry.games : 0, pickRate: total ? entry.games / total : 0 })))
+  const measuredHere = withOwed(own, owed, chosen).slice(0, 4)
   const answers = due?.needs.length ? draftAnswers(measuredHere, chosen, due, due.needs.length, true) : []
   return { name: `item${index + 1}`, kind: 'item', lane: index === 0, place: index + 1, options: itemOptions([...measuredHere, ...answers.map(option => ({ ...option, situational: true as const }))], names) }
 }
@@ -388,7 +390,7 @@ function withOwed(measured: ItemOption[], owed: ItemOption[], held: number[]): I
     const id = option.itemIds[0]!
     if ((byId.get(id)?.games ?? -1) < option.games) byId.set(id, option)
   }
-  return [...byId.values()]
+  return [...byId.values()].sort((a, b) => b.games - a.games)
 }
 
 /** The measured core whose path shares the most items with `chosen`, the most played on a tie: whose follow-ups come next. */
@@ -444,12 +446,13 @@ export function situationalPool(options: BuildOptions, completed: (id: number) =
  * 152,972 on Blitz, 51.31 % and 51.38 % —; one only Blitz measured joins as
  * it is.
  */
-export function statsPool(stats: Map<number, ItemStat>, measuredItems: ItemOption[], completed: (id: number) => boolean): ItemOption[] {
+export function statsPool(stats: Map<number, ItemStat>, measuredItems: ItemOption[], completed: (id: number) => boolean, laneGames = 0): ItemOption[] {
   const pool = new Map(measuredItems.map(option => [option.itemIds[0]!, option]))
   for (const [id, stat] of stats) {
     if (!completed(id) || !chosen(id)) continue
     const known = pool.get(id)
-    pool.set(id, known ? { ...poolMeasure([known, statOption(id, stat)]), itemIds: [id], pickRate: known.pickRate } : statOption(id, stat))
+    const blitz = { ...statOption(id, stat), pickRate: laneGames > 0 ? Math.min(1, stat.games / laneGames) : 0 }
+    pool.set(id, known ? { ...poolMeasure([known, blitz]), itemIds: [id], pickRate: known.pickRate } : blitz)
   }
   return [...pool.values()]
 }
@@ -459,13 +462,14 @@ export function statsPool(stats: Map<number, ItemStat>, measuredItems: ItemOptio
  * build (`fitsWith`: not held, no limited group full — one Lifeline item, one
  * Last Whisper item), plus the draft's answers.
  */
-export function laterSlot(options: BuildOptions, core: ItemOption | null, slot: number, held: number[], names: Names, situational?: Situational, owed: ItemOption[] = []): JevSlot | null {
+export function laterSlot(options: BuildOptions, core: ItemOption | null, slot: number, held: number[], names: Names, situational?: Situational, owed: ItemOption[] = [], place = slot): JevSlot | null {
   const group = options.followUps(core).find(entry => entry.slot === slot)
   if (!group) return null
-  const measuredHere = reliable(withOwed(group.options.filter(option => option.itemIds.every(id => chosen(id) && fitsWith(id, held))), owed, held)).slice(0, 4)
+  const own = reliable(group.options.filter(option => option.itemIds.every(id => chosen(id) && fitsWith(id, held))))
+  const measuredHere = withOwed(own, owed, held).slice(0, 4)
   const open = withSituational(measuredHere, held, situational)
   if (!open.length) return null
-  return { name: `item${slot}`, kind: 'item', lane: false, place: slot, options: itemOptions(open, names) }
+  return { name: `item${slot}`, kind: 'item', lane: false, place, options: itemOptions(open, names) }
 }
 
 /** The later slots measured after `core`, in order. */

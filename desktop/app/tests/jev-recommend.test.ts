@@ -207,6 +207,10 @@ describe('statistics', () => {
     const onPath = addedWinProbability({ ...ie, slotWpa: 0.00742, slotGames: 4943, pathWpa: 0.01195, pathGames: 2319 })!
     expect(onPath).toBeLessThan(atSlot)
     expect(onPath).toBeGreaterThan(0.01195)
+    // Snapshot drift when slotGames ≈ wpaGames must not explode residual WPA.
+    const drifted = addedWinProbability(option('o3', [3031], { wpa: 0.02, wpaGames: 10001, slotWpa: 0.015, slotGames: 10000 }))!
+    expect(drifted).toBeGreaterThan(0)
+    expect(drifted).toBeLessThan(0.03)
   })
 
   it('compares a slot\'s items as measured at that place (Jinx\'s second item after Kraken Slayer)', () => {
@@ -236,6 +240,22 @@ describe('statistics', () => {
   it('leaves WPA out of a slot where an option was not measured on it', () => {
     expect(slotWpa([option('o0', [3047], { wpa: -0.059 }), option('o1', [3111])])).toBeNull()
   })
+
+  it('shrinks WPA differences once (not twice) so a proven +3% edge over 3,000 games and a −2.5% shortfall over 1,000 games are read accurately', () => {
+    const standard = option('o0', [1], { games: 20000, pickRate: 0.6, wpa: 0, wpaGames: 20000 })
+    const strong = option('o1', [2], { games: 3000, pickRate: 0.1, wpa: 0.03, wpaGames: 3000 })
+    const bad = option('o2', [3], { games: 1000, pickRate: 0.05, wpa: -0.025, wpaGames: 1000 })
+    const slot: JevSlot = { name: 'item2', kind: 'item', lane: false, place: 2, options: [standard, strong, bad] }
+    const ranked = rankSlot(slot, { team: needs({}), lane: needs({}), itemReads: new Map(), tags, fits: {}, urgency: null })
+    expect(ranked.pick.key).toBe('o1')
+    expect(ranked.reason?.kind).toBe('proven')
+    // −2.5% over 1,000 games has posterior mean −1.15% (< DEVIATE.worse = −1.0%), so it is blocked even with a draft reason.
+    const badReason = rankSlot(
+      { name: 'item2', kind: 'item', lane: false, place: 2, options: [standard, { ...bad, itemIds: [3165] }] },
+      { team: needs({ heal: 1 }), lane: needs({ heal: 1 }), itemReads: new Map([[3165, item({ antiHeal: 1, kit: 1 })]]), tags, fits: {}, urgency: null },
+    )
+    expect(badReason.pick.key).toBe('o0')
+  })
 })
 
 describe('rankSlot', () => {
@@ -249,6 +269,11 @@ describe('rankSlot', () => {
     const owed = rankSlot(slot, { ...context(physical, reads), owed: [3031] })
     expect(owed.pick.itemIds).toEqual([3031])
     expect(owed.reason).toBeUndefined()
+    // Never force an owed item that is a misfit against this draft.
+    const armorMisfitSlot: JevSlot = { name: 'item4', kind: 'item', lane: false, place: 3, options: [option('o0', [3075], { games: 30000 }), option('o1', [3065], { games: 5000 })] }
+    const misfitTags = (id: number) => (id === 3075 ? ['Armor', 'Health'] : tags(id))
+    const magicTeam = needs({ physical: 0.1, magic: 0.9 })
+    expect(rankSlot(armorMisfitSlot, { ...context(magicTeam), tags: misfitTags, owed: [3075] }).pick.itemIds).toEqual([3065])
   })
 
   it('takes Plated Steelcaps over Mercury\'s Treads against Darius, the statistics even', () => {
@@ -458,6 +483,11 @@ describe('itemSetOf', () => {
       bootsAt: 1,
       places: [{ place: 1, items: [6692, 3161] }, { place: 2, items: [3071, 6333, 3156] }],
     })
+    // Misfits and mutually exclusive items (e.g. Maw 3156 when Sterak's 3053 is in core) are omitted from situational.
+    const withMisfit = [
+      { slot: later, pick: later.options[0]!, standard: later.options[0]!, scored: { o0: { total: 0.62, parts: {}, answers: [], misfit: false }, o1: { total: 0.4, parts: {}, answers: [], misfit: false }, o2: { total: 0.58, parts: {}, answers: [], misfit: true } } },
+    ]
+    expect(itemSetOf(withMisfit, { ...build, order: [6692, 3047, 3053, 3071] }).situational).toEqual([])
   })
 
   it('offers at each place the slot\'s other options as the board lists them: no misfit, none barely seen, none bought before, three at most', () => {

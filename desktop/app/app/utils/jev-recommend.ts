@@ -3,6 +3,7 @@ import type { Answer, Needs, Resist } from '~/utils/jev-needs'
 import type { JevOption, JevSlot, LaidBuild, SlotKind } from '~/utils/jev-build'
 import type { ItemSetBuild, PlaceItemBlock } from '~/utils/item-set'
 import { MIN_GAMES } from '~/utils/jev-build'
+import { fitsWith } from '~/utils/item-groups'
 import { PLACE_ALTERNATIVES } from '~/utils/item-set'
 import { STANDS_OUT, answerTo, fitOf } from '~/utils/jev-needs'
 import { edgesOf, shareOf, statsPart } from '~/utils/jev-stats'
@@ -303,7 +304,11 @@ export function rankSlot(slot: JevSlot, context: RankContext): RankedSlot {
       // magic burst alike (`RESIST_BURST`).
       const needs = slot.lane ? context.lane : context.team
       const intoBurst = slot.kind === 'boots' && needs.burst >= RESIST_BURST.burst && (['physical', 'magic'] as const).some(resist => needs[resist] >= RESIST_BURST.share && fit.answers.some(answer => answer.need === resist))
-      parts.draft = 0.5 + 0.5 * fit.fit * (intoBurst ? 1 : parts.kit ?? 1)
+      const answersDue = slot.kind !== 'boots' && (context.due ?? []).some(resist => answerTo(fit.answers, resist) >= STANDS_OUT)
+      // When a rule makes a resistance due, a half-suited class guard (e.g. Maw on Zed, kit = 0.5) keeps sqrt(kit)
+      // so its draft fit can carry up to `DEVIATE.due` (−2 pts), while an off-class item (kit ≈ 0.01) still stays near neutral.
+      const kitScale = intoBurst ? 1 : answersDue ? Math.sqrt(parts.kit ?? 1) : (parts.kit ?? 1)
+      parts.draft = 0.5 + 0.5 * fit.fit * kitScale
       answers = fit.answers
       misfit = fit.misfit
       const base = slot.kind === 'boots' ? WEIGHTS.boots : itemWeights(slot.kind === 'quest' ? 1 : slot.place)
@@ -337,7 +342,8 @@ export function rankSlot(slot: JevSlot, context: RankContext): RankedSlot {
   if (!BY_REASON.includes(slot.kind)) return { slot, pick: best(slot.options), standard, scored }
   // An item a slot before gave up leads this one: taken, an answer moves a measured item one place, not out of the
   // build — Jinx's Infinity Edge fourth after Lord Dominik's Regards, not given up again for Guardian Angel and Maw.
-  if (standard.itemIds.some(id => context.owed?.includes(id))) return { slot, pick: standard, standard, scored }
+  // Never force a misfit owed item.
+  if (!scored[standard.key]?.misfit && standard.itemIds.some(id => context.owed?.includes(id))) return { slot, pick: standard, standard, scored }
   const others = slot.options.slice(1)
   const share = shareOf(slot.options)
   const popular = (option: JevOption) => !option.situational && option.games >= MIN_GAMES && share(option) >= POPULAR.share
@@ -415,8 +421,10 @@ export function itemSetOf(ranked: RankedSlot[], build: LaidBuild): ItemSetBuild 
   const at = build.order.findIndex(id => boots.includes(id))
   const offered = ranked
     .filter(entry => entry.slot.kind === 'item')
-    .flatMap(entry => entry.slot.options.map(option => ({ id: option.itemIds[0]!, score: entry.scored[option.key]?.total ?? 0 })))
-    .filter(option => !core.includes(option.id))
+    .flatMap(entry => entry.slot.options
+      .filter(option => !entry.scored[option.key]?.misfit)
+      .map(option => ({ id: option.itemIds[0]!, score: entry.scored[option.key]?.total ?? 0 })))
+    .filter(option => !core.includes(option.id) && fitsWith(option.id, core))
     .sort((a, b) => b.score - a.score)
   return { starter: build.starterItems?.itemIds ?? [], boots, core, situational: [...new Set(offered.map(option => option.id))], bootsAt: at >= 0 ? at : undefined, places: placesOf(ranked, build), questReward: build.questReward?.itemIds }
 }

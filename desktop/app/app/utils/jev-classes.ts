@@ -302,7 +302,7 @@ export const CLASS_PROFILES: Record<Exclude<Subclass, 'Specialist'>, ClassProfil
   // Syndra, Annie, LeBlanc, Veigar, Ahri, Orianna (middle): guard items 4.5 % of second items, 15.1 % of third
   // (Zhonya's 13.8, Banshee's 1.3).
   Burst: {
-    builds: 'Ability power, magic penetration and mana for one burst combo: Luden\'s Echo, Malignance, Shadowflame, Stormsurge, Rabadon\'s Deathcap, Void Staff.',
+    builds: 'Ability power, magic penetration and mana for one burst combo: Luden\'s Companion, Malignance, Shadowflame, Stormsurge, Rabadon\'s Deathcap, Void Staff.',
     never: MAGE_NEVER,
     answers: {
       physical: 'Zhonya\'s Hourglass, often the second or third item',
@@ -333,7 +333,7 @@ export const CLASS_PROFILES: Record<Exclude<Subclass, 'Specialist'>, ClassProfil
   },
   // Xerath, Ziggs, Vel'Koz, Hwei (middle): guard items 6.2 % of second items, 12.0 % of third (Zhonya's 10.7).
   Artillery: {
-    builds: 'Ability power, mana and range to poke from afar: Luden\'s Echo, Blackfire Torch, Shadowflame, Horizon Focus, Rabadon\'s Deathcap.',
+    builds: 'Ability power, mana and range to poke from afar: Luden\'s Companion, Blackfire Torch, Shadowflame, Horizon Focus, Rabadon\'s Deathcap.',
     never: MAGE_NEVER,
     answers: {
       physical: 'Zhonya\'s Hourglass',
@@ -454,7 +454,7 @@ export const CLASS_PROFILES: Record<Exclude<Subclass, 'Specialist'>, ClassProfil
       magic: 'Locket of the Iron Solari',
       burst: 'Locket of the Iron Solari, Redemption, Moonstone Renewer',
       cc: 'Mikael\'s Blessing',
-      heal: 'Chemtech Putrifier',
+      heal: 'Morellonomicon',
     },
     guardFrom: 1,
     guards: 'support',

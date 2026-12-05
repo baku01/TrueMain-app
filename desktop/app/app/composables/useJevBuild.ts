@@ -22,6 +22,7 @@ import { bootsUrgency, dueAt, healCutFits, supportResists, withDraftBoots } from
 import { CLASS_PROFILES, OWN_SHARE, classBuys, isGuard, itemizationOf, subclassOf } from '~/utils/jev-classes'
 import { readItemStats } from '~/utils/blitz/item-stats'
 import { LANE_BASE, laneOptions } from '~/utils/jev-bases'
+import { buysBoots } from '~/utils/sources/model'
 
 export type { JevAnswerStatus as JevStatus } from '~/utils/jev-answers'
 export type { EnemyReading } from '~/composables/useJevEnemies'
@@ -139,7 +140,7 @@ export function useJevBuild(
       const item = items.value[id]
       return !!item && (item.totalGold ?? 0) >= 2000 && !(item.tags ?? []).some(tag => tag === 'Consumable' || tag === 'Trinket')
     }
-    const pool = statsPool(laneStats, situationalPool(options, completed), completed)
+    const pool = statsPool(laneStats, situationalPool(options, completed), completed, options.games)
     // Where the champion's players buy each item: its share of every place's games (`placeShare`), none where no place was measured.
     const shares = Array.from({ length: INVENTORY }, (_, at) => placeShare(options.places?.[at], slotStats[at]))
     const placed = (id: number) => shares.every(share => !share) || shares.some(share => !!share && share(id) >= PLACE_SHARE)
@@ -248,7 +249,7 @@ export function useJevBuild(
     // item's options are one or the other (Kraken Slayer or Hexoptics C44), not both.
     const owed: ItemOption[] = []
     const owe = (entry: RankedSlot) => {
-      if ((entry.slot.place ?? 0) >= 2 && entry.pick !== entry.standard && !entry.standard.situational) owed.push(entry.standard)
+      if ((entry.slot.place ?? 0) >= 2 && entry.pick !== entry.standard && !entry.standard.situational && !entry.scored[entry.standard.key]?.misfit) owed.push(entry.standard)
     }
     for (let index = 0; index < CORE_ITEMS; index++) {
       if (jevCore.length >= roomOf('pick')) break
@@ -266,7 +267,7 @@ export function useJevBuild(
     for (const number of laterSlotNumbers(options, follows)) {
       if (jevCore.length + jevLater.length >= roomOf('pick')) break
       const due = dueNow()
-      const next = laterSlot(options, follows, number, jevHeld(), names, answering(due, draftNeeds(team, due).map(entry => entry.need)), owed)
+      const next = laterSlot(options, follows, number, jevHeld(), names, answering(due, draftNeeds(team, due).map(entry => entry.need)), owed, bought().length + 1)
       const open = next?.options.filter(option => option.itemIds.every(fitsBuild)) ?? []
       if (!next || !open.length) continue
       const [measured] = withItemStats([{ ...next, options: open }], laneStats, versusStats, await placeStats())
@@ -288,8 +289,10 @@ export function useJevBuild(
     // some place of the build in `PLACE_SHARE` of its games (Chempunk Chainsword, 49 of Ashe's 130,000, is not) and that
     // its class buys (`onClass`), a pair of boots in that share of the boots bought.
     const bootsGames = options.boots.reduce((sum, option) => sum + option.games, 0)
-    const boots = [...options.boots, ...(options.situational ?? []).filter(option => isBoots(option.itemIds[0]!) && option.itemIds[0] !== 1001)]
-      .filter(option => option.games >= bootsGames * PLACE_SHARE)
+    const boots = buysBoots(options)
+      ? [...options.boots, ...(options.situational ?? []).filter(option => isBoots(option.itemIds[0]!) && option.itemIds[0] !== 1001)]
+          .filter(option => option.games >= bootsGames * PLACE_SHARE)
+      : []
     const draft = draftOptionals({ candidates: [...pool.filter(option => placed(option.itemIds[0]!) && onClass(option)), ...boots], team, due: assessment.dues, guardFrom: profile.guardFrom, enemies: assessment.readings, reads: itemReads, tags, suits, held: jevHeld() })
 
     return {

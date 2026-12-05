@@ -57,7 +57,9 @@ function nested(levels: { wpa: number, games: number, spread: number }[], root: 
     const inner = levels[index + 1]
     const games = level.games - (inner?.games ?? 0)
     if (games <= 0) return
-    const wpa = inner ? (level.wpa * level.games - inner.wpa * inner.games) / games : level.wpa
+    const raw = inner ? (level.wpa * level.games - inner.wpa * inner.games) / games : level.wpa
+    // Separate CDN snapshots can drift slightly when `inner.games ≈ level.games`; keep residual WPA within valid bounds.
+    const wpa = Math.max(-1, Math.min(1, raw))
     belief = { mean: belief.mean + (wpa - belief.mean) * games / (games + belief.games), games: belief.games + games }
   })
   return belief
@@ -67,16 +69,25 @@ function nested(levels: { wpa: number, games: number, spread: number }[], root: 
  * An option's WPA as the measures of its items show it: on the lane, pulled
  * toward nothing by its games (`PRIOR_GAMES`); at the slot's place of the
  * build, then after the items held before it, each pulled toward the broader
- * (`CONTEXT_GAMES`); and the games of evidence behind it, the pull toward
- * nothing left out — `statsOf` shrinks the comparison itself. Null where
- * Blitz did not measure the option on the lane.
+ * (`CONTEXT_GAMES`); plus the unshrunk hierarchical estimate (`raw`) and the
+ * games of evidence behind it (`games`), the pull toward nothing left out so
+ * `edgesOf` shrinks the comparison once rather than twice. Null where Blitz
+ * did not measure the option on the lane.
  */
-function wpaOf(option: JevOption): Belief | null {
+function wpaOf(option: JevOption): (Belief & { raw: number }) | null {
   if (!known(option.wpa)) return null
   const levels = [{ wpa: option.wpa, games: option.wpaGames ?? 0, spread: PRIOR_GAMES }]
   if (known(option.slotWpa) && option.slotGames) levels.push({ wpa: option.slotWpa, games: option.slotGames, spread: CONTEXT_GAMES.slot })
   if (known(option.pathWpa) && option.pathGames) levels.push({ wpa: option.pathWpa, games: option.pathGames, spread: CONTEXT_GAMES.path })
-  return { mean: nested(levels, { mean: 0, games: Infinity }).mean, games: nested(levels, { mean: 0, games: 0 }).games }
+  const unshrunk = nested(levels, { mean: 0, games: 0 })
+  return { mean: nested(levels, { mean: 0, games: Infinity }).mean, raw: unshrunk.mean, games: unshrunk.games }
+}
+
+/** Unshrunk hierarchical WPA with the matchup deviation applied, fed once into `surely` inside `edgesOf`. */
+function rawAddedWinProbability(option: JevOption): number | null {
+  const own = wpaOf(option)
+  if (!own || !known(option.wpa)) return null
+  return known(option.vsWpa) ? own.raw + (option.vsWpa - option.wpa) * pull(option.vsGames ?? 0) : own.raw
 }
 
 /**
@@ -231,11 +242,15 @@ export function edgesOf(options: JevOption[], kind: 'item' | 'boots' | 'choice' 
   const share = shareOf(options)
   const wpa = slotWpa(options)
   const model = SELECTION[kind]
-  // WPA's own chance: a rate over the games of evidence behind it (`0.25 / games` at most), the difference with the reference's shrunk alike.
+  // WPA's own chance: a rate over the games of evidence behind it (`0.25 / games` at most), shrunk once via `surely`
+  // from the unshrunk hierarchical estimates so the prior is never applied twice.
   const evidence = (option: JevOption) => Math.max(wpaOf(option)?.games || option.games, 1)
   const wpaEdge = (option: JevOption) => {
     if (!wpa || !reference || option === reference) return 0
-    return surely(wpa(option) - wpa(reference), 0.25 / evidence(option) + 0.25 / evidence(reference), model.tau)
+    const own = rawAddedWinProbability(option)
+    const theirs = rawAddedWinProbability(reference)
+    const diff = own !== null && theirs !== null ? own - theirs : wpa(option) - wpa(reference)
+    return surely(diff, 0.25 / evidence(option) + 0.25 / evidence(reference), model.tau)
   }
   // Where the rates are compared, what the same items' WPA says of the option is where a thin one is pulled.
   const priorOf = (option: JevOption) => {

@@ -79,8 +79,9 @@ describe('the starting sets and the boots', () => {
     expect(firstSlots(yuumi, names, consumable).map(slot => slot.name)).not.toContain('bootsAfter')
   })
 
-  it('leaves the support item a slot of the six', () => {
+  it('leaves the support item a slot of the six, while jungle pets hatch and keep all six', () => {
     expect(roomFor([3865, 2003])).toBe(5)
+    expect(roomFor([1101, 2003])).toBe(6)
     expect(roomFor([1055, 2003])).toBe(6)
   })
 })
@@ -170,6 +171,11 @@ describe('situational answers', () => {
     const infinity = m(38359, [3031])
     expect(laterSlot(options, core, 5, [3115, 3085, 3036], names, undefined, [infinity])!.options.map(option => option.itemIds[0])).toEqual([3031, 3026, 3072])
     expect(laterSlot(options, core, 5, [3115, 3085, 3036, 3031], names, undefined, [infinity])!.options.map(option => option.itemIds[0])).toEqual([3026, 3072])
+    // An owed item's huge earlier-slot game count must not evict the later slot's own reliable options.
+    const thinLater = optionsOf([core], () => [{ slot: 5, options: [m(600, [3026]), m(250, [3072]), m(150, [3156])] }])
+    const slot = laterSlot(thinLater, core, 5, [3115, 3085, 3036], names, undefined, [infinity], 4)!
+    expect(slot.place).toBe(4)
+    expect(slot.options.map(option => option.itemIds[0])).toEqual([3031, 3026, 3072, 3156])
   })
 
   it('offers no answer of the other kind of damage than the core\'s: no Zhonya\'s Hourglass on a build of attack damage', () => {
@@ -245,9 +251,10 @@ describe('win probability added', () => {
     expect(situationalPool(optionsOf([m(900, [3142, 6691])]), completed).map(option => option.itemIds[0])).toEqual([3142, 6691])
   })
 
-  it('joins the item stats to the measured pool, completed items only', () => {
-    const pool = statsPool(new Map([[3071, stat(0.02, 108)], [1036, stat(0.1, 500)]]), [m(300, [6694])], id => id !== 1036)
+  it('joins the item stats to the measured pool, completed items only, with pickRate computed from lane games', () => {
+    const pool = statsPool(new Map([[3071, stat(0.02, 108)], [1036, stat(0.1, 500)]]), [m(300, [6694])], id => id !== 1036, 10000)
     expect(pool.map(option => option.itemIds[0])).toEqual([6694, 3071])
+    expect(pool.find(option => option.itemIds[0] === 3071)!.pickRate).toBeCloseTo(108 / 10000)
   })
 
   it('pools an item both measured: the larger sample\'s games, the win rates by weight, the lane\'s pick rate', () => {
