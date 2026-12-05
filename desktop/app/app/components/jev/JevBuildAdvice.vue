@@ -17,7 +17,7 @@ const { loadChampion } = useStaticData()
 const subject = computed(() => ({ championId: props.championId, request: props.request }))
 const bases = useJevBases(subject, ref(true))
 const { offered, selected, pending } = bases
-const { status, failure, partial, ranked, needs, enemies, jevBuild, standardBuild, optionals, elapsedMs, answered, ask } = useJevBuild(subject, bases.chosen)
+const { status, failure, partial, stale, ranked, needs, enemies, jevBuild, standardBuild, optionals, elapsedMs, answered, ask } = useJevBuild(subject, bases.chosen)
 
 watch(() => props.championId, id => void loadChampion(id).catch(() => {}), { immediate: true })
 
@@ -35,10 +35,20 @@ watch(() => props.championId, id => void loadChampion(id).catch(() => {}), { imm
       <UButton icon="i-tabler-chess-knight" :label="status === 'ready' ? t('jev.card.again') : t('jev.card.ask')" :loading="status === 'loading'" size="sm" @click="ask()" />
     </header>
 
-    <JevBaseSelect v-model="selected" :offered="offered" :pending="pending" :answered="status === 'ready' ? answered : null" class="px-1" />
+    <JevBaseSelect v-model="selected" :offered="offered" :pending="pending" :answered="status === 'ready' ? answered : null" class="px-1" @ask="ask()" />
 
     <JevStatusAlert :status="status" :failure="failure" :partial="partial" @retry="ask()" />
     <UAlert v-if="status === 'noOptions'" color="neutral" variant="subtle" icon="i-lucide-circle-alert" :title="t('jev.card.noOptions')" />
+    <UAlert
+      v-if="status === 'ready' && stale"
+      color="neutral"
+      variant="subtle"
+      icon="i-lucide-history"
+      :title="t('jev.card.stale')"
+      :description="t('jev.card.staleHint')"
+      :actions="[{ label: t('jev.card.again'), color: 'primary', variant: 'soft', onClick: () => ask() }]"
+      data-jev-stale
+    />
 
     <div v-if="status === 'loading'" class="flex flex-col gap-3">
       <USkeleton class="h-80 rounded-2xl" />

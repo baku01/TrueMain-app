@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Parts, RankedSlot } from '~/utils/jev-recommend'
 import { formatPercentage } from '#shared/utils/ddragon'
+import { getActiveLocale } from '#common/utils/i18n'
 import { winRateTone } from '#common/utils/rate-tone'
 
 /**
@@ -18,12 +19,16 @@ import { winRateTone } from '#common/utils/rate-tone'
  */
 const props = defineProps<{ ranked: RankedSlot[], championId: number, compact?: boolean }>()
 const { t } = useT()
-const compactNum = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+const compactNum = computed(() => new Intl.NumberFormat(getActiveLocale(), { notation: 'compact', maximumFractionDigits: 1 }))
 const tone = (value: number) => winRateTone(value)
 const percent = (value: number | undefined) => `${Math.round((value ?? 0) * 100)}%`
 const signed = (value: number) => `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)}%`
 const wpaTone = (value: number) => (value >= 0.01 ? 'text-primary' : value <= -0.01 ? 'text-error' : 'text-muted')
-const slotLabel = (name: string) => (name.startsWith('item') ? t('jev.slot.item', { slot: name.slice(4) }) : t(`jev.slot.${name}`))
+const slotLabel = (entry: RankedSlot) => {
+  if (entry.slot.kind !== 'item') return t(`jev.slot.${entry.slot.name}`)
+  const place = props.ranked.filter(item => item.slot.kind === 'item').indexOf(entry) + 1
+  return t('jev.slot.item', { slot: place || entry.slot.place || entry.slot.name.slice(4) })
+}
 /** The parts in three fixed places, so they line up down the table: the statistics, the team or the lane, the kit. */
 const partsOf = (parts: Parts) => ([['stats'], ['draft', 'lane'], ['kit']] as (keyof Parts)[][]).map((places) => {
   const part = places.find(name => parts[name] !== undefined)
@@ -86,7 +91,7 @@ const COLUMNS = 'grid grid-cols-[1.5rem_11rem_5.5rem_3.5rem_5.5rem_6.5rem_20.5re
 
       <section v-for="{ entry, options } in rows" :key="entry.slot.name" class="rounded-xl bg-accented/15 p-1.5">
         <header v-if="ranked.length > 1" class="flex items-center gap-2 px-2 pb-1 pt-0.5">
-          <h4 class="text-sm font-semibold text-highlighted">{{ slotLabel(entry.slot.name) }}</h4>
+          <h4 class="text-sm font-semibold text-highlighted">{{ slotLabel(entry) }}</h4>
           <UBadge v-if="entry.pick.key !== entry.standard.key" :label="t('jev.card.differs')" color="primary" variant="soft" size="sm" />
         </header>
         <ul class="flex flex-col gap-0.5">

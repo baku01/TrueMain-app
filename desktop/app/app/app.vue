@@ -103,7 +103,7 @@ watch(screen, (next, previous) => {
           is closed when it is not.
         -->
         <div v-if="!ready" class="flex h-full items-center justify-center">
-          <UIcon name="i-lucide-loader-circle" class="size-6 text-dimmed" />
+          <UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-dimmed" />
         </div>
         <NuxtPage v-else />
       </main>

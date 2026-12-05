@@ -37,7 +37,7 @@ watch(() => JSON.stringify(selection.value), () => selection.value && emit('sele
 
 <template>
   <div class="flex flex-col gap-4">
-    <JevBaseSelect v-if="subject" v-model="selected" :offered="offered" :pending="pending" :answered="status === 'ready' ? answered : null" />
+    <JevBaseSelect v-if="subject" v-model="selected" :offered="offered" :pending="pending" :answered="status === 'ready' ? answered : null" @ask="ask()" />
     <JevStatusAlert :status="status" :failure="failure" :partial="partial" @retry="ask()" />
     <UAlert v-if="status === 'noOptions'" color="neutral" variant="subtle" icon="i-lucide-circle-alert" :title="t('jev.card.noOptions')" />
     <UAlert

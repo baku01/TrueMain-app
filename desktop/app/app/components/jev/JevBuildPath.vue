@@ -31,7 +31,7 @@ const props = defineProps<{ ranked: RankedSlot[], championId: number, position?:
 const opened = defineModel<OpenedStep | null>('opened', { default: null })
 const { t } = useT()
 const { nameOf } = useChampionStatics()
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+const compact = computed(() => new Intl.NumberFormat(getActiveLocale(), { notation: 'compact', maximumFractionDigits: 1 }))
 const tone = (value: number) => winRateTone(value)
 const signed = (value: number) => `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)}%`
 const wpaTone = (value: number) => (value >= 0.01 ? 'text-primary' : value <= -0.01 ? 'text-error' : 'text-muted')
@@ -96,7 +96,8 @@ const levelsOf = (option: JevOption) => {
           <li :class="'width' in step ? step.width : 'min-w-[7.25rem]'" class="flex-1 basis-0">
             <button
               type="button"
-              class="flex h-full w-full flex-col items-center gap-1 rounded-xl px-2 pb-2 pt-1.5 text-center transition-colors"
+              :aria-pressed="opened?.name === step.entry.slot.name"
+              class="flex h-full w-full flex-col items-center gap-1 rounded-xl px-2 pb-2 pt-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               :class="opened?.name === step.entry.slot.name ? 'bg-primary/12 ring-1 ring-primary/60' : 'bg-accented/25 hover:bg-accented/45'"
               @click="opened = { name: step.entry.slot.name, label: step.label }"
             >
