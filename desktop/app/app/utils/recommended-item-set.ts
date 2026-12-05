@@ -2,6 +2,7 @@ import type { StaticItemData } from '#shared/types/static-data'
 import type { DraftItemBlock, NamedItemBlock, PlaceItemBlock, PlaceMeasures } from '~/utils/item-set'
 import { tr } from '#common/utils/i18n'
 import { isBoots } from '~/utils/blitz/builds'
+import { fitsWith } from '~/utils/item-groups'
 import { measuredPlaces } from '~/utils/item-set'
 import { isQuestReward } from '~/utils/support-quest'
 
@@ -143,7 +144,7 @@ export function finalBuild(build: ImportBuild): number[] {
   if (build.boots[0] !== undefined) list.splice(Math.min(build.bootsAt ?? 1, list.length), 0, build.boots[0])
   for (const id of build.situational) {
     if (list.length >= FINAL) break
-    if (!list.includes(id) && !isBoots(id)) list.push(id)
+    if (!list.includes(id) && !isBoots(id) && fitsWith(id, list)) list.push(id)
   }
   return list.slice(0, FINAL)
 }

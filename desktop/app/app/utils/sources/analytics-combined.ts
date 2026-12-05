@@ -2,7 +2,7 @@ import type { ChampionAnalytics, LaneRows, MatchupRow } from '~/utils/sources/an
 import type { ItemOption, Measure } from '~/utils/sources/model'
 import { summaryFromOptions } from '~/utils/sources/analytics'
 import { weighedWinRate } from '~/utils/sources/model'
-import { combineOptions, poolLists, poolMeasure, sameGames, sameScale, weightOf } from '~/utils/sources/combined'
+import { combineOptions, poolLists, poolMeasure, sameGames, samePatch, sameScale, weightOf } from '~/utils/sources/combined'
 
 /**
  * Several sources' analytics of one champion's lane as one page, section by
@@ -32,11 +32,14 @@ function first<T>(values: T[], empty: (value: T) => boolean): T {
 function pooledLanes(answers: LaneRows[][]): LaneRows[] {
   const positions = [...new Set(answers.flatMap(lanes => lanes.map(lane => lane.position)))]
   return positions.map((position) => {
-    const own = answers.map(lanes => (lanes.find(lane => lane.position === position)?.rows ?? []).filter(row => row.games > 0))
+    const own = sameGames(
+      answers.map(lanes => (lanes.find(lane => lane.position === position)?.rows ?? []).filter(row => row.games > 0)).filter(rows => rows.length > 0),
+      rows => new Map(rows.map(row => [String(row.championId), row.games])),
+    )
     // A share is pooled over the sources measuring it alike (`sameScale`); none is no share.
     const sharing = new Set(sameScale(own, rows => new Map(rows.map(row => [String(row.championId), row.pickRate ?? 0]))).flat())
     const lists = own.map(rows => rows.map(row => ({ ...row, pickRate: row.pickRate ?? 0 })))
-    const rows = pooled(lists, row => String(row.championId)).map((row): MatchupRow => {
+    const rows = poolLists(lists, row => String(row.championId)).map((row): MatchupRow => {
       const all = own.flat().filter(entry => entry.championId === row.championId)
       const known = all.flatMap(entry => (entry.pickRate === null || !sharing.has(entry) ? [] : [{ ...entry, pickRate: entry.pickRate }]))
       const pickRate = known.length ? poolMeasure(known).pickRate : null
@@ -80,7 +83,8 @@ function pooledHeader(answers: ChampionAnalytics[]): ChampionAnalytics['header']
  * none could be.
  */
 export function combineAnalytics(answers: ChampionAnalytics[], opponentId: number | null = null): ChampionAnalytics {
-  const read = opponentId === null ? answers : answers.filter(answer => answer.versus === opponentId)
+  const matched = opponentId === null ? answers : answers.filter(answer => answer.versus === opponentId)
+  const read = samePatch(matched, answer => answer.patch)
   if (!read.length) return answers[0]!
   if (read.length === 1) return read[0]!
   const lead = read[0]!
@@ -125,7 +129,7 @@ export function combineAnalytics(answers: ChampionAnalytics[], opponentId: numbe
     playerBase: read.find(answer => answer.playerBase)?.playerBase ?? null,
     stats: first(read.map(answer => answer.stats), list => !list.length),
     spellTable: pooled(read.map(answer => answer.spellTable), option => ids([...option.spellIds].sort((a, b) => a - b))),
-    startingSets: items(answer => answer.startingSets),
+    startingSets: pooled(read.map(answer => answer.startingSets), option => ids([...option.itemIds].sort((a, b) => a - b))),
     startingItems: items(answer => answer.startingItems),
     earlyItems: items(answer => answer.earlyItems),
     itemSets: sizes.map(size => ({ size, options: items(answer => answer.itemSets.find(set => set.size === size)?.options ?? []).sort((a, b) => b.games - a.games) }))

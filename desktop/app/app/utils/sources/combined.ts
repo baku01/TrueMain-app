@@ -50,6 +50,25 @@ export const SOURCE_SPREAD = 0.003
  */
 const SAME_GAMES = [0.6, 1 / 0.6] as const
 
+/** Major.minor patch segment (`16.22.1` → `16.22`), or null when absent/invalid. */
+const patchKey = (patch: string | null | undefined): string | null =>
+  typeof patch === 'string' && /^\d+\.\d+/.test(patch) ? patch.split('.').slice(0, 2).join('.') : null
+
+/**
+ * The answers read on the first patch-bearing source's patch: when Settings
+ * picks an older patch (lolalytics, Mobalytics), live-patch sources (op.gg,
+ * Blitz) must not blend another patch's figures into it. An answer that names
+ * no patch is kept for `sameGames` to judge.
+ */
+export function samePatch<T>(answers: T[], patchOf: (answer: T) => string | null | undefined): T[] {
+  const lead = answers.map(patchOf).map(patchKey).find((value): value is string => value !== null)
+  if (!lead) return answers
+  return answers.filter((answer) => {
+    const own = patchKey(patchOf(answer))
+    return own === null || own === lead
+  })
+}
+
 /**
  * The answers that count the games the first one does — the first that
  * counts any, the order given, most complete first: an answer is kept when
@@ -171,9 +190,17 @@ function coresOf(options: BuildOptions): ItemOption[] {
   return [...byPath.values()].sort((a, b) => b.games - a.games)
 }
 
+const pageKey = (page: BuildOptions['pages'][number]['page']) => {
+  const [s1, s2] = [page.secondaryPerk1Id, page.secondaryPerk2Id].sort((a, b) => a - b)
+  return `${page.primaryStyleId}:${page.primaryKeystoneId}:${page.primaryPerk1Id}:${page.primaryPerk2Id}:${page.primaryPerk3Id}|${page.secondaryStyleId}:${s1}:${s2}|${page.statOffense}:${page.statFlex}:${page.statDefense}`
+}
+
 /** The sources' options on one lane as one (`poolLists`, list by list); null when none answered. */
 export function combineOptions(...answers: (BuildOptions | null)[]): BuildOptions | null {
-  const answered = answers.filter((options): options is BuildOptions => !!options && (options.games > 0 || options.cores.length > 0 || options.boots.length > 0))
+  const answered = samePatch(
+    answers.filter((options): options is BuildOptions => !!options && (options.games > 0 || options.cores.length > 0 || options.boots.length > 0)),
+    options => options.patch,
+  )
   const present = sameGames(answered, options => new Map([['lane', options.games]]))
   if (!present.length) return answers.find(options => !!options) ?? null
   if (present.length === 1) return present[0]!
@@ -186,11 +213,11 @@ export function combineOptions(...answers: (BuildOptions | null)[]): BuildOption
   return {
     patch: present.find(options => options.patch)?.patch ?? null,
     games: Math.max(...present.map(options => options.games)),
-    pages: pool(options => options.pages, option => JSON.stringify(option.page)),
+    pages: pool(options => options.pages, option => pageKey(option.page)),
     // Only lolalytics counts runes one by one: its shares, as they are.
     shares: present.find(options => options.shares)?.shares ?? null,
     spells: pool(options => options.spells, option => ids([...option.spellIds].sort((a, b) => a - b))),
-    starters: pool(options => options.starters, option => ids(option.itemIds)),
+    starters: pool(options => options.starters, option => ids([...option.itemIds].sort((a, b) => a - b))),
     boots: pool(options => options.boots, option => ids(option.itemIds)),
     cores: poolLists(present.map(coresOf), option => ids(option.itemIds)),
     // What follows a core: pooled, slot by slot, over the sources that
@@ -228,7 +255,8 @@ export function effectiveGames(winRate: number, games: number, sources: number):
  * is as sure as (`effectiveGames`).
  */
 export function combineMatchups(championId: number, position: string, answers: (ChampionMatchups | null)[]): ChampionMatchups {
-  const counted = sameGames(answers.filter((answer): answer is ChampionMatchups => !!answer), answer => new Map(answer.matchups.map(entry => [String(entry.opponentChampionId), entry.games])))
+  const matched = samePatch(answers.filter((answer): answer is ChampionMatchups => !!answer), answer => answer.patch)
+  const counted = sameGames(matched, answer => new Map(answer.matchups.map(entry => [String(entry.opponentChampionId), entry.games])))
   // The play rates pooled over the sources measuring them alike (`sameScale`).
   const playing = new Set(sameScale(counted, answer => new Map(answer.matchups.map(entry => [String(entry.opponentChampionId), entry.playRate]))).flatMap(answer => answer.matchups))
   const byOpponent = new Map<number, ChampionMatchupEntry[]>()
@@ -240,6 +268,8 @@ export function combineMatchups(championId: number, position: string, answers: (
     const pooled = { ...poolMeasure(entries.map(entry => ({ ...entry, pickRate: entry.playRate }))), pickRate: mean(played.map(entry => ({ value: entry.playRate, games: entry.games }))) ?? 0 }
     const gold = entries.filter(entry => entry.averageGoldDiffAt15 !== null)
     const goldDiff = mean(gold.map(entry => ({ value: entry.averageGoldDiffAt15!, games: entry.goldDiffLaneGames || entry.games })))
+    const lane = entries.filter(entry => entry.laneWinRate !== null)
+    const laneWinRate = mean(lane.map(entry => ({ value: entry.laneWinRate!, games: entry.decidedLaneGames || entry.games })))
     const wins = Math.round(pooled.winRate * pooled.games)
     const sure = effectiveGames(pooled.winRate, pooled.games, entries.length)
     const [low, high] = wilson(pooled.winRate * sure, sure)
@@ -248,13 +278,15 @@ export function combineMatchups(championId: number, position: string, answers: (
       ...entry,
       wins,
       playRate: pickRate,
+      laneWinRate,
+      decidedLaneGames: Math.max(0, ...lane.map(one => one.decidedLaneGames || one.games)),
       averageGoldDiffAt15: goldDiff,
       goldDiffLaneGames: Math.max(0, ...gold.map(one => one.goldDiffLaneGames || one.games)),
       winRateLowerBound: low,
       winRateUpperBound: high,
     }
   })
-  return { championId, position, patch: answers.find(answer => answer?.patch)?.patch ?? null, matchups }
+  return { championId, position, patch: matched.find(answer => answer.patch)?.patch ?? null, matchups }
 }
 
 /**
@@ -277,13 +309,14 @@ export function combineRows(answers: ChampionSummaryResponse[][]): ChampionSumma
     const rate = (pick: (row: ChampionSummaryResponse) => number, over = measured) => mean(over.map(row => ({ value: pick(row), games: row.games || 1 }))) ?? pick(first)
     const games = Math.max(...rows.map(row => row.games))
     const winRate = rate(row => row.winRate)
+    const banned = shared.filter(row => row.banRate !== null && row.banRate !== undefined)
     return {
       ...first,
       games,
       wins: Math.round(winRate * games),
       winRate,
       pickRate: rate(row => row.pickRate, shared),
-      banRate: rate(row => row.banRate ?? 0, shared),
+      banRate: banned.length ? rate(row => row.banRate!, banned) : first.banRate,
       lanePlayRate: rate(row => row.lanePlayRate),
     }
   })
@@ -300,7 +333,8 @@ export function combineTrends(championId: number, position: string, answers: Cha
     const measured = counted.length ? counted : points
     const shared = points.filter(point => sharing.has(point))
     const rate = (pick: (point: ChampionTrendResponse['points'][number]) => number, over = measured) => mean(over.map(point => ({ value: pick(point), games: point.games || 1 }))) ?? pick(points[0]!)
-    return { patch, winRate: rate(point => point.winRate), pickRate: rate(point => point.pickRate, shared), banRate: rate(point => point.banRate ?? 0, shared), games: Math.max(...points.map(point => point.games)) }
+    const banned = shared.filter(point => point.banRate !== null && point.banRate !== undefined)
+    return { patch, winRate: rate(point => point.winRate), pickRate: rate(point => point.pickRate, shared), banRate: banned.length ? rate(point => point.banRate!, banned) : (points[0]!.banRate ?? 0), games: Math.max(...points.map(point => point.games)) }
   }).sort((a, b) => a.patch.localeCompare(b.patch, undefined, { numeric: true }))
   return { championId, position, points }
 }

@@ -14,6 +14,7 @@ const props = defineProps<{
   /** The base of the answer on screen, if any. */
   answered?: JevBase | null
 }>()
+const emit = defineEmits<{ ask: [] }>()
 const selected = defineModel<string>({ required: true })
 const { t } = useT()
 const { label } = useJevBaseLabels()
@@ -39,6 +40,9 @@ const stale = computed(() => props.answered && props.answered.key !== selected.v
       </button>
       <UIcon v-if="pending" name="i-lucide-loader-circle" class="size-3.5 animate-spin text-dimmed" :aria-label="t('jevbase.reading')" />
     </div>
-    <p v-if="stale" class="text-[11px] text-dimmed">{{ t('jevbase.askAgain', { base: label(stale) }) }}</p>
+    <div v-if="stale" class="flex flex-wrap items-center gap-2 text-[11px] text-dimmed">
+      <span>{{ t('jevbase.askAgain', { base: label(stale) }) }}</span>
+      <UButton icon="i-tabler-chess-knight" :label="t('jev.card.again')" size="xs" color="primary" variant="soft" @click="emit('ask')" />
+    </div>
   </div>
 </template>

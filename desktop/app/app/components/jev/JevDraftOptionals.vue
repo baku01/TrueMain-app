@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { DraftOptional } from '~/utils/jev-optionals'
 import { formatPercentage } from '#shared/utils/ddragon'
+import { getActiveLocale } from '#common/utils/i18n'
+import { winRateTone } from '#common/utils/rate-tone'
 
 /**
  * "Optional by the draft" (`utils/jev-optionals`): each need of the enemy
@@ -15,8 +18,8 @@ defineProps<{ optionals: DraftOptional[] }>()
 const { t } = useT()
 const { nameOf, portraitOf } = useChampionStatics()
 const { items } = useStaticData()
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
-const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ? 'text-muted' : 'text-highlighted')
+const compact = computed(() => new Intl.NumberFormat(getActiveLocale(), { notation: 'compact', maximumFractionDigits: 1 }))
+const tone = (value: number) => winRateTone(value)
 const percent = (value: number) => `${Math.round(value * 100)}%`
 </script>
 

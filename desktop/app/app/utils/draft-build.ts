@@ -2,8 +2,9 @@ import type { StaticItemData } from '#shared/types/static-data'
 import type { Champion } from '~/composables/useChampionStatics'
 import type { BuildOptions, ItemOption } from '~/utils/sources/model'
 import { isBoots } from '~/utils/blitz/builds'
-import { fitsWith } from '~/utils/item-groups'
+import { STARTER_LINE, fitsWith } from '~/utils/item-groups'
 import { buysBoots } from '~/utils/sources/model'
+import { isQuestReward } from '~/utils/support-quest'
 
 /**
  * The build for a draft from the source Settings picked — not TrueMain's
@@ -25,7 +26,9 @@ import { buysBoots } from '~/utils/sources/model'
  * the same lane opponent counting double — adds weight to the items they build.
  */
 
-export type Axis = 'EnemyMagicDamage' | 'EnemyPhysicalDamage' | 'EnemyFrontline' | 'EnemyCrowdControl' | 'EnemyMelee' | 'EnemySustain' | 'OpponentMagicDamage'
+export type Axis =
+  | 'EnemyMagicDamage' | 'EnemyPhysicalDamage' | 'EnemyFrontline' | 'EnemyCrowdControl' | 'EnemyMelee' | 'EnemySustain' | 'OpponentMagicDamage'
+  | 'EnemyArmorBuilt' | 'EnemyMagicResistBuilt' | 'OpponentArmorBuilt' | 'OpponentMagicResistBuilt' | 'EnemyHealingBuilt' | 'EnemyMagicDamageBuilt' | 'EnemyCritBuilt'
 export interface Situation {
   axis: Axis
   bucket: 'High' | 'Low'
@@ -118,6 +121,76 @@ export function enemySituation(enemyIds: number[], champions: Map<number, Champi
   return situations
 }
 
+/** Completed-item base id for transformed quest items and Ornn masterworks (`32xxxx`). */
+const BUILT_TRANSFORMED: Record<number, number> = { 3042: 3004, 3040: 3003, 3121: 3119, 2530: 2526 }
+const resolvedBuiltId = (id: number) => BUILT_TRANSFORMED[id] ?? (id >= 320000 && id < 330000 ? id - 320000 : id)
+
+/**
+ * In-game situations read from what the enemies have actually completed
+ * (`enemies[].items`), matching the 7 axes in `utils/built-reasons.ts` (#1750):
+ * enemy/opponent armor, enemy/opponent magic resist, enemy lifesteal/omnivamp,
+ * enemy crit, and enemy magic vs physical damage items built.
+ */
+export function enemyBuiltSituations(
+  enemies: { championId: number, position: string | null, items?: number[] }[],
+  items: Record<number, StaticItemData>,
+  position: string,
+): Situation[] {
+  const completedOf = (raw: number[] | undefined) => (raw ?? [])
+    .map(resolvedBuiltId)
+    .map(id => items[id])
+    .filter((item): item is StaticItemData => !!item && (isBoots(item.id) ? item.totalGold > 300 : item.totalGold >= 2000 && !(item.tags ?? []).some(tag => tag === 'Consumable' || tag === 'Trinket')))
+
+  let teamArmor = 0
+  let teamMr = 0
+  let opponentArmor = 0
+  let opponentMr = 0
+  let healingEnemies = 0
+  let critItems = 0
+  let magicDamageItems = 0
+  let physicalDamageItems = 0
+
+  for (const enemy of enemies) {
+    const built = completedOf(enemy.items)
+    if (!built.length) continue
+    const isOpponent = enemy.position === position
+    let enemyHasHealing = false
+    for (const item of built) {
+      const tags = item.tags ?? []
+      if (tags.includes('Armor')) {
+        teamArmor++
+        if (isOpponent) opponentArmor++
+      }
+      if (tags.includes('SpellBlock')) {
+        teamMr++
+        if (isOpponent) opponentMr++
+      }
+      if (tags.includes('LifeSteal') || tags.includes('SpellVamp')) enemyHasHealing = true
+      if (tags.includes('CriticalStrike')) critItems++
+      const ap = tags.includes('SpellDamage') || tags.includes('MagicPenetration')
+      const ad = tags.includes('Damage') || tags.includes('CriticalStrike') || tags.includes('ArmorPenetration')
+      if (ap && !ad) magicDamageItems++
+      else if (ad && !ap) physicalDamageItems++
+    }
+    if (enemyHasHealing) healingEnemies++
+  }
+
+  const situations: Situation[] = []
+  if (teamArmor >= 2) situations.push({ axis: 'EnemyArmorBuilt', bucket: 'High', strength: Math.min(1, (teamArmor - 1) / 3) })
+  if (teamMr >= 2) situations.push({ axis: 'EnemyMagicResistBuilt', bucket: 'High', strength: Math.min(1, (teamMr - 1) / 3) })
+  if (opponentArmor >= 1) situations.push({ axis: 'OpponentArmorBuilt', bucket: 'High', strength: Math.min(1, opponentArmor / 2) })
+  if (opponentMr >= 1) situations.push({ axis: 'OpponentMagicResistBuilt', bucket: 'High', strength: Math.min(1, opponentMr / 2) })
+  if (healingEnemies >= 2) situations.push({ axis: 'EnemyHealingBuilt', bucket: 'High', strength: Math.min(1, (healingEnemies - 1) / 2) })
+  if (critItems >= 2) situations.push({ axis: 'EnemyCritBuilt', bucket: 'High', strength: Math.min(1, (critItems - 1) / 3) })
+  const damageItems = magicDamageItems + physicalDamageItems
+  if (damageItems >= 2) {
+    const magicShare = magicDamageItems / damageItems
+    if (magicShare >= 0.7) situations.push({ axis: 'EnemyMagicDamageBuilt', bucket: 'High', strength: Math.min(1, (magicShare - 0.6) / 0.3) })
+    else if (magicShare <= 0.3) situations.push({ axis: 'EnemyMagicDamageBuilt', bucket: 'Low', strength: Math.min(1, (0.4 - magicShare) / 0.3) })
+  }
+  return situations
+}
+
 /**
  * Whether the board as a whole reads one kind of damage. Then the lane
  * opponent alone no longer decides the defences: an AD laner into four mages
@@ -132,14 +205,19 @@ export function answers(itemId: number, situations: Situation[], items: Record<n
   const tags = items[itemId]?.tags ?? []
   const has = (axis: Axis, bucket: 'High' | 'Low' = 'High') => situations.find(situation => situation.axis === axis && situation.bucket === bucket) ?? null
   const team = teamLeans(situations)
+  const magicTeam = Boolean(has('EnemyMagicDamage')) && !has('EnemyPhysicalDamage')
   const magicOpponent = team ? null : has('OpponentMagicDamage')
   const physicalOpponent = team ? null : has('OpponentMagicDamage', 'Low')
-  if (ANTI_HEAL.has(itemId)) return has('EnemySustain')
-  if (itemId === MERCURY) return has('EnemyMagicDamage') ?? has('EnemyCrowdControl') ?? magicOpponent
-  if (itemId === STEELCAPS) return has('EnemyPhysicalDamage') ?? has('EnemyMelee') ?? physicalOpponent
-  if (tags.includes('SpellBlock')) return has('EnemyMagicDamage') ?? magicOpponent
-  if (tags.includes('Armor')) return has('EnemyPhysicalDamage') ?? has('EnemyMelee') ?? physicalOpponent
-  if (tags.includes('MagicPenetration') || tags.includes('ArmorPenetration')) return has('EnemyFrontline')
+  if (ANTI_HEAL.has(itemId)) {
+    const sustain = has('EnemySustain') ?? has('EnemyHealingBuilt')
+    if (sustain) return sustain
+  }
+  if (itemId === MERCURY) return has('EnemyMagicDamage') ?? has('EnemyMagicDamageBuilt') ?? has('EnemyCrowdControl') ?? magicOpponent
+  if (itemId === STEELCAPS) return has('EnemyPhysicalDamage') ?? has('EnemyMagicDamageBuilt', 'Low') ?? (magicTeam ? null : has('EnemyCritBuilt') ?? has('EnemyMelee')) ?? physicalOpponent
+  if (tags.includes('SpellBlock')) return has('EnemyMagicDamage') ?? has('EnemyMagicDamageBuilt') ?? magicOpponent
+  if (tags.includes('Armor')) return has('EnemyPhysicalDamage') ?? has('EnemyMagicDamageBuilt', 'Low') ?? (magicTeam ? null : has('EnemyCritBuilt') ?? has('EnemyMelee')) ?? physicalOpponent
+  if (tags.includes('ArmorPenetration')) return has('EnemyArmorBuilt') ?? has('OpponentArmorBuilt') ?? has('EnemyFrontline')
+  if (tags.includes('MagicPenetration')) return has('EnemyMagicResistBuilt') ?? has('OpponentMagicResistBuilt') ?? has('EnemyFrontline')
   return null
 }
 
@@ -268,7 +346,7 @@ export function draftBuildFromOptions(options: BuildOptions, situations: Situati
   // later item's rate is not the cores' to compare with.
   const pool = new Map<number, { games: number, wins: number }>()
   const add = (itemId: number, option: ItemOption, groupRate: number) => {
-    if (isBoots(itemId)) return
+    if (isBoots(itemId) || isQuestReward(itemId) || STARTER_LINE.has(itemId)) return
     const held = pool.get(itemId) ?? { games: 0, wins: 0 }
     pool.set(itemId, { games: held.games + option.games, wins: held.wins + (baseline + option.winRate - groupRate) * option.games })
   }

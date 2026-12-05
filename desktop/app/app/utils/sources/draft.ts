@@ -77,7 +77,10 @@ export async function draftRecommendationFromSource(provider: Provider, request:
   const list = await provider.tierList({ eloBracket: elo })
   const rows = entriesOf(list)
   const lane = rows.filter(row => row.position === request.position)
-  const average = lane.length ? lane.reduce((sum, row) => sum + row.winRate, 0) / lane.length : 0.5
+  const laneGames = lane.reduce((sum, row) => sum + (row.games > 0 ? row.games : 0), 0)
+  const average = laneGames > 0
+    ? lane.reduce((sum, row) => sum + row.winRate * (row.games > 0 ? row.games : 0), 0) / laneGames
+    : lane.length ? lane.reduce((sum, row) => sum + row.winRate, 0) / lane.length : 0.5
   const share = sharesOf(rows)
   const previous = request.previousEnemyLanes ?? {}
   const solution = solveEnemyLanes(request.enemyChampions, request.pinnedEnemyLanes ?? {}, share, previous)
@@ -131,31 +134,55 @@ interface BansRequest {
 
 /** How many ban suggestions the strip shows. */
 const BANS = 5
+/** Maximum pool champions queried when no single planned pick is hovered (balances coverage and external requests). */
+const BAN_POOL_LIMIT = 5
+/** Floor for opponent lane share when pick rate is unmeasured, so threats without a lane row are not zeroed out. */
+const MIN_THREAT_SHARE = 0.005
 
 export async function draftBansFromSource(provider: Provider, request: BansRequest): Promise<DraftBans> {
   const elo = request.eloBracket ?? undefined
-  const target = request.plannedPick ?? request.pool[0]?.championId ?? null
-  const taken = new Set([...request.allyChampions, ...request.enemyChampions, ...request.bans, ...(target ? [target] : [])])
+  const targets = request.plannedPick
+    ? [{ championId: request.plannedPick, weight: 1 }]
+    : request.pool.filter(entry => entry.weight > 0).slice(0, BAN_POOL_LIMIT)
+  const taken = new Set([...request.allyChampions, ...request.enemyChampions, ...request.bans, ...targets.map(t => t.championId)])
   const list = await provider.tierList({ position: request.position, eloBracket: elo })
   const lane = entriesOf(list).filter(row => row.position === request.position)
+  const laneById = new Map(lane.map(row => [row.championId, row]))
 
   let candidates: DraftBanCandidate[] = []
-  if (target) {
-    const own = lane.find(row => row.championId === target)
-    const versus = await provider.matchups(target, { position: request.position, eloBracket: elo }).catch(() => null)
-    candidates = (versus?.matchups ?? [])
-      .filter(row => !taken.has(row.opponentChampionId) && row.games > 0)
-      .map((row) => {
-        // How much worse the player's pick does into it than it does on the lane.
+  if (targets.length) {
+    const totalWeight = targets.reduce((sum, target) => sum + target.weight, 0)
+    const matchups = await Promise.all(targets.map(async target => ({
+      target,
+      own: laneById.get(target.championId) ?? null,
+      versus: await provider.matchups(target.championId, { position: request.position, eloBracket: elo }).catch(() => null),
+    })))
+    const threats = new Map<number, { score: number, topContribution: number, reason: DraftReason }>()
+    for (const { target, own, versus } of matchups) {
+      const targetWeight = totalWeight > 0 ? target.weight / totalWeight : 1 / targets.length
+      for (const row of versus?.matchups ?? []) {
+        if (taken.has(row.opponentChampionId) || !(row.games > 0)) continue
+        // How much worse the player's pick does into it than it does on the lane, weighted by how often the threat is picked.
         const delta = row.winRate - (own?.winRate ?? 0.5)
-        const share = lane.find(entry => entry.championId === row.opponentChampionId)?.pickRate ?? null
-        return {
-          championId: row.opponentChampionId,
-          score: -shrinkDelta(delta, row.games),
-          reasons: [reason({ kind: 'laneThreat', championId: target, position: request.position, delta, games: row.games, share })],
+        const shrunkLoss = -shrinkDelta(delta, row.games)
+        if (!(shrunkLoss > 0)) continue
+        const share = laneById.get(row.opponentChampionId)?.pickRate ?? null
+        const contribution = targetWeight * shrunkLoss * Math.max(share ?? MIN_THREAT_SHARE, MIN_THREAT_SHARE)
+        const entryReason = reason({ kind: 'laneThreat', championId: target.championId, position: request.position, delta, games: row.games, share })
+        const existing = threats.get(row.opponentChampionId)
+        if (!existing) {
+          threats.set(row.opponentChampionId, { score: contribution, topContribution: contribution, reason: entryReason })
         }
-      })
-      .filter(candidate => candidate.score > 0)
+        else {
+          existing.score += contribution
+          if (contribution > existing.topContribution) {
+            existing.topContribution = contribution
+            existing.reason = entryReason
+          }
+        }
+      }
+    }
+    candidates = [...threats].map(([championId, threat]) => ({ championId, score: threat.score, reasons: [threat.reason] }))
   }
   if (!candidates.length) {
     candidates = lane
@@ -166,8 +193,8 @@ export async function draftBansFromSource(provider: Provider, request: BansReque
     position: request.position,
     patch: list.patchVersion || null,
     eloBracket: elo ?? 'ALL',
-    target: target ? (request.plannedPick ? 'pick' : 'pool') : 'none',
-    targetChampionIds: target ? [target] : [],
+    target: targets.length ? (request.plannedPick ? 'pick' : 'pool') : 'none',
+    targetChampionIds: targets.map(target => target.championId),
     candidates: candidates.sort((a, b) => b.score - a.score).slice(0, BANS),
   }
 }

@@ -65,9 +65,11 @@ async function gql<T>(query: string): Promise<T> {
   return answer.data
 }
 
-/** The patch Settings' window reads: the one before when it says so, else Mobalytics' current one. */
+/** The patch Settings' window reads: a specific patch or the one before when it says so, else Mobalytics' current one. */
 async function windowPatch(): Promise<string | null> {
-  return dataWindow.value === 'previous' ? previousPatch(`${await currentPatch()}.1`) : null
+  const chosen = dataWindow.value
+  if (chosen.startsWith('patch:')) return chosen.slice('patch:'.length)
+  return chosen === 'previous' ? previousPatch(`${await currentPatch()}.1`) : null
 }
 
 const champions = new Map<string, Promise<MobalyticsChampion | null>>()

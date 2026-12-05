@@ -12,6 +12,7 @@ const status = ref<JevKeyStatus | null>(null)
 const draft = ref('')
 const busy = ref(false)
 const failed = ref(false)
+const confirmingRemove = ref(false)
 
 onMounted(async () => {
   status.value = await jevKeyStatus().catch(() => null)
@@ -23,6 +24,7 @@ async function save(key: string | null) {
   try {
     status.value = await setJevKey(key)
     draft.value = ''
+    confirmingRemove.value = false
   }
   catch {
     failed.value = true
@@ -56,7 +58,13 @@ async function save(key: string | null) {
         :aria-label="t('jev.settings.title')"
       />
       <UButton type="submit" :label="t('jev.settings.save')" :disabled="!draft.trim() || busy" :loading="busy" size="sm" />
-      <UButton v-if="status?.set" :label="t('jev.settings.remove')" color="neutral" variant="soft" size="sm" :disabled="busy" @click="save(null)" />
+      <template v-if="status?.set">
+        <template v-if="confirmingRemove">
+          <UButton :label="t('jev.settings.confirmRemove')" color="error" variant="soft" size="sm" :loading="busy" @click="save(null)" />
+          <UButton :label="t('common.cancel')" color="neutral" variant="ghost" size="sm" :disabled="busy" @click="confirmingRemove = false" />
+        </template>
+        <UButton v-else :label="t('jev.settings.remove')" color="neutral" variant="soft" size="sm" :disabled="busy" @click="confirmingRemove = true" />
+      </template>
     </form>
     <p v-if="failed" class="text-sm text-error">{{ t('jev.settings.failed') }}</p>
   </section>

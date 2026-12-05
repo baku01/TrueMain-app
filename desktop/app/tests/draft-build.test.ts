@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { StaticItemData } from '#shared/types/static-data'
 import type { BuildOptions } from '~/utils/sources/model'
-import { draftBuildFromOptions, enemySituation, proShares, winRateFactor } from '~/utils/draft-build'
+import { answers, draftBuildFromOptions, enemyBuiltSituations, enemySituation, proShares, winRateFactor } from '~/utils/draft-build'
 
 /**
  * The draft's build from another source (`utils/draft-build.ts`): the source's
@@ -146,5 +146,39 @@ describe('draftBuildFromOptions', () => {
     expect(pros.get(3089)).toBeCloseTo(4 / 5)
     const steps = draftBuildFromOptions(options, [], items, pros)
     expect(steps.find(step => step.itemId === 3089)?.pros).toBeCloseTo(0.8)
+  })
+
+  it('recognizes Thornmail as armor into physical teams and Mortal Reminder as penetration into tanks even with no healer', () => {
+    const extraItems = { ...items, 3033: { id: 3033, name: 'Mortal Reminder', tags: ['Damage', 'ArmorPenetration'], totalGold: 3200 } } as unknown as Record<number, StaticItemData>
+    expect(answers(3075, [{ axis: 'EnemyPhysicalDamage', bucket: 'High', strength: 1 }], extraItems)?.axis).toBe('EnemyPhysicalDamage')
+    expect(answers(3033, [{ axis: 'EnemyFrontline', bucket: 'High' }], extraItems)?.axis).toBe('EnemyFrontline')
+    // Armor should not answer EnemyMelee on a predominantly magic team.
+    expect(answers(3047, [{ axis: 'EnemyMagicDamage', bucket: 'High', strength: 0.8 }, { axis: 'EnemyMelee', bucket: 'High' }], extraItems)).toBeNull()
+  })
+
+  it('reads enemy built items in-game and matches penetration, anti-heal and armor to built threats', () => {
+    const fullItems = {
+      ...items,
+      3033: { id: 3033, name: 'Mortal Reminder', tags: ['Damage', 'ArmorPenetration'], totalGold: 3200 },
+      3036: { id: 3036, name: 'LDR', tags: ['Damage', 'ArmorPenetration'], totalGold: 3100 },
+      3072: { id: 3072, name: 'Bloodthirster', tags: ['Damage', 'LifeSteal'], totalGold: 3400 },
+      3031: { id: 3031, name: 'Infinity Edge', tags: ['Damage', 'CriticalStrike'], totalGold: 3600 },
+      3094: { id: 3094, name: 'RFC', tags: ['AttackSpeed', 'CriticalStrike'], totalGold: 2650 },
+    } as unknown as Record<number, StaticItemData>
+    const built = enemyBuiltSituations([
+      { championId: 1, position: 'TOP', items: [3075, 3047] },
+      { championId: 2, position: 'MIDDLE', items: [3065, 3111] },
+      { championId: 3, position: 'BOTTOM', items: [3031, 3094, 3072] },
+      { championId: 4, position: 'JUNGLE', items: [3072] },
+    ], fullItems, 'TOP')
+    const axes = built.map(entry => entry.axis)
+    expect(axes).toContain('EnemyArmorBuilt')
+    expect(axes).toContain('OpponentArmorBuilt')
+    expect(axes).toContain('EnemyMagicResistBuilt')
+    expect(axes).toContain('EnemyHealingBuilt')
+    expect(axes).toContain('EnemyCritBuilt')
+    expect(answers(3036, built, fullItems)?.axis).toBe('EnemyArmorBuilt')
+    expect(answers(3135, built, fullItems)?.axis).toBe('EnemyMagicResistBuilt')
+    expect(answers(3033, built, fullItems)?.axis).toBe('EnemyHealingBuilt')
   })
 })

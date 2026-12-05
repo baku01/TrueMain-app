@@ -1,5 +1,5 @@
 import type { BuildOptions, ItemOption, Measure, RunePageIds } from '~/utils/sources/model'
-import { weighedWinRate } from '~/utils/sources/model'
+import { prioritiesOf, weighedWinRate } from '~/utils/sources/model'
 
 /**
  * Everything a source tells about one champion on one lane, for the Analytics
@@ -188,8 +188,9 @@ export function summaryFromOptions(options: BuildOptions, winning: boolean): Sum
   }
   const core = pick(options.cores)
   const skill = pick(options.skills)
+  const priority = pick(prioritiesOf(options))
   return {
-    skillPriority: skill ? { ...skill, order: skill.order } : null,
+    skillPriority: priority ? { ...priority } : (skill ? { ...skill, order: skill.order } : null),
     skillOrder: skill?.points.length ? { ...skill, points: skill.points } : null,
     spells: pick(options.spells),
     runes: pick(options.pages),

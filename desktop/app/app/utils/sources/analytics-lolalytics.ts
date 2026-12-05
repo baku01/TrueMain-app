@@ -4,6 +4,7 @@ import { damageShares, emptyAnalytics, lettersOf, pointsOf } from '~/utils/sourc
 import type { Measure } from '~/utils/sources/model'
 import { measure } from '~/utils/sources/model'
 import { bracketLift, lolalyticsLane, lolalyticsOptionsOf, lowered, readLolalyticsBuild, readLolalyticsMatchup, readLolalyticsTeam, recentred } from '~/utils/sources/lolalytics'
+import { isQuestReward, rewardPlace } from '~/utils/support-quest'
 
 /**
  * The core path: the API's (`core`, three items and their games), or — on a
@@ -119,13 +120,16 @@ export async function lolalyticsAnalytics(championId: number, position: string, 
     analytics.runeStats.set(key.endsWith('f') ? -Number.parseInt(key, 10) : Number(key), stat)
   }
 
-  const slotRows = [build.boots, build.item1, build.item2, build.item3, build.item4, build.item5]
+  // Filter out lolalytics' sentinel `9999` (no boots) and shift past a support's quest-reward first place.
+  const toSlotOptions = (rows: Row[] | undefined, isBootsSlot = false) => (rows ?? [])
+    .filter(row => Number(row[0]) > 0 && (!isBootsSlot || Number(row[0]) !== 9999) && (isBootsSlot || !isQuestReward(Number(row[0]))))
+    .slice(0, 12)
+    .map(row => ({ ...measure(row[3], rate(row[1]), rate(row[2])), itemIds: [Number(row[0])], minute: row[4] }))
+  const rawItem1 = (build.item1 ?? []).filter(row => Number(row[0]) > 0).map(row => ({ ...measure(row[3], rate(row[1]), rate(row[2])), itemIds: [Number(row[0])] }))
+  const itemRows = rewardPlace(rawItem1) ? [build.item2, build.item3, build.item4, build.item5] : [build.item1, build.item2, build.item3, build.item4, build.item5]
+  const slotRows = [build.boots, ...itemRows]
   analytics.itemSlots = slotRows.flatMap((rows, slot) => {
-    const options = (rows ?? []).filter(row => Number(row[0]) > 0).slice(0, 12).map(row => ({
-      ...measure(row[3], rate(row[1]), rate(row[2])),
-      itemIds: [Number(row[0])],
-      minute: row[4],
-    }))
+    const options = toSlotOptions(rows, slot === 0)
     return options.length ? [{ slot, options }] : []
   })
 

@@ -3,6 +3,7 @@ import type { DraftSelection } from '~/composables/useDraftAutoImport'
 import type { DraftState } from '~/types/lcu'
 import type { ViewedPick } from '~/composables/useDraftSubject'
 import type { PickSubject } from '~/composables/useJevPick'
+import { winRateTone } from '#common/utils/rate-tone'
 
 /**
  * Champion select on one screen, no page scroll: each side's bans and the
@@ -315,7 +316,7 @@ const suggested = computed(() => (recommendation.value?.candidates ?? []).filter
                 <ChampionPortrait v-if="duel.opponentId" :champion-id="duel.opponentId" size="sm" class="size-6! rounded-md! ring-1 ring-enemy/60" />
                 <span v-else class="size-6 rounded-md border border-dashed border-default" />
               </template>
-              <span v-if="build && build.championId === duel.championId && build.lane?.winRate != null" class="text-xs font-semibold tabular-nums text-highlighted" :title="t('draft.duel.laneWinRate')">{{ `${(build.lane.winRate * 100).toFixed(1)}%` }}</span>
+              <span v-if="build && build.championId === duel.championId && build.lane?.winRate != null" class="text-xs font-semibold tabular-nums" :class="winRateTone(build.lane.winRate)" :title="t('draft.duel.laneWinRate')">{{ `${(build.lane.winRate * 100).toFixed(1)}%` }}</span>
             </div>
 
             <button

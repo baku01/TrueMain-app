@@ -25,10 +25,22 @@ export const RESIST_DUE: Record<Resist, { enemies: number, by: number }> = {
   magic: { enemies: 2, by: 3 },
 }
 
-/** The resistances the enemy team triggers: enough of its champions dealing mostly that kind of damage, as Blitz measures their split. */
-export function duesOf(enemies: { physical: number, magic: number }[]): Resist[] {
+/** Minimum damage-weighted share of a team's damage before a resistance can be forced due (matches `LITTLE` in `jev-needs`). */
+const MIN_DUE_SHARE = 0.3
+
+/**
+ * The resistances the enemy team triggers: enough of its champions dealing
+ * mostly that kind of damage, AND the team actually dealing a meaningful share
+ * of it (so two low-damage tanks/supports on an 80% AD team do not force MR).
+ */
+export function duesOf(enemies: { physical: number, magic: number, weight?: number }[]): Resist[] {
+  if (!enemies.length) return []
   const count = (resist: Resist) => enemies.filter(enemy => (resist === 'physical' ? enemy.physical > enemy.magic : enemy.magic > enemy.physical)).length
-  return (['physical', 'magic'] as const).filter(resist => count(resist) >= RESIST_DUE[resist].enemies)
+  const totalWeight = enemies.reduce((sum, enemy) => sum + (enemy.weight ?? 1), 0)
+  const shareOf = (resist: Resist) => totalWeight > 0
+    ? enemies.reduce((sum, enemy) => sum + (enemy.weight ?? 1) * enemy[resist], 0) / totalWeight
+    : 0
+  return (['physical', 'magic'] as const).filter(resist => count(resist) >= RESIST_DUE[resist].enemies && shareOf(resist) >= MIN_DUE_SHARE)
 }
 
 const RESIST_TAG: Record<Resist, string> = { physical: 'Armor', magic: 'SpellBlock' }

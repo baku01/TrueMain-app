@@ -16,6 +16,11 @@ describe('resistances due (LoLTheory)', () => {
     expect(duesOf([ad, ad, ap, ap, ap])).toEqual(['physical', 'magic'])
     expect(duesOf([ad, ap, ap, ap, ap])).toEqual(['magic'])
     expect(duesOf([ad])).toEqual([])
+    // Two low-damage magic tanks/supports on an 80% physical team do not force MR due.
+    const adCarry = { physical: 0.92, magic: 0.08, weight: 25000 }
+    const tankJungle = { physical: 0.35, magic: 0.65, weight: 12000 }
+    const tankSupport = { physical: 0.25, magic: 0.75, weight: 8000 }
+    expect(duesOf([adCarry, adCarry, adCarry, tankJungle, tankSupport])).toEqual(['physical'])
   })
 
   it('makes armor due from the second item, magic resist from the third, until an item of it is held — boots apart', () => {

@@ -56,7 +56,10 @@ const opened = computed(() => {
   const clicked = chosen.value && props.ranked.find(entry => entry.slot.name === chosen.value!.name)
   if (clicked) return { entry: clicked, label: chosen.value!.label }
   const first = props.ranked.find(entry => entry.pick.key !== entry.standard.key) ?? props.ranked[0]
-  return first ? { entry: first, label: first.slot.name.startsWith('item') ? t('jev.slot.item', { slot: first.slot.name.slice(4) }) : t(`jev.slot.${first.slot.name}`) } : null
+  if (!first) return null
+  const itemPlace = props.ranked.filter(entry => entry.slot.kind === 'item').indexOf(first) + 1
+  const label = first.slot.kind === 'item' ? t('jev.slot.item', { slot: itemPlace || first.slot.place || first.slot.name.slice(4) }) : t(`jev.slot.${first.slot.name}`)
+  return { entry: first, label }
 })
 /** Why the opened step's pick is not the most played (`RankedSlot.reason`), as one line; null where it is. */
 const why = computed(() => {

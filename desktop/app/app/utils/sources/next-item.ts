@@ -2,9 +2,12 @@ import type { NextItemCandidate, NextItemOrderStep, NextItemRequest, NextItemRes
 import type { Provider } from '~/utils/sources'
 import type { SourceBuildStep } from '~/utils/draft-build'
 import type { StaticItemData } from '#shared/types/static-data'
+import type { BuildOptions } from '~/utils/sources/model'
+import type { Champion } from '~/composables/useChampionStatics'
 import { isBoots } from '~/utils/blitz/builds'
 import { readProMatches } from '~/utils/blitz/pro'
-import { draftBuildFromOptions, enemySituation, proShares } from '~/utils/draft-build'
+import { draftBuildFromOptions, enemyBuiltSituations, enemySituation, proShares } from '~/utils/draft-build'
+import { fitsWith } from '~/utils/item-groups'
 import { championTraits, liveItems } from '~/utils/sources/champions'
 
 /**
@@ -18,7 +21,9 @@ import { championTraits, liveItems } from '~/utils/sources/champions'
 const READ_FACTOR = 1.6
 
 /** Items that turn into another once their quest is done: held as the one they became, they still count as bought. */
-const TRANSFORMED: Record<number, number> = { 3042: 3004, 3040: 3003, 3121: 3119 }
+const TRANSFORMED: Record<number, number> = { 3042: 3004, 3040: 3003, 3121: 3119, 2530: 2526 }
+/** Base item id for transformed items and Ornn masterwork upgrades (`32xxxx`). */
+const baseItemId = (id: number) => TRANSFORMED[id] ?? (id >= 320000 && id < 330000 ? id - 320000 : null)
 /** A completed item's least price: what is held under it is a component or a starter, not a slot of the build. */
 const COMPLETED_GOLD = 2000
 
@@ -34,16 +39,15 @@ function candidate(step: SourceBuildStep, games: number): NextItemCandidate {
   }
 }
 
-/** The build for one game's board, kept while the board does not change: the game asks again at every purchase. */
-const builds = new Map<string, Promise<{ steps: SourceBuildStep[], games: number, patch: string | null, items: Record<number, StaticItemData> } | null>>()
+/** The source data for one game's board, kept while the board does not change: enemy item purchases recompute synchronously without refetching. */
+const boards = new Map<string, Promise<{ options: BuildOptions, traits: Map<number, Champion>, items: Record<number, StaticItemData>, pros: Map<number, number> } | null>>()
 
-function buildFor(provider: Provider, championId: number, body: NextItemRequest) {
-  const enemies = body.enemies.map(enemy => enemy.championId).sort((a, b) => a - b)
-  const key = `${championId}|${body.position}|${enemies.join(',')}`
-  let answer = builds.get(key)
+function boardFor(provider: Provider, championId: number, body: NextItemRequest) {
+  const opponent = body.enemies.find(enemy => enemy.position === body.position)?.championId ?? null
+  const key = `${championId}|${body.position}|${opponent ?? ''}`
+  let answer = boards.get(key)
   if (!answer) {
     answer = (async () => {
-      const opponent = body.enemies.find(enemy => enemy.position === body.position)?.championId ?? null
       const [options, traits, items, pros] = await Promise.all([
         provider.options(championId, body.position, opponent),
         championTraits(),
@@ -51,24 +55,35 @@ function buildFor(provider: Provider, championId: number, body: NextItemRequest)
         readProMatches(championId, body.position).catch(() => []),
       ])
       if (!options) return null
-      return { steps: draftBuildFromOptions(options, enemySituation(enemies, traits, opponent), items, proShares(pros, opponent, items)), games: options.games, patch: options.patch, items }
+      return { options, traits, items, pros: proShares(pros, opponent, items) }
     })()
-    answer.catch(() => builds.delete(key))
-    builds.set(key, answer)
+    answer.catch(() => boards.delete(key))
+    boards.set(key, answer)
     // A handful of boards a session: the oldest goes first.
-    if (builds.size > 8) builds.delete(builds.keys().next().value!)
+    if (boards.size > 8) boards.delete(boards.keys().next().value!)
   }
   return answer
 }
 
 export async function nextItemFromSource(provider: Provider, championId: number, body: NextItemRequest): Promise<NextItemResponse> {
-  const read = await buildFor(provider, championId, body)
+  const board = await boardFor(provider, championId, body)
   const empty = { championId, position: body.position, patch: null, build: null, boots: null, order: [], situation: {} }
-  if (!read || !read.steps.length) return empty
-  const held = new Set(body.items.flatMap(id => (TRANSFORMED[id] ? [id, TRANSFORMED[id]] : [id])))
+  if (!board) return empty
+  const opponent = body.enemies.find(enemy => enemy.position === body.position)?.championId ?? null
+  const enemies = body.enemies.map(enemy => enemy.championId).sort((a, b) => a - b)
+  const situations = [
+    ...enemySituation(enemies, board.traits, opponent),
+    ...enemyBuiltSituations(body.enemies, board.items, body.position),
+  ]
+  const rawSteps = draftBuildFromOptions(board.options, situations, board.items, board.pros)
+  if (!rawSteps.length) return empty
+  const held = new Set(body.items.flatMap((id) => {
+    const base = baseItemId(id)
+    return base ? [id, base] : [id]
+  }))
   const hasBoots = body.items.some(id => isBoots(id) && id !== 1001)
   const done = (step: SourceBuildStep) => (step.isBoots ? hasBoots : held.has(step.itemId))
-  const steps = withOffListItems(read.steps, body.items, held, read.items, done)
+  const steps = withOffListItems(rawSteps, body.items, held, board.items, done)
   const next = steps.find(step => !done(step)) ?? null
   const order: NextItemOrderStep[] = steps.map(step => ({
     itemId: step.itemId,
@@ -78,17 +93,18 @@ export async function nextItemFromSource(provider: Provider, championId: number,
   const lastHeld = [...steps].reverse().find(step => !step.isBoots && done(step))?.itemId ?? 0
   const nextItem = steps.find(step => !step.isBoots && !done(step))
   const boots = steps.find(step => step.isBoots)
+  const games = board.options.games
   const slot = (step: SourceBuildStep | undefined) => (step
-    ? { parentItemId: lastHeld, onTree: true, branchGames: read.games, patchWindow: 1, candidates: [candidate(step, read.games)] }
+    ? { parentItemId: lastHeld, onTree: true, branchGames: games, patchWindow: 1, candidates: [candidate(step, games)] }
     : null)
   return {
     championId,
     position: body.position,
-    patch: read.patch,
+    patch: board.options.patch,
     build: slot(nextItem),
     boots: boots && !hasBoots ? slot(boots) : null,
     order,
-    situation: {},
+    situation: Object.fromEntries(situations.map(entry => [entry.axis, entry.bucket])),
   }
 }
 
@@ -102,7 +118,8 @@ function withOffListItems(steps: SourceBuildStep[], bought: number[], held: Set<
   const components = new Set(steps.flatMap(step => recipeOf(step.itemId, items)))
   const extra = [...new Set(bought)].filter((itemId) => {
     const item = items[itemId]
-    return item && !listed.has(itemId) && !listed.has(TRANSFORMED[itemId] ?? -1) && !components.has(itemId)
+    const base = baseItemId(itemId)
+    return item && !listed.has(itemId) && (base === null || !listed.has(base)) && !components.has(itemId)
       && !isBoots(itemId) && item.totalGold >= COMPLETED_GOLD && held.has(itemId)
   })
   if (!extra.length) return steps
@@ -115,8 +132,10 @@ function withOffListItems(steps: SourceBuildStep[], bought: number[], held: Set<
       continue
     }
     out.splice(at, 0, step)
-    const last = out.findLastIndex(entry => !entry.isBoots && !done(entry) && entry !== step)
-    if (last !== -1) out.splice(last, 1)
+    // Prefer dropping an upcoming item that conflicts with the off-list item's exclusive group (e.g. Lifeline / Last Whisper).
+    const conflict = out.findIndex(entry => !entry.isBoots && !done(entry) && entry !== step && !fitsWith(entry.itemId, [itemId]))
+    const drop = conflict !== -1 ? conflict : out.findLastIndex(entry => !entry.isBoots && !done(entry) && entry !== step)
+    if (drop !== -1) out.splice(drop, 1)
   }
   return out
 }
