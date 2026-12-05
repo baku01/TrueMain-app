@@ -72,6 +72,30 @@ describe('combineOptions', () => {
     const goldOnly = options(320, [{ ...m(200, 0.4, 0.6), itemIds: [3118, 4645] }], [])
     expect(combineOptions(lolalytics, goldOnly)).toBe(lolalytics)
   })
+
+  it('drops sources from another patch and normalizes secondary rune and starter item order', () => {
+    const page = (s1: number, s2: number) => ({
+      primaryStyleId: 8100, primaryKeystoneId: 8112, primaryPerk1Id: 8126, primaryPerk2Id: 8138, primaryPerk3Id: 8135,
+      secondaryStyleId: 8200, secondaryPerk1Id: s1, secondaryPerk2Id: s2, statOffense: 5008, statFlex: 5008, statDefense: 5001,
+    })
+    const lolaOld: BuildOptions = { ...options(1000, [{ ...m(600, 0.52, 0.6), itemIds: [3118, 4645] }], []), patch: '16.20' }
+    const opggLive: BuildOptions = { ...options(950, [{ ...m(580, 0.48, 0.6), itemIds: [3118, 4645] }], []), patch: '16.22' }
+    expect(combineOptions(lolaOld, opggLive)).toBe(lolaOld)
+
+    const a: BuildOptions = {
+      ...options(1000, [{ ...m(600, 0.52, 0.6), itemIds: [3118, 4645] }], []),
+      pages: [{ ...m(500, 0.53, 0.5), page: page(8226, 8233) }],
+      starters: [{ ...m(700, 0.52, 0.7), itemIds: [1056, 2003, 2003] }],
+    }
+    const b: BuildOptions = {
+      ...options(950, [{ ...m(580, 0.50, 0.6), itemIds: [3118, 4645] }], []),
+      pages: [{ ...m(480, 0.51, 0.5), page: page(8233, 8226) }],
+      starters: [{ ...m(680, 0.50, 0.7), itemIds: [2003, 1056, 2003] }],
+    }
+    const pooled = combineOptions(a, b)!
+    expect(pooled.pages).toHaveLength(1)
+    expect(pooled.starters).toHaveLength(1)
+  })
 })
 
 describe('sameGames', () => {

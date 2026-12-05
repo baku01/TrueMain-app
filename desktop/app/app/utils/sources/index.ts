@@ -196,7 +196,11 @@ function firstAnswering(sources: Provider[]): Provider {
  */
 const blitzVersus: Provider = {
   ...blitzProvider,
-  builds: async (championId, position, opponent) => (opponent ? readBlitzBuild(championId, position, opponent) : { championId, patch: null, position, totalGames: 0, builds: [] }),
+  builds: async (championId, position, opponent) => {
+    if (!opponent) return { championId, patch: null, position, totalGames: 0, builds: [] }
+    const answer = await readBlitzBuild(championId, position, opponent)
+    return answer.totalGames >= MIN_MATCHUP_GAMES ? answer : { championId, patch: null, position, totalGames: 0, builds: [] }
+  },
   options: async (championId, position, opponent) => {
     if (!opponent) return null
     const doc = await readBlitzBuildDoc(championId, position, opponent)

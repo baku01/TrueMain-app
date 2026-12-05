@@ -43,4 +43,18 @@ describe('combineMatchups', () => {
     expect(combineMatchups(54, 'TOP', [null, blitz]).matchups).toHaveLength(1)
     expect(combineMatchups(54, 'TOP', [null, null]).matchups).toEqual([])
   })
+
+  it('preserves laneWinRate from Blitz even when another source has more games, and drops mismatched patches', () => {
+    const lola = { championId: 54, position: 'TOP', patch: '16.22', matchups: [row(122, 900, 450, 0.05)] }
+    const blitz = {
+      championId: 54, position: 'TOP', patch: '16.22.1',
+      matchups: [{ ...row(122, 850, 425, 0.05), laneWinRate: 0.54, decidedLaneGames: 700 }],
+    }
+    const pooled = combineMatchups(54, 'TOP', [lola, blitz])
+    expect(pooled.matchups[0]!.laneWinRate).toBeCloseTo(0.54)
+    expect(pooled.matchups[0]!.decidedLaneGames).toBe(700)
+
+    const oldPatch = { championId: 54, position: 'TOP', patch: '16.20', matchups: [row(122, 900, 360, 0.05)] }
+    expect(combineMatchups(54, 'TOP', [oldPatch, blitz]).matchups[0]!.winRate).toBeCloseTo(0.4)
+  })
 })
