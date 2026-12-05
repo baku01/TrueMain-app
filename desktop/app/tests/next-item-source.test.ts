@@ -6,7 +6,8 @@ const item = (id: number, totalGold: number, from: number[] = [], tags = ['Spell
 const ITEMS: Record<number, StaticItemData> = Object.fromEntries([
   item(1001, 300, [], ['Boots']), item(3020, 1100, [1001], ['Boots']), item(1052, 400), item(1058, 1200),
   item(3118, 2900, [1052]), item(4645, 3200), item(3089, 3600, [1058]), item(3157, 3250), item(3165, 2850),
-  item(3004, 2900), item(3042, 2900),
+  item(3004, 2900), item(3042, 2900), item(3053, 3200), item(3156, 3100), item(323118, 2900),
+  item(3065, 2900, [], ['SpellBlock', 'Health']), item(3135, 3000, [], ['SpellDamage', 'MagicPenetration']),
 ].map(entry => [entry.id, entry]))
 
 vi.mock('~/utils/sources/champions', () => ({ championTraits: async () => new Map(), liveItems: async () => ITEMS }))
@@ -47,5 +48,48 @@ describe('the overlay\'s next item, read from a source', () => {
 
   it('does not count components as a slot, and counts no sold item', async () => {
     expect(states(await ask([1052, 1058]))).toBe('3118:N 3020:U 4645:U 3089:U 3157:U')
+  })
+
+  it('recognizes Ornn masterwork upgrades as already completed base items', async () => {
+    expect(states(await ask([323118, 3020]))).toBe('3118:C 3020:C 4645:N 3089:U 3157:U')
+  })
+
+  it('drops a conflicting exclusive-group item first when an off-list item is bought', async () => {
+    const lifelineProvider = {
+      options: async () => ({
+        patch: '16.22', games: 1000, pages: [], shares: null, spells: [], starters: [], skills: [],
+        boots: [{ ...measure, games: 900, itemIds: [3020] }],
+        cores: [{ ...measure, itemIds: [3118, 3053, 3089] }],
+        followUps: () => [{ slot: 4, options: [{ ...measure, itemIds: [3157] }] }],
+      }),
+    } as unknown as Provider
+    const answer = await nextItemFromSource(lifelineProvider, 999, { position: 'TOP', items: [3118, 3156], allies: [], enemies: [] })
+    const ids = answer.order!.map(step => step.itemId)
+    expect(ids).toContain(3156)
+    expect(ids).not.toContain(3053)
+    expect(ids).toContain(3157)
+  })
+
+  it('reacts in-game when enemies build magic resist by surfacing MagicPenetration with EnemyMagicResistBuilt', async () => {
+    const mrProvider = {
+      options: async () => ({
+        patch: '16.22', games: 1000, pages: [], shares: null, spells: [], starters: [], skills: [],
+        boots: [{ ...measure, games: 900, itemIds: [3020] }],
+        cores: [{ ...measure, games: 600, itemIds: [3118, 4645] }],
+        followUps: () => [{ slot: 4, options: [{ ...measure, games: 500, itemIds: [3089] }, { ...measure, games: 400, itemIds: [3135] }] }],
+      }),
+    } as unknown as Provider
+    const answer = await nextItemFromSource(mrProvider, 777, {
+      position: 'MIDDLE',
+      items: [3118, 3020, 4645],
+      allies: [],
+      enemies: [
+        { championId: 10, position: 'TOP', items: [3065] },
+        { championId: 11, position: 'MIDDLE', items: [3065] },
+      ],
+    })
+    expect(answer.situation.EnemyMagicResistBuilt).toBe('High')
+    expect(answer.build?.candidates[0]?.itemId).toBe(3135)
+    expect(answer.build?.candidates[0]?.reasons[0]?.axis).toBe('EnemyMagicResistBuilt')
   })
 })

@@ -24,6 +24,11 @@ describe('recommended item sets', () => {
     expect(finalBuild({ ...ezreal, bootsAt: 2 })).toEqual([3146, 3100, 3020, 4645, 3089, 4646])
   })
 
+  it('never pads the final build with an item that conflicts with an exclusive group already in the path', () => {
+    const bruiser = { key: 'draft', title: 'Aatrox', starter: [1055], path: [6692, 3053], boots: [3047], situational: [3156, 6333, 3026] }
+    expect(finalBuild(bruiser)).toEqual([6692, 3047, 3053, 6333, 3026])
+  })
+
   it('reads the buying order like Blitz: measured components, else the recipe dearest first', () => {
     expect(buyingOrder(finalBuild(ezreal), ezreal.starter, items, orders)).toEqual([3145, 1052, 1053, 3146, 1001, 3020, 3057, 3113, 1026, 3100])
     expect(componentsOf(3146, items)).toEqual([3145, 1053].sort((a, b) => items[b]!.totalGold - items[a]!.totalGold))

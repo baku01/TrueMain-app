@@ -84,8 +84,16 @@ export function readAllySynergies(allyId: number, allyPosition: string, position
   const cached = allyTables.get(key)
   if (cached) return cached
   if (allyTables.size >= ALLY_TABLES) allyTables.clear()
-  const read = readSynergies(allyId, allyPosition, position)
-    .then(answer => answer.rows)
+  // Draft scoring requires measured synergy deltas (`synergyOf` skips null deltas), so sources that lack deltas (op.gg) fall through.
+  const read = readFirst(
+    standInOrder(leadSource.value, SYNERGY_SOURCES),
+    async (source) => {
+      const answer = await READERS[source]!(allyId, allyPosition, position)
+      return { ...answer, rows: withEnoughGames(answer.rows) }
+    },
+    answer => !answer.rows.some(entry => entry.delta !== null),
+  )
+    .then(({ answer }) => answer.rows)
     .catch(() => {
       allyTables.delete(key)
       return null

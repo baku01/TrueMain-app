@@ -164,3 +164,51 @@ describe('the counter category\'s blend', () => {
     expect(medianRisk([])).toBe(0)
   })
 })
+
+describe('draftBansFromSource', () => {
+  it('weighs ban threats by lane pick rate and aggregates across the player\'s weighted pool', async () => {
+    const { draftBansFromSource } = await import('~/utils/sources/draft')
+    const provider = {
+      tierList: async () => ({
+        patchVersion: '16.23',
+        tiers: [{
+          tier: 'S',
+          entries: [
+            { championId: 1, position: 'MIDDLE', games: 10000, winRate: 0.5, pickRate: 0.08, banRate: 0.05 },
+            { championId: 2, position: 'MIDDLE', games: 10000, winRate: 0.5, pickRate: 0.06, banRate: 0.05 },
+            { championId: 10, position: 'MIDDLE', games: 20000, winRate: 0.51, pickRate: 0.12, banRate: 0.15 },
+            { championId: 11, position: 'MIDDLE', games: 2000, winRate: 0.5, pickRate: 0.006, banRate: 0.01 },
+          ],
+        }],
+      }),
+      matchups: async (championId: number) => ({
+        championId,
+        position: 'MIDDLE',
+        patch: '16.23',
+        matchups: championId === 1
+          ? [
+              // 11 is a slightly harder counter (-5%) but barely played (0.6% pick rate); 10 is -3.5% and widely played (12% pick rate).
+              { opponentChampionId: 11, games: 1000, wins: 450, winRate: 0.45, playRate: 0.01, winRateLowerBound: 0.42, winRateUpperBound: 0.48, laneWinRate: null, decidedLaneGames: 0, averageGoldDiffAt15: null, goldDiffLaneGames: 0, averageXpDiffAt15: null, xpDiffLaneGames: 0 },
+              { opponentChampionId: 10, games: 1000, wins: 465, winRate: 0.465, playRate: 0.12, winRateLowerBound: 0.43, winRateUpperBound: 0.5, laneWinRate: null, decidedLaneGames: 0, averageGoldDiffAt15: null, goldDiffLaneGames: 0, averageXpDiffAt15: null, xpDiffLaneGames: 0 },
+            ]
+          : [
+              // 10 also threatens pool champion 2.
+              { opponentChampionId: 10, games: 1000, wins: 460, winRate: 0.46, playRate: 0.12, winRateLowerBound: 0.43, winRateUpperBound: 0.49, laneWinRate: null, decidedLaneGames: 0, averageGoldDiffAt15: null, goldDiffLaneGames: 0, averageXpDiffAt15: null, xpDiffLaneGames: 0 },
+            ],
+      }),
+    } as unknown as Parameters<typeof draftBansFromSource>[0]
+
+    const result = await draftBansFromSource(provider, {
+      position: 'MIDDLE',
+      plannedPick: null,
+      pool: [{ championId: 1, weight: 0.6 }, { championId: 2, weight: 0.4 }],
+      allyChampions: [],
+      enemyChampions: [],
+      bans: [],
+    })
+    expect(result.target).toBe('pool')
+    expect(result.targetChampionIds).toEqual([1, 2])
+    expect(result.candidates[0]!.championId).toBe(10)
+    expect(result.candidates[1]!.championId).toBe(11)
+  })
+})
