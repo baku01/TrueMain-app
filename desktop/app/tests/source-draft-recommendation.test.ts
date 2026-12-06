@@ -2,11 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Provider } from '~/utils/sources'
 
 const synergies = vi.hoisted(() => ({ calls: [] as unknown[][], tables: {} as Record<number, { allyChampionId: number, delta: number | null, games: number }[] | null> }))
+const enemyTeam = vi.hoisted(() => ({ calls: [] as unknown[][], tables: {} as Record<number, Map<number, { delta: number, games: number }> | null> }))
 
 vi.mock('~/utils/sources/synergies', () => ({
   readAllySynergies: vi.fn(async (...args: unknown[]) => {
     synergies.calls.push(args)
     return synergies.tables[args[0] as number] ?? null
+  }),
+}))
+
+vi.mock('~/utils/sources/enemy-team', () => ({
+  readEnemyMatchups: vi.fn(async (...args: unknown[]) => {
+    enemyTeam.calls.push(args)
+    return enemyTeam.tables[args[0] as number] ?? null
   }),
 }))
 
@@ -26,6 +34,8 @@ const MID = [entry(1, 'MIDDLE', 0.2), entry(2, 'MIDDLE', 0.2), entry(3, 'MIDDLE'
 beforeEach(() => {
   synergies.calls.length = 0
   synergies.tables = {}
+  enemyTeam.calls.length = 0
+  enemyTeam.tables = {}
 })
 
 describe('the draft recommendation from a source', () => {
@@ -65,5 +75,29 @@ describe('the draft recommendation from a source', () => {
     expect(answer.laneOpponentConfidence).toBeGreaterThan(0.85)
     expect(answer.laneOpponentConfidence).toBeLessThan(1)
     expect(answer.candidates[0]!.reasons![0]).toMatchObject({ kind: 'laneMatchup', probability: answer.laneOpponentConfidence })
+  })
+
+  it('reads cross-lane matchups for non-lane enemies and ranks picks strong into the enemy draft higher', async () => {
+    const entries = [...MID, entry(54, 'TOP', 1), entry(64, 'JUNGLE', 1)]
+    enemyTeam.tables = {
+      54: new Map([[2, { delta: 0.04, games: 2_000 }], [1, { delta: -0.02, games: 2_000 }]]),
+      64: new Map([[2, { delta: 0.03, games: 1_500 }], [1, { delta: -0.01, games: 1_500 }]]),
+    }
+    const answer = await draftRecommendationFromSource(provider(entries), {
+      position: 'MIDDLE',
+      enemyChampions: [54, 64],
+      candidates: [1, 2],
+      eloBracket: 'EMERALD_PLUS',
+    })
+    expect(enemyTeam.calls).toEqual([
+      [54, 'TOP', 'MIDDLE', 'EMERALD_PLUS'],
+      [64, 'JUNGLE', 'MIDDLE', 'EMERALD_PLUS'],
+    ])
+    expect(answer.candidates[0]!.championId).toBe(2)
+    expect(answer.candidates[0]!.enemyGames).toBe(3_500)
+    expect(answer.candidates[0]!.enemyDelta).toBeGreaterThan(0)
+    expect(answer.candidates[0]!.reasons![0]).toMatchObject({ kind: 'enemyMatchup', championId: 54 })
+    expect(answer.candidates[1]!.championId).toBe(1)
+    expect(answer.candidates[1]!.enemyDelta).toBeLessThan(0)
   })
 })

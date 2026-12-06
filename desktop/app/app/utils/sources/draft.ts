@@ -1,10 +1,12 @@
 import type { ChampionTierListResponse } from '#shared/types/champions'
 import type { DraftBanCandidate, DraftBans, DraftReason, DraftRecommendation, EnemyLane } from '~/types/draft'
 import type { Provider } from '~/utils/sources'
-import type { AllyTable } from '~/utils/draft-scoring'
+import type { AllyTable, EnemyTable } from '~/utils/draft-scoring'
+import type { LaneSolution } from '~/utils/draft-lanes'
 import { laneOpponent, sharesOf, solveEnemyLanes } from '~/utils/draft-lanes'
 import { byScore, scoreCandidate } from '~/utils/draft-scoring'
 import { shrinkDelta } from '~/utils/draft-weights'
+import { readEnemyMatchups } from '~/utils/sources/enemy-team'
 import { readAllySynergies } from '~/utils/sources/synergies'
 
 /**
@@ -72,6 +74,42 @@ async function allyTables(request: RecommendationRequest): Promise<AllyTable[]> 
   return tables.filter(table => table !== null)
 }
 
+/** Minimum off-lane probability before an enemy's cross-lane matchup table is fetched. */
+const MIN_OFF_LANE_WEIGHT = 0.05
+
+/**
+ * Each enemy outside our lane with its cross-lane matchup table against candidates on our lane.
+ * Weighted by `1 − P(enemy plays our lane)` so flex picks are never double-counted with the lane matchup.
+ */
+async function enemyTables(solution: LaneSolution, request: RecommendationRequest): Promise<EnemyTable[]> {
+  const targets = solution.lanes.flatMap((lane) => {
+    const odds = solution.occupancy.get(lane.championId) ?? {}
+    const weight = 1 - (odds[request.position] ?? 0)
+    if (weight < MIN_OFF_LANE_WEIGHT) return []
+    let enemyPosition = lane.position
+    if (enemyPosition === request.position) {
+      const alt = Object.entries(odds)
+        .filter(([pos, prob]) => pos !== request.position && prob > 0)
+        .sort((a, b) => b[1] - a[1])[0]
+      if (!alt) return []
+      enemyPosition = alt[0]
+    }
+    return [{ championId: lane.championId, position: enemyPosition, weight }]
+  })
+  const tables = await Promise.all(targets.map(async (target) => {
+    const rows = await readEnemyMatchups(target.championId, target.position, request.position, request.eloBracket ?? null)
+    return rows?.size
+      ? {
+          championId: target.championId,
+          position: target.position,
+          weight: target.weight,
+          rows,
+        }
+      : null
+  }))
+  return tables.filter(table => table !== null)
+}
+
 export async function draftRecommendationFromSource(provider: Provider, request: RecommendationRequest): Promise<DraftRecommendation> {
   const elo = request.eloBracket ?? undefined
   const list = await provider.tierList({ eloBracket: elo })
@@ -89,9 +127,10 @@ export async function draftRecommendationFromSource(provider: Provider, request:
   // Nothing to rank is an empty answer, never a stand-in list: the panel then says why (no pool on the lane, #1783).
   const taken = new Set([...request.enemyChampions, ...(request.bans ?? []), ...Object.values(request.allies ?? {}), ...Object.values(request.hoveredAllies ?? {})])
   const pool = request.candidates.filter(id => !taken.has(id))
-  const [versus, allies] = await Promise.all([
+  const [versus, allies, enemies] = await Promise.all([
     pool.length && opponent ? provider.matchups(opponent.championId, { position: request.position, eloBracket: elo }).catch(() => null) : null,
     pool.length ? allyTables(request) : [] as AllyTable[],
+    pool.length && solution.lanes.length ? enemyTables(solution, request) : [] as EnemyTable[],
   ])
 
   const patch = list.patchVersion || null
@@ -107,6 +146,7 @@ export async function draftRecommendationFromSource(provider: Provider, request:
       matchupsRead: versus !== null,
       versus: row ? { winRate: row.winRate, games: row.games } : null,
       allies,
+      enemies,
       patch,
     })
   }).sort(byScore)

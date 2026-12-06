@@ -50,7 +50,7 @@ const { writable, taken, allyHovering, pickable, bannable } = useChampSelectActi
 const { entryOf, status: tierListStatus } = useTierList()
 const { profileOf } = useDamageProfiles()
 const { games } = usePlayerRecord()
-const { settings: weights } = useSuggestionWeights()
+const { settings: weights, setMinMastery } = useSuggestionWeights()
 
 /** What each pick does to our damage mix, when it answers a one-sided team (#1907). Never part of the order, never on a ban. */
 const notes = computed(() => {
@@ -125,15 +125,15 @@ const focused = computed(() => hovered.value ?? shown.value[0]?.championId ?? nu
  * that missed (#1783).
  */
 const empty = computed(() => {
-  if (props.error) return { icon: 'i-lucide-wifi-off', text: props.mode === 'ban' ? t('draft.sugg.rankBansFailed') : t('draft.sugg.rankPicksFailed') }
-  if (tierListStatus.value === 'error') return { icon: 'i-lucide-wifi-off', text: t('draft.sugg.tierListFailed') }
-  if (tierListStatus.value !== 'ready') return { icon: 'i-lucide-loader-circle', text: t('draft.sugg.tierListLoading') }
-  if (props.pending) return { icon: 'i-lucide-loader-circle', text: props.mode === 'ban' ? t('draft.sugg.rankingBans') : t('draft.sugg.rankingPicks') }
-  if (props.mode === 'ban') return { icon: 'i-lucide-search-x', text: t('draft.sugg.noBan') }
-  if (search.value.trim()) return { icon: 'i-lucide-search-x', text: t('draft.sugg.noMatch') }
-  if (weights.value.minMastery > 0 && props.weighted) return { icon: 'i-lucide-filter-x', text: t('draft.weights.noneClear', { floor: weights.value.minMastery }) }
-  if (myPool.value && props.hasPool) return { icon: 'i-lucide-search-x', text: t('draft.sugg.noPoolOnLane') }
-  return { icon: 'i-lucide-search-x', text: t('draft.sugg.noneOnLane') }
+  if (props.error) return { icon: 'i-lucide-wifi-off', text: props.mode === 'ban' ? t('draft.sugg.rankBansFailed') : t('draft.sugg.rankPicksFailed'), action: null as (() => void) | null, actionLabel: null as string | null }
+  if (tierListStatus.value === 'error') return { icon: 'i-lucide-wifi-off', text: t('draft.sugg.tierListFailed'), action: null, actionLabel: null }
+  if (tierListStatus.value !== 'ready') return { icon: 'i-lucide-loader-circle', text: t('draft.sugg.tierListLoading'), action: null, actionLabel: null }
+  if (props.pending) return { icon: 'i-lucide-loader-circle', text: props.mode === 'ban' ? t('draft.sugg.rankingBans') : t('draft.sugg.rankingPicks'), action: null, actionLabel: null }
+  if (props.mode === 'ban') return { icon: 'i-lucide-search-x', text: t('draft.sugg.noBan'), action: search.value.trim() ? () => (search.value = '') : null, actionLabel: search.value.trim() ? t('draft.sugg.clearSearch') : null }
+  if (search.value.trim()) return { icon: 'i-lucide-search-x', text: t('draft.sugg.noMatch'), action: () => (search.value = ''), actionLabel: t('draft.sugg.clearSearch') }
+  if (weights.value.minMastery > 0 && props.weighted) return { icon: 'i-lucide-filter-x', text: t('draft.weights.noneClear', { floor: weights.value.minMastery }), action: () => setMinMastery(0), actionLabel: t('draft.sugg.clearMastery') }
+  if (myPool.value && props.hasPool) return { icon: 'i-lucide-search-x', text: t('draft.sugg.noPoolOnLane'), action: () => (myPool.value = false), actionLabel: t('draft.sugg.showAllLane') }
+  return { icon: 'i-lucide-search-x', text: t('draft.sugg.noneOnLane'), action: null, actionLabel: null }
 })
 
 /** Every suggestion, always open: the card scrolls when they outgrow it. */
@@ -144,20 +144,34 @@ const cards = computed(() => shown.value)
   <section class="@container flex min-w-0 flex-col gap-4">
     <header class="flex flex-wrap items-start gap-x-6 gap-y-2">
       <div class="min-w-0 flex-1">
-        <h2 class="font-display text-lg font-bold tracking-tight text-highlighted">{{ mode === 'ban' ? t('draft.sugg.yourBan') : t('draft.sugg.yourPick') }}</h2>
+        <div class="flex items-center gap-2">
+          <h2 class="font-display text-lg font-bold tracking-tight text-highlighted">{{ mode === 'ban' ? t('draft.sugg.yourBan') : t('draft.sugg.yourPick') }}</h2>
+          <span v-if="shown.length" class="rounded-full bg-accented/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-muted">{{ shown.length }}</span>
+        </div>
         <p class="text-xs text-muted">
           <UTooltip v-if="targetLabel" :text="t('draft.sugg.neverAlly')"><span>{{ targetLabel }}</span></UTooltip>
           <template v-else>{{ subtitle }}</template>
         </p>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
         <slot name="tools" />
         <DraftWeightsControl v-if="mode === 'pick' && weighted" />
         <UIcon v-if="pending" name="i-lucide-loader-circle" class="size-4 animate-spin text-dimmed" />
         <UTooltip v-if="mode === 'pick'" :text="hasPool ? t('draft.sugg.poolTen') : t('draft.sugg.poolNeedsClient')">
           <USwitch :model-value="myPool && hasPool" :label="t('draft.sugg.myPool')" size="sm" :disabled="!hasPool" :ui="{ label: 'stat-label' }" @update:model-value="myPool = $event" />
         </UTooltip>
-        <UInput v-model="search" icon="i-lucide-search" :placeholder="t('draft.sugg.search')" size="sm" class="w-44" />
+        <div class="relative">
+          <UInput v-model="search" icon="i-lucide-search" :placeholder="t('draft.sugg.search')" size="sm" class="w-44" @keydown.escape="search = ''" />
+          <button
+            v-if="search"
+            type="button"
+            class="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-dimmed transition-colors hover:bg-accented hover:text-highlighted"
+            :aria-label="t('draft.sugg.clearSearch')"
+            @click="search = ''"
+          >
+            <UIcon name="i-lucide-x" class="size-3" />
+          </button>
+        </div>
       </div>
     </header>
 
@@ -208,9 +222,10 @@ const cards = computed(() => shown.value)
       </div>
     </template>
 
-    <div v-else class="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
+    <div v-else class="flex min-h-48 flex-col items-center justify-center gap-2.5 text-center">
       <UIcon :name="empty.icon" class="size-6 text-dimmed" :class="empty.icon === 'i-lucide-loader-circle' && 'animate-spin'" />
       <p class="text-sm text-muted">{{ empty.text }}</p>
+      <UButton v-if="empty.action && empty.actionLabel" size="xs" color="neutral" variant="soft" :label="empty.actionLabel" @click="empty.action()" />
     </div>
   </section>
 </template>

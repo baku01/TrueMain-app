@@ -44,13 +44,13 @@ const urgent = computed(() => !props.ago && props.tip.priority >= URGENT_PRIORIT
     :data-key="tip.key"
     role="status"
   >
-    <span class="pointer-events-none absolute -inset-y-2.5 -left-3 w-0.5 bg-current" :class="tone" aria-hidden="true" />
+    <span class="pointer-events-none absolute -inset-y-2.5 -left-3 w-1 rounded-r-full bg-current" :class="tone" aria-hidden="true" />
     <span v-if="urgent" class="pointer-events-none absolute -inset-x-3 -inset-y-2.5" aria-hidden="true">
       <span class="block size-full rounded-xl" :class="still ? 'ring-1 ring-primary/80 ring-inset' : 'animate-overlay-soon'" />
     </span>
-    <img v-if="image" :src="image" alt="" class="size-5 shrink-0" data-tip-image>
-    <span v-else class="flex size-5 shrink-0 items-center justify-center">
-      <UIcon :name="CATEGORY_ICONS[tip.category]" class="size-4" :class="tone" data-tip-icon />
+    <span class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] ring-1 ring-inset ring-white/[0.08]">
+      <img v-if="image" :src="image" alt="" class="size-5" data-tip-image>
+      <UIcon v-else :name="CATEGORY_ICONS[tip.category]" class="size-4" :class="tone" data-tip-icon />
     </span>
     <div class="min-w-0 flex-1">
       <span class="block text-[10px] leading-none font-semibold tracking-wider uppercase" :class="tone" data-tip-label>
@@ -60,7 +60,7 @@ const urgent = computed(() => !props.ago && props.tip.priority >= URGENT_PRIORIT
     </div>
     <span
       v-if="!ago"
-      class="pointer-events-none absolute -inset-x-3 -bottom-2.5 h-px origin-left bg-primary/70"
+      class="pointer-events-none absolute -inset-x-3 -bottom-2.5 h-0.5 origin-left bg-primary/80"
       :class="!still && 'animate-tip-time'"
       :style="{ animationDuration: `${seconds ?? SHOW_SECONDS}s` }"
       aria-hidden="true"

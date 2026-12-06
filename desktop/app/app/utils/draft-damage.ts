@@ -78,6 +78,26 @@ export function damageNote(allies: (DamageProfile | null)[], candidate: DamagePr
   return null
 }
 
+/**
+ * Win-rate-equivalent composition balance bonus/penalty for teamFit when our
+ * locked allies are one-sided (mostly physical or mostly magic): rewards filling
+ * the missing damage type and gently penalizes piling onto a single damage type,
+ * amplified when the enemy team has 2+ tanks/frontliners who stack resistances.
+ */
+export function compBalanceDelta(allies: (DamageProfile | null)[], candidate: DamageProfile | null, enemyFrontliners = 0): number {
+  if (candidate?.source !== 'measured' || candidate.flexDamage || candidate.magicShare === null) return 0
+  const team = teamDamage(allies)
+  if (!isUsable(team) || team.measured < NOTE_MIN_ALLIES) return 0
+
+  const { allyMagicShareLow: low, allyMagicShareHigh: high } = DAMAGE_THRESHOLDS
+  const teamBand = band(team.magicShare, low, high)
+  const pickBand = band(candidate.magicShare, low, high)
+  const tankMultiplier = enemyFrontliners >= 2 ? 1.5 : 1
+  if ((teamBand === 'Low' && pickBand === 'High') || (teamBand === 'High' && pickBand === 'Low')) return 0.015 * tankMultiplier
+  if ((teamBand === 'Low' && pickBand === 'Low') || (teamBand === 'High' && pickBand === 'High')) return -0.01 * tankMultiplier
+  return 0
+}
+
 /** One item the draft pushes the mains toward, and the situation that does. */
 export interface DraftItemPush {
   slot: 'boots' | 'build'

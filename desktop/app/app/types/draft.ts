@@ -12,6 +12,7 @@ export interface EnemyLane {
 /** Mirrors `DraftReasonKinds` on the API. */
 export type DraftReasonKind =
   | 'laneMatchup'
+  | 'enemyMatchup'
   | 'lanePhase'
   | 'blindSafety'
   | 'laneStrength'
@@ -66,6 +67,9 @@ export interface DraftCandidate {
   strengthGames?: number
   synergyDelta: number
   synergyGames: number
+  /** Weighted mean shrunk delta against the rest of the enemy team outside our lane. */
+  enemyDelta?: number
+  enemyGames?: number
   /** The pick's win rate in the board's composition band minus its overall one (#1906); unscored for now. */
   teamFitDelta?: number
   teamFitGames?: number

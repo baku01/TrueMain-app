@@ -32,7 +32,7 @@ const props = withDefaults(defineProps<{
   vertical?: boolean
 }>(), { selectedCell: null, opponentCell: null, suggested: () => [], correctable: false, counters: null, vertical: false })
 
-const emit = defineEmits<{ view: [championId: number], swap: [from: Lane, to: Lane] }>()
+const emit = defineEmits<{ view: [championId: number], preview: [championId: number], swap: [from: Lane, to: Lane] }>()
 
 const { nameOf, portraitOf } = useChampionStatics()
 const { t } = useT()
@@ -131,42 +131,51 @@ function label(row: TeamRow) {
           :content="{ side: team === 'ally' ? 'right' : 'left', align: 'start', sideOffset: 8 }"
           @update:open="(open: boolean) => openCard(index, open && !!row.riotId)"
         >
-          <button
-            type="button"
-            class="block min-w-0 flex-1 rounded-md outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary"
-            :class="[counters && countersOf(row).length ? 'h-[5.5rem]' : 'h-16', readable(row) ? 'hover:brightness-125' : 'cursor-default']"
-            :aria-disabled="!readable(row)"
-            :draggable="correctable && row.championId !== null"
-            :aria-label="label(row)"
-            @click="readable(row) && emit('view', row.championId!)"
-            @focus="row.riotId && openCard(index, true)"
-            @blur="openCard(index, false)"
-            @keydown.escape="openCard(index, false)"
-            @dragstart="onDragStart($event, row.lane)"
-            @dragend="dragging = null"
-          >
-            <DraftCard
-              row
-              :team="team"
-              :champion-id="row.championId"
-              :tier="tierOf(row)"
-              :lane="row.lane"
-              :selected="selectedCell === index"
-              :opponent="opponentCell === index"
-              :tentative="row.championId !== null && !row.locked"
-              :drop-target="dragging !== null && row.lane !== null && dragging !== row.lane"
-              :suggested="row.me ? suggested : []"
-              :class="counters && countersOf(row).length ? 'items-start! pt-2.5' : ''"
+          <div class="relative min-w-0 flex-1">
+            <button
+              type="button"
+              class="block w-full rounded-md outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary"
+              :class="[counters && countersOf(row).length ? 'h-[5.5rem]' : 'h-16', readable(row) ? 'hover:brightness-125' : 'cursor-default']"
+              :aria-disabled="!readable(row)"
+              :draggable="correctable && row.championId !== null"
+              :aria-label="label(row)"
+              @click="readable(row) && emit('view', row.championId!)"
+              @focus="row.riotId && openCard(index, true)"
+              @blur="openCard(index, false)"
+              @keydown.escape="openCard(index, false)"
+              @dragstart="onDragStart($event, row.lane)"
+              @dragend="dragging = null"
             >
-              <!-- Who beats this enemy on its lane, on the band's inner side. -->
-              <span v-if="counters && countersOf(row).length" class="absolute bottom-2 z-10 flex items-center gap-3.5" :class="team === 'enemy' ? 'right-3' : 'left-3'" :title="t('draft.counters.label')">
-                <span v-for="counter in countersOf(row)" :key="counter.championId" class="flex items-center gap-1.5" :title="counterTip(counter, row.championId!)">
-                  <img v-if="portraitOf(counter.championId)" :src="portraitOf(counter.championId)!" :alt="nameOf(counter.championId)" class="img-skeleton size-6 rounded ring-1 ring-white/15">
-                  <span class="text-[11px] font-bold leading-none tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
-                </span>
-              </span>
-            </DraftCard>
-          </button>
+              <DraftCard
+                row
+                :team="team"
+                :champion-id="row.championId"
+                :tier="tierOf(row)"
+                :lane="row.lane"
+                :selected="selectedCell === index"
+                :opponent="opponentCell === index"
+                :tentative="row.championId !== null && !row.locked"
+                :drop-target="dragging !== null && row.lane !== null && dragging !== row.lane"
+                :suggested="row.me ? suggested : []"
+                :class="counters && countersOf(row).length ? 'items-start! pt-2.5' : ''"
+              />
+            </button>
+            <!-- Who beats this enemy on its lane, clickable to preview that counter's build. -->
+            <div v-if="counters && countersOf(row).length" class="absolute bottom-1.5 z-10 flex items-center gap-2" :class="team === 'enemy' ? 'right-2.5' : 'left-2.5'" :title="t('draft.counters.label')">
+              <button
+                v-for="counter in countersOf(row)"
+                :key="counter.championId"
+                type="button"
+                class="flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                :title="counterTip(counter, row.championId!)"
+                :aria-label="counterTip(counter, row.championId!)"
+                @click.stop="emit('preview', counter.championId)"
+              >
+                <img v-if="portraitOf(counter.championId)" :src="portraitOf(counter.championId)!" :alt="nameOf(counter.championId)" class="img-skeleton size-5 rounded ring-1 ring-white/20">
+                <span class="text-[11px] font-bold leading-none tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
+              </button>
+            </div>
+          </div>
           <template #content>
             <DraftPlayerCard v-if="row.riotId" :riot-id="row.riotId" :champion-id="row.championId" :position="row.lane" :me="!!row.me" :teammates="teammates.filter(id => id !== row.riotId)" />
           </template>

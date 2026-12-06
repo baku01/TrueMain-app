@@ -10,12 +10,12 @@ import { plateGold } from '~/utils/lane-gold'
  */
 const props = defineProps<{ plate: LanePlate }>()
 
-const tone = computed(() => (props.plate.ahead === null ? 'text-white/50' : props.plate.ours ? 'text-ally' : 'text-enemy'))
+const tone = computed(() => (props.plate.ahead === null ? 'text-white/50 ring-white/15' : props.plate.ours ? 'text-ally ring-ally/45' : 'text-enemy ring-enemy/45'))
 </script>
 
 <template>
   <div
-    class="flex h-5 min-w-12 items-center justify-center gap-0.5 rounded-md bg-neutral-950/80 px-1.5 text-[11px] leading-none font-semibold tabular-nums shadow-sm ring-1 ring-white/10"
+    class="flex h-5 min-w-12 items-center justify-center gap-0.5 rounded-md bg-neutral-950/90 px-1.5 text-[11px] leading-none font-bold tabular-nums shadow-md ring-1"
     :class="tone"
     :data-ahead="plate.ahead ?? 'even'"
   >

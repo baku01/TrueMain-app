@@ -255,22 +255,24 @@ const suggested = computed(() => (recommendation.value?.candidates ?? []).filter
 
           <div class="flex flex-wrap items-center gap-2 py-2">
             <!-- Who ranks and builds: the source, or Jev. -->
-            <div class="flex overflow-hidden rounded-lg ring-1 ring-inset ring-default">
+            <div class="flex overflow-hidden rounded-lg ring-1 ring-inset ring-default" role="group">
               <button
                 v-for="entry in [{ jev: false, label: t('draft.source.source'), icon: 'i-lucide-database' }, { jev: true, label: 'Jev', icon: 'i-tabler-chess-knight' }]"
                 :key="entry.label"
                 type="button"
-                class="flex h-9 items-center gap-1.5 border-default px-3 text-sm font-semibold transition-colors not-first:border-l disabled:opacity-40"
-                :class="withJev === entry.jev ? 'bg-accented/70 text-highlighted' : 'text-muted hover:text-highlighted'"
+                class="flex h-8 items-center gap-1.5 border-default px-2.5 text-xs font-semibold transition-colors not-first:border-l focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:opacity-40"
+                :class="withJev === entry.jev ? 'bg-accented/80 text-highlighted' : 'text-muted hover:text-highlighted'"
+                :aria-pressed="withJev === entry.jev"
                 :disabled="entry.jev && suggestionKind === 'ban' && tab === 'suggestions'"
                 :title="entry.jev ? t('jev.pick.description') : undefined"
                 @click="withJev = entry.jev"
               >
-                <UIcon :name="entry.icon" class="size-4" :class="entry.jev && withJev ? 'text-primary' : ''" />{{ entry.label }}
+                <UIcon :name="entry.icon" class="size-3.5" :class="entry.jev && withJev ? 'text-primary' : ''" />{{ entry.label }}
               </button>
             </div>
             <UButton
               v-if="withJev && !(suggestionKind === 'ban' && tab === 'suggestions')"
+              size="sm"
               icon="i-tabler-chess-knight"
               :label="jevStatus === 'ready' ? t('jev.card.again') : t('jev.card.ask')"
               :loading="jevStatus === 'loading'"
@@ -281,13 +283,13 @@ const suggested = computed(() => (recommendation.value?.candidates ?? []).filter
             />
 
             <!-- Our lane: us against the one we face, and how often the lane is won. -->
-            <div v-if="duel.position" class="flex h-9 items-center gap-1.5 rounded-lg px-2 ring-1 ring-inset ring-default">
+            <div v-if="duel.position" class="flex h-8 items-center gap-1.5 rounded-lg bg-elevated/45 px-2 ring-1 ring-inset ring-default">
               <ChampionPortrait v-if="duel.championId" :champion-id="duel.championId" size="sm" class="size-6! rounded-md! ring-1 ring-ally/60" />
               <span v-else class="size-6 rounded-md border border-dashed border-default" />
               <span class="stat-label">{{ t('draft.duel.vs') }}</span>
               <!-- The guessed opponent, changeable: any enemy put on our lane by hand. -->
               <UPopover v-if="recommendation !== null && draft.enemyChampions.length" v-model:open="opponentOpen" :content="{ align: 'end', sideOffset: 6 }">
-                <button type="button" class="flex items-center gap-0.5 rounded-md hover:bg-accented/50" :title="t('draft.duel.pickOpponent')" :aria-label="t('draft.duel.pickOpponent')">
+                <button type="button" class="flex items-center gap-0.5 rounded-md transition-colors hover:bg-accented/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" :title="t('draft.duel.pickOpponent')" :aria-label="t('draft.duel.pickOpponent')">
                   <ChampionPortrait v-if="duel.opponentId" :champion-id="duel.opponentId" size="sm" class="size-6! rounded-md! ring-1 ring-enemy/60" />
                   <span v-else class="size-6 rounded-md border border-dashed border-default" />
                   <UIcon name="i-lucide-chevron-down" class="size-3 text-dimmed" />
@@ -415,6 +417,7 @@ const suggested = computed(() => (recommendation.value?.candidates ?? []).filter
           :counters="enemyCounters"
           :damage-picks="enemyDamagePicks"
           @view="view('enemy', $event)"
+          @preview="previewed = $event"
           @swap="swap"
           @reset="reset"
         />

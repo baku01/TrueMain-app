@@ -147,4 +147,23 @@ describe('a suggestion\'s weighted score', () => {
     expect(lost.risk.points).toBe(0)
     expect(weightedScore({ ...counterPick, counterRisk: Number.NaN }, BALANCED).risk.rate).toBe(0)
   })
+
+  it('blends enemy-team matchup deltas into counter both with and without a lane opponent', () => {
+    const noLane = weightedScore({ ...counterPick, matchupGames: 0, enemyDelta: 0.04, enemyGames: 1_500 }, BALANCED)
+    expect(noLane.parts.counter.measured).toBe(true)
+    expect(noLane.parts.counter.value).toBeGreaterThan(0.5)
+
+    const withLaneOnly = weightedScore(counterPick, BALANCED)
+    const withEnemyCounter = weightedScore({ ...counterPick, enemyDelta: -0.04, enemyGames: 1_500 }, BALANCED)
+    expect(withEnemyCounter.parts.counter.value).toBeLessThan(withLaneOnly.parts.counter.value)
+  })
+
+  it('applies structural comp balance delta to teamFit even before synergy tables exist', () => {
+    const neutral = weightedScore({ ...counterPick, synergyDelta: 0, synergyGames: 0 }, BALANCED)
+    const balanced = weightedScore({ ...counterPick, synergyDelta: 0, synergyGames: 0, compDelta: 0.0225 }, BALANCED)
+    const stacked = weightedScore({ ...counterPick, synergyDelta: 0, synergyGames: 0, compDelta: -0.015 }, BALANCED)
+    expect(balanced.parts.teamFit.measured).toBe(true)
+    expect(balanced.parts.teamFit.value).toBeGreaterThan(neutral.parts.teamFit.value)
+    expect(stacked.parts.teamFit.value).toBeLessThan(neutral.parts.teamFit.value)
+  })
 })

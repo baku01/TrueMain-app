@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fixture from '../../../backend/tests/TrueMain.UnitTests/Fixtures/team-damage-share.json'
 import type { DamageProfile } from '~/utils/damage-profile'
 import { teamDamage } from '~/utils/damage-profile'
-import { DAMAGE_THRESHOLDS, band, damageNote, dominant, draftPush, isUsable } from '~/utils/draft-damage'
+import { DAMAGE_THRESHOLDS, band, compBalanceDelta, damageNote, dominant, draftPush, isUsable } from '~/utils/draft-damage'
 
 function measured(championId: number, physical: number, magic: number, damagePerGame = 20_000, flexDamage = false): DamageProfile {
   return {
@@ -82,6 +82,24 @@ describe('damageNote', () => {
     expect(damageNote([...physicalTeam, unknown, unknown], measured(10, 0.1, 0.85))).toBeNull()
     expect(damageNote(physicalTeam, unknown)).toBeNull()
     expect(damageNote(physicalTeam, measured(10, 0.1, 0.85, 20_000, true))).toBeNull()
+  })
+})
+
+describe('compBalanceDelta', () => {
+  const physicalTeam = [measured(1, 0.9, 0.05), measured(2, 0.85, 0.1)]
+  const magicTeam = [measured(1, 0.1, 0.85), measured(2, 0.2, 0.75)]
+  const mixedTeam = [measured(1, 0.9, 0.05), measured(2, 0.1, 0.85)]
+
+  it('rewards filling missing damage and penalizes stacking one-sided damage', () => {
+    expect(compBalanceDelta(physicalTeam, measured(10, 0.1, 0.85), 0)).toBeCloseTo(0.015)
+    expect(compBalanceDelta(magicTeam, measured(10, 0.9, 0.05), 0)).toBeCloseTo(0.015)
+    expect(compBalanceDelta(physicalTeam, measured(10, 0.9, 0.05), 0)).toBeCloseTo(-0.01)
+    expect(compBalanceDelta(mixedTeam, measured(10, 0.9, 0.05), 0)).toBe(0)
+  })
+
+  it('amplifies the damage-balance bonus and penalty against two or more enemy frontliners', () => {
+    expect(compBalanceDelta(physicalTeam, measured(10, 0.1, 0.85), 2)).toBeCloseTo(0.0225)
+    expect(compBalanceDelta(physicalTeam, measured(10, 0.9, 0.05), 2)).toBeCloseTo(-0.015)
   })
 })
 

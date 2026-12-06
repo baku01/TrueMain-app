@@ -197,6 +197,11 @@ function nudge(panel: OverlayPanel, event: KeyboardEvent) {
         :aria-label="t('overlay.editor.screen')"
       >
         <OverlayScreenHud :screen="screen" :scoreboard="settings.laneGold.enabled ? hud : null" />
+        <!-- Subtle alignment centerlines while dragging a panel on the canvas. -->
+        <template v-if="drag?.moved">
+          <span class="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-primary/35" aria-hidden="true" />
+          <span class="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-primary/35" aria-hidden="true" />
+        </template>
 
         <div
           v-for="panel in shown"

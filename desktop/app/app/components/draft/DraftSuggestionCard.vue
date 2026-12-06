@@ -109,7 +109,7 @@ const RISK_TONE = { medium: 'text-warning bg-warning/10', high: 'text-error bg-e
 const risk = computed(() => {
   const read = props.jev ? null : props.weighted?.risk
   const level = read ? riskLevel(read.rate) : 'none'
-  return read && level !== 'none' ? { label: t(`draft.weights.risk.${level}`), tone: RISK_TONE[level], rate: formatPoints(-read.rate), points: read.points * 100 } : null
+  return read && level !== 'none' ? { level, label: t(`draft.weights.risk.${level}`), tone: RISK_TONE[level], rate: formatPoints(-read.rate), points: read.points * 100 } : null
 })
 </script>
 
@@ -166,18 +166,26 @@ const risk = computed(() => {
     </div>
 
     <!-- The rank, large and faint, behind the name. -->
-    <span class="pointer-events-none absolute -right-1 bottom-6 font-display text-[4.5rem] font-extrabold leading-none tracking-tighter text-white/[0.07] tabular-nums">{{ String(rank).padStart(2, '0') }}</span>
+    <span class="pointer-events-none absolute -right-1 bottom-6 font-display text-[4.5rem] font-extrabold leading-none tracking-tighter tabular-nums" :class="rank <= 3 ? 'text-primary/[0.11]' : 'text-white/[0.07]'">{{ String(rank).padStart(2, '0') }}</span>
 
     <div class="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3">
       <div class="flex items-center gap-1.5">
         <TierBadge v-if="entry" :caption="false" :size="18" :tier="entry.tier" />
-        <p class="min-w-0 flex-1 truncate font-display text-[13px] font-bold uppercase tracking-[0.06em] text-white">{{ nameOf(championId) }}</p>
+        <p class="min-w-0 flex-1 truncate font-display text-[13px] font-bold uppercase tracking-[0.06em] text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.6)]">{{ nameOf(championId) }}</p>
+        <span v-if="entry && score !== null" class="shrink-0 text-[11px] font-semibold tabular-nums" :class="winRateTone(entry.winRate)" :title="t('draft.card.winRate')">{{ formatPercentage(entry.winRate) }}</span>
       </div>
-      <p v-if="lead" class="truncate text-[11px] leading-tight text-white/75">{{ lead.short }}</p>
-      <div v-if="(lead && thin) || note" class="flex flex-wrap gap-1">
+      <p v-if="lead" class="truncate text-[11px] leading-tight text-white/80">{{ lead.short }}</p>
+      <div v-if="(lead && thin) || note || (risk && (risk.level === 'high' || risk.level === 'extreme'))" class="flex flex-wrap gap-1">
         <UBadge v-if="lead && thin" color="neutral" variant="soft" size="sm">{{ t('draft.card.fewGames') }}</UBadge>
-        <span v-if="note" class="flex items-center gap-1 whitespace-nowrap rounded bg-ink-950/70 px-1.5 py-0.5 text-[10px] font-medium leading-none ring-1 ring-white/10" :class="note.adds === 'magic' ? 'text-stat-mr' : 'text-stat-ad'">
+        <span v-if="note" class="flex items-center gap-1 whitespace-nowrap rounded bg-ink-950/75 px-1.5 py-0.5 text-[10px] font-medium leading-none ring-1 ring-white/10" :class="note.adds === 'magic' ? 'text-stat-mr' : 'text-stat-ad'">
           <UIcon name="i-lucide-plus" class="size-2.5" />{{ note.adds === 'magic' ? t('draft.card.addsMagic') : t('draft.card.addsPhysical') }}
+        </span>
+        <span
+          v-if="risk && (risk.level === 'high' || risk.level === 'extreme')"
+          class="flex items-center gap-1 whitespace-nowrap rounded bg-ink-950/80 px-1.5 py-0.5 text-[10px] font-semibold leading-none ring-1 ring-error/40 text-error"
+          :title="t('draft.weights.risk.hint')"
+        >
+          <UIcon name="i-lucide-shield-alert" class="size-2.5" />{{ risk.label }}
         </span>
       </div>
       <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/0 transition-colors duration-200 group-hover:text-primary group-focus-within:text-primary">{{ t('draft.card.cta') }}</p>

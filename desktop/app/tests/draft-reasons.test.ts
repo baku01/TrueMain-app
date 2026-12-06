@@ -49,6 +49,15 @@ describe('describeReason', () => {
     expect(guess.tone).toBe('bad')
   })
 
+  it('describes cross-lane enemy team matchups clearly', () => {
+    const text = describeReason(reason({ kind: 'enemyMatchup', championId: 238, position: 'JUNGLE', delta: 0.026, games: 1800 }), nameOf, 'MIDDLE')
+    expect(text.headline).toBe('+2.6')
+    expect(text.unit).toBe('pts')
+    expect(text.short).toBe('vs Zed (team)')
+    expect(text.full).toBe('+2.6 pts vs enemy Zed over 1,800 games')
+    expect(text.tone).toBe('good')
+  })
+
   it('reads blind safety with its lower tail', () => {
     const safe = describeReason(reason({ kind: 'blindSafety', delta: 0.012, games: 9000, count: 0, of: 8 }), nameOf, 'MIDDLE')
     expect(safe.short).toBe('Safe blind')

@@ -46,12 +46,12 @@ const leading = computed(() => (ours.value > 50 ? 'ours' : ours.value < 50 ? 'th
     -->
     <div class="relative">
       <!-- Each side a layer that scales (`transform`, the GPU's work), the line between them sliding: the same bar, no layout every frame over the game. -->
-      <div class="relative h-1.5 overflow-hidden rounded-full bg-elevated ring-1 ring-inset ring-white/5">
-        <span class="absolute inset-0 origin-left bg-linear-to-r from-ally/60 to-ally transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${ours / 100})` }" />
-        <span class="absolute inset-0 origin-right bg-linear-to-r from-enemy to-enemy/60 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${1 - ours / 100})` }" />
-        <span class="absolute inset-0 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `translateX(${ours}%)` }"><span class="block h-full w-px bg-white/70" /></span>
+      <div class="relative h-2 overflow-hidden rounded-full bg-elevated ring-1 ring-inset ring-white/10">
+        <span class="absolute inset-0 origin-left bg-linear-to-r from-ally/65 to-ally transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${ours / 100})` }" />
+        <span class="absolute inset-0 origin-right bg-linear-to-r from-enemy to-enemy/65 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${1 - ours / 100})` }" />
+        <span class="absolute inset-0 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `translateX(${ours}%)` }"><span class="block h-full w-0.5 bg-white/85 shadow-[0_0_6px_white]" /></span>
       </div>
-      <span class="pointer-events-none absolute -inset-y-0.5 left-1/2 w-px -translate-x-1/2 rounded-full bg-white/30" aria-hidden="true" />
+      <span class="pointer-events-none absolute -inset-y-0.5 left-1/2 w-px -translate-x-1/2 rounded-full bg-white/40" aria-hidden="true" />
     </div>
   </div>
 </template>

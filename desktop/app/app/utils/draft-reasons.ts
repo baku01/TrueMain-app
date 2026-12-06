@@ -96,6 +96,16 @@ export function describeReason(reason: DraftReason, nameOf: (championId: number)
         tone: signTone(delta),
       }
     }
+    case 'enemyMatchup': {
+      const params = { delta: draftPoints(delta), name, games: games(reason.games) }
+      return {
+        headline: signed(delta),
+        unit: pts,
+        short: tr('draft.reason.enemyMatchup.short', { name }),
+        full: tr('draft.reason.enemyMatchup.full', params),
+        tone: signTone(delta),
+      }
+    }
     case 'blindSafety': {
       const count = reason.count ?? 0
       const of = reason.of ?? 0

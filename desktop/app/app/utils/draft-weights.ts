@@ -241,6 +241,11 @@ export interface WeightedInput {
   /** What our allies add to it: the mean of their deltas, each already shrunk by its games (`utils/draft-scoring`), and the games summed; 0 games is unmeasured. */
   synergyDelta: number
   synergyGames: number
+  /** Weighted mean shrunk delta against enemies outside our lane (`utils/draft-scoring`). */
+  enemyDelta?: number
+  enemyGames?: number
+  /** Structural composition balance delta (completing missing AD/AP damage against enemy comp). */
+  compDelta?: number
   /** `comfortScore`, null when nothing is known of the player on it. */
   comfort: number | null
   /** The chance the matchup's opponent is our lane opponent (the solver's, 1 when pinned); the matchup counts that much. Absent is sure. */
@@ -269,19 +274,32 @@ export interface WeightedScore {
 export function weightedScore(input: WeightedInput, settings: SuggestionWeights): WeightedScore {
   const weights = normalized(settings)
   const confidence = finite(input.matchupConfidence) ? clamp01(input.matchupConfidence) : 1
-  const matchup = NEUTRAL + confidence * (shrunkRate(NEUTRAL + input.matchupDelta, input.matchupGames) - NEUTRAL)
+  const hasLane = input.matchupGames > 0 && confidence > 0
+  const laneMatchup = NEUTRAL + confidence * (shrunkRate(NEUTRAL + input.matchupDelta, input.matchupGames) - NEUTRAL)
+  const hasEnemyTeam = (input.enemyGames ?? 0) > 0 && finite(input.enemyDelta)
+  const enemyRate = hasEnemyTeam ? clamp01(NEUTRAL + input.enemyDelta!) : NEUTRAL
+  // Blend direct lane matchup with rest-of-enemy-team matchups so non-lane enemy picks actively guide counter suggestions.
+  const matchup = hasLane && hasEnemyTeam
+    ? 0.65 * laneMatchup + 0.35 * enemyRate
+    : hasEnemyTeam
+      ? NEUTRAL + 0.65 * (enemyRate - NEUTRAL)
+      : laneMatchup
   const rate = finite(input.counterRisk) ? Math.max(input.counterRisk, 0) : 0
+  const hasSynergy = input.synergyGames > 0 && finite(input.synergyDelta)
+  const compDelta = finite(input.compDelta) ? input.compDelta : 0
+  const hasComp = compDelta !== 0
+  const teamDelta = (hasSynergy ? input.synergyDelta : 0) + compDelta
   const values: Record<WeightKey, number> = {
     meta: metaScore(input.winRate, input.games),
     counter: rateScore(matchup),
     // Already shrunk per ally: shrinking the mean again by the summed games would count the sample twice.
-    teamFit: input.synergyGames > 0 && finite(input.synergyDelta) ? rateScore(NEUTRAL + input.synergyDelta) : NEUTRAL,
+    teamFit: hasSynergy || hasComp ? rateScore(NEUTRAL + teamDelta) : NEUTRAL,
     comfort: input.comfort ?? NEUTRAL,
   }
   const measured: Record<WeightKey, boolean> = {
     meta: finite(input.winRate),
-    counter: (input.matchupGames > 0 && confidence > 0) || rate > 0,
-    teamFit: input.synergyGames > 0,
+    counter: hasLane || hasEnemyTeam || rate > 0,
+    teamFit: hasSynergy || hasComp,
     comfort: input.comfort !== null,
   }
   const parts = Object.fromEntries(WEIGHT_KEYS.map(key => [key, { value: values[key], weight: weights[key], points: values[key] * weights[key], measured: measured[key] }])) as WeightedScore['parts']

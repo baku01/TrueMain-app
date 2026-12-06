@@ -54,9 +54,9 @@ const pills = computed(() => {
 })
 
 const PILL: Record<PillStatus['kind'], string> = {
-  countdown: 'bg-elevated/70 ring-default',
-  up: 'bg-primary/10 ring-primary/40',
-  waiting: 'bg-elevated/40 ring-transparent',
+  countdown: 'bg-elevated/80 ring-white/10',
+  up: 'bg-primary/15 ring-primary/50',
+  waiting: 'bg-elevated/40 ring-white/[0.04]',
   done: '',
 }
 const soon = (status: PillStatus) => status.kind === 'countdown' && status.seconds <= SOON_SECONDS
@@ -86,12 +86,12 @@ const soon = (status: PillStatus) => status.kind === 'countdown' && status.secon
         <span
           v-if="pill.status.kind === 'countdown' || pill.status.kind === 'waiting'"
           class="text-[11px] leading-none tabular-nums"
-          :class="pill.status.kind === 'waiting' ? 'text-dimmed' : soon(pill.status) ? 'font-semibold text-primary' : 'text-muted'"
+          :class="pill.status.kind === 'waiting' ? 'text-dimmed' : soon(pill.status) ? 'font-bold text-primary' : 'font-medium text-muted'"
           data-countdown
         >
           {{ formatCountdown(pill.status.seconds) }}
         </span>
-        <span v-else class="size-1.5 rounded-full bg-success shadow-[0_0_4px] shadow-success" data-up role="img" :aria-label="t('overlay.objectives.up')" />
+        <span v-else class="size-2 rounded-full bg-success shadow-[0_0_6px] shadow-success motion-safe:animate-pulse" data-up role="img" :aria-label="t('overlay.objectives.up')" />
       </li>
     </ol>
     <!-- The soul race: blue side's drakes from the left, red side's from the right, the pit's next between them. -->

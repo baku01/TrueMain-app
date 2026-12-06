@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getPositionIconUrl } from '#shared/utils/ddragon'
+import { positionLabel } from '#common/utils/positions'
 
 /**
  * One pick of a team, as Blitz draws a player in champion select: the
@@ -46,8 +47,11 @@ const ring = computed(() => {
   <!-- A broadcast band: the splash across the row, the side's colour on its outer edge, the name in capitals. -->
   <div
     v-if="row"
-    class="draft-band relative flex size-full items-center gap-3 overflow-hidden rounded-md px-3 transition-[box-shadow,opacity]"
-    :class="[team === 'enemy' && 'flex-row-reverse text-right', selected ? 'ring-2 ring-primary' : opponent ? 'ring-1 ring-primary/40' : '']"
+    class="draft-band relative flex size-full items-center gap-3 overflow-hidden rounded-md px-3 transition-[box-shadow,opacity,background-color]"
+    :class="[
+      team === 'enemy' && 'flex-row-reverse text-right',
+      dropTarget ? 'ring-2 ring-primary/80 bg-primary/10' : selected ? 'ring-2 ring-primary shadow-[0_0_14px_-6px_var(--ui-primary)]' : opponent ? 'ring-1 ring-primary/45' : 'ring-1 ring-white/[0.05]',
+    ]"
     :title="championId ? nameOf(championId) : undefined"
   >
     <span class="absolute inset-y-0 w-1" :class="team === 'ally' ? 'left-0 bg-ally' : 'right-0 bg-enemy'" />
@@ -58,19 +62,25 @@ const ring = computed(() => {
         fade="none"
         :position="team === 'ally' ? '30% 22%' : '70% 22%'"
         class="absolute inset-0 transition duration-300"
-        :class="tentative ? 'opacity-25 grayscale' : 'opacity-60'"
+        :class="tentative ? 'opacity-30 grayscale' : 'opacity-65'"
       />
-      <span class="absolute inset-0" :class="team === 'ally' ? 'bg-gradient-to-r from-ink-950/95 via-ink-950/70 to-ink-950/10' : 'bg-gradient-to-l from-ink-950/95 via-ink-950/70 to-ink-950/10'" />
+      <span class="absolute inset-0" :class="team === 'ally' ? 'bg-gradient-to-r from-ink-950/95 via-ink-950/75 to-ink-950/20' : 'bg-gradient-to-l from-ink-950/95 via-ink-950/75 to-ink-950/20'" />
       <span class="relative min-w-0 flex-1" :class="team === 'enemy' ? 'text-right' : ''">
         <!-- Light in both themes: the band is always dark under its gradient. -->
-        <span class="block truncate font-display text-[13px] font-bold uppercase tracking-[0.08em] text-white">{{ nameOf(championId) }}</span>
-        <span v-if="tentative" class="block text-[10px] font-semibold uppercase tracking-widest text-white/60">{{ t('draft.card.hovering') }}</span>
+        <span class="block truncate font-display text-[13px] font-bold uppercase tracking-[0.08em] text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.6)]">{{ nameOf(championId) }}</span>
+        <span v-if="tentative" class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-white/70" :class="team === 'enemy' && 'flex-row-reverse'">
+          <span class="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
+          {{ t('draft.card.hovering') }}
+        </span>
       </span>
       <TierBadge v-if="tier && !tentative" :caption="false" :size="20" :tier="tier" class="relative shrink-0" />
     </template>
     <template v-else>
       <span class="absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgb(255_255_255/0.025)_8px_9px)]" />
-      <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="relative size-5 opacity-25">
+      <div class="relative flex items-center gap-1.5" :class="team === 'enemy' && 'flex-row-reverse'">
+        <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-4 opacity-35">
+        <span v-if="lane && !suggested.length" class="text-[11px] font-semibold uppercase tracking-wider text-dimmed/70">{{ positionLabel(lane, { short: true }) }}</span>
+      </div>
       <div v-if="suggested.length" class="relative flex min-w-0 items-center gap-1.5">
         <span class="text-[10px] font-semibold uppercase tracking-widest text-dimmed">{{ t('draft.card.suggested') }}</span>
         <div class="flex -space-x-1">

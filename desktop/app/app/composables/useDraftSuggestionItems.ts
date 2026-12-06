@@ -1,10 +1,15 @@
 import type { DraftBans, DraftCandidate, DraftRecommendation, DraftSuggestionItem } from '~/types/draft'
 import type { DraftState } from '~/types/lcu'
+import type { Subclass } from '~/utils/jev-classes'
 import type { RankedPick } from '~/utils/jev-recommend'
 import type { WeightedScore } from '~/utils/draft-weights'
 import { COMFORT_GAMES } from '~/utils/draft-comfort'
+import { compBalanceDelta } from '~/utils/draft-damage'
 import { shiftOf } from '~/utils/draft-experience'
 import { clearsMastery, comfortScore, weightedScore } from '~/utils/draft-weights'
+import { SUBCLASSES } from '~/utils/jev-classes'
+
+const FRONTLINE_CLASSES = new Set<Subclass>(['Vanguard', 'Warden', 'Juggernaut'])
 
 /**
  * The cards of the Suggestions tab, in the order they are shown: on our ban
@@ -34,8 +39,18 @@ export function useDraftSuggestionItems(
   const { nameOf } = useChampionStatics()
   const { state: lcu } = useLcuState()
   const { games } = usePlayerRecord()
+  const { profileOf } = useDamageProfiles()
   const shifts = useExperienceShifts()
   const risks = useDraftRisk(draft, recommendation, computed(() => kind.value === 'pick' && !jev.scores.value))
+
+  const allyProfiles = computed(() =>
+    draft.value.myTeam
+      .filter(slot => !slot.isMe && slot.locked && slot.championId !== null)
+      .map(slot => profileOf(slot.championId, slot.position || null)),
+  )
+  const enemyFrontliners = computed(() =>
+    draft.value.enemyChampions.filter(id => (SUBCLASSES[id] ?? []).some(subclass => FRONTLINE_CLASSES.has(subclass))).length,
+  )
 
   const mastery = computed(() => new Map((lcu.value.championMastery ?? []).map(entry => [entry.championId, entry])))
   const topLevel = computed(() => Math.max(0, ...(lcu.value.championMastery ?? []).map(entry => entry.championLevel)))
@@ -79,6 +94,9 @@ export function useDraftSuggestionItems(
             matchupGames: candidate.matchupGames,
             synergyDelta: candidate.synergyDelta,
             synergyGames: candidate.synergyGames,
+            enemyDelta: candidate.enemyDelta ?? 0,
+            enemyGames: candidate.enemyGames ?? 0,
+            compDelta: compBalanceDelta(allyProfiles.value, profileOf(candidate.championId, position), enemyFrontliners.value),
             comfort: comfortOf(candidate.championId, position),
             matchupConfidence: confidence.value,
             counterRisk: risks.value.get(candidate.championId) ?? 0,

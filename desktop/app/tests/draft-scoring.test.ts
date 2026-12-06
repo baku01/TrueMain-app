@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { AllyTable, CandidateInput } from '~/utils/draft-scoring'
+import type { AllyTable, CandidateInput, EnemyTable } from '~/utils/draft-scoring'
 import { laneOpponent, sharesOf, solveEnemyLanes } from '~/utils/draft-lanes'
-import { SYNERGY_WEIGHT, THIN_MATCHUP_GAMES, scoreCandidate, synergyOf } from '~/utils/draft-scoring'
+import { ENEMY_TEAM_WEIGHT, SYNERGY_WEIGHT, THIN_MATCHUP_GAMES, enemyTeamOf, scoreCandidate, synergyOf } from '~/utils/draft-scoring'
 import { DELTA_SHRINK_GAMES, shrinkDelta, weightedScore, BALANCED } from '~/utils/draft-weights'
 import { medianRisk } from '~/utils/draft-risk'
 
@@ -135,6 +135,30 @@ describe('a candidate from the sources', () => {
     // Before the opponent shows, or with its matchups unread, nothing makes it thin — the lane's games are many.
     expect(scoreCandidate(input({ opponent: null, versus: null })).thinSample).toBe(false)
     expect(scoreCandidate(input({ matchupsRead: false, versus: null })).thinSample).toBe(false)
+  })
+
+  it('scores non-lane enemy matchups weighted by off-lane chance and surfaces enemyMatchup reasons', () => {
+    const enemy = (championId: number, position: string, weight: number, rows: [number, number | null, number][]): EnemyTable =>
+      ({ championId, position, weight, rows: new Map(rows.map(([id, delta, games]) => [id, { delta, games }])) })
+    const enemies = [
+      enemy(54, 'TOP', 1, [[1, 0.04, 1_200]]),
+      enemy(64, 'JUNGLE', 0.5, [[1, -0.02, 400]]),
+    ]
+    const team = enemyTeamOf(1, enemies)
+    expect(team.games).toBe(1_600)
+    expect(team.delta).toBeCloseTo((1 / 1.5) * shrinkDelta(0.04, 1_200) + (0.5 / 1.5) * shrinkDelta(-0.02, 400))
+
+    const candidate = scoreCandidate(input({
+      opponent: null,
+      versus: null,
+      matchupsRead: false,
+      own: { winRate: 0.5, games: 20_000 },
+      enemies,
+    }))
+    expect(candidate.enemyGames).toBe(1_600)
+    expect(candidate.enemyDelta).toBeCloseTo(team.delta)
+    expect(candidate.score).toBeCloseTo(ENEMY_TEAM_WEIGHT * team.delta)
+    expect(candidate.reasons![0]).toMatchObject({ kind: 'enemyMatchup', championId: 54, position: 'TOP', delta: 0.04, games: 1_200 })
   })
 })
 
