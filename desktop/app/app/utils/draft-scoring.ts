@@ -13,6 +13,7 @@ import { shrinkDelta } from '~/utils/draft-weights'
  */
 
 export const LANE_WEIGHT = 1
+export const ENEMY_TEAM_WEIGHT = 0.5
 export const STRENGTH_WEIGHT = 0.5
 export const SYNERGY_WEIGHT = 0.25
 
@@ -61,6 +62,42 @@ export function synergyOf(championId: number, allies: AllyTable[]): { delta: num
   return { delta, games, parts }
 }
 
+/** One enemy outside our lane, with its cross-lane table against candidates on our lane. */
+export interface EnemyTable {
+  championId: number
+  position: string
+  /** Chance this enemy is NOT our lane opponent (0..1), avoiding double-counting flex picks. */
+  weight: number
+  rows: ReadonlyMap<number, { delta: number | null, games: number }>
+}
+
+/**
+ * How a candidate fares against the rest of the enemy team outside our lane:
+ * the weighted mean of each enemy's shrunk cross-lane delta (`delta2` flipped
+ * to our side), weighted by `1 − P(enemy is our lane opponent)` so flex picks
+ * are never counted twice.
+ */
+export function enemyTeamOf(championId: number, enemies: EnemyTable[]): { delta: number, games: number, parts: { reason: DraftReason, contribution: number }[] } {
+  const total = enemies.reduce((sum, enemy) => sum + Math.max(enemy.weight, 0), 0)
+  if (!(total > 0)) return { delta: 0, games: 0, parts: [] }
+  const parts: { reason: DraftReason, contribution: number }[] = []
+  let delta = 0
+  let games = 0
+  for (const enemy of enemies) {
+    const row = enemy.rows.get(championId)
+    if (!row || row.delta === null || !Number.isFinite(row.delta) || !(row.games > 0) || !(enemy.weight > 0)) continue
+    const share = enemy.weight / total
+    const contribution = share * shrinkDelta(row.delta, row.games)
+    delta += contribution
+    games += row.games
+    parts.push({
+      reason: reason({ kind: 'enemyMatchup', championId: enemy.championId, position: enemy.position, delta: row.delta, games: row.games }),
+      contribution: ENEMY_TEAM_WEIGHT * contribution,
+    })
+  }
+  return { delta, games, parts }
+}
+
 export interface CandidateInput {
   championId: number
   position: string
@@ -75,6 +112,8 @@ export interface CandidateInput {
   /** The opponent's row against the pick — its own win rate there — when measured. */
   versus: { winRate: number, games: number } | null
   allies: AllyTable[]
+  /** Cross-lane tables for enemies outside our lane; omitted when none were read. */
+  enemies?: EnemyTable[]
   patch: string | null
 }
 
@@ -87,8 +126,9 @@ export function scoreCandidate(input: CandidateInput): DraftCandidate {
   const matchupGames = versus && opponent ? versus.games : 0
   const confidence = opponent?.confidence ?? 0
   const synergy = synergyOf(input.championId, input.allies)
+  const enemyTeam = enemyTeamOf(input.championId, input.enemies ?? [])
 
-  const parts: { reason: DraftReason, contribution: number }[] = [...synergy.parts]
+  const parts: { reason: DraftReason, contribution: number }[] = [...synergy.parts, ...enemyTeam.parts]
   if (versus && opponent) {
     parts.push({
       reason: reason({ kind: 'laneMatchup', championId: opponent.championId, position: input.position, delta: matchupDelta, games: matchupGames, probability: confidence }),
@@ -112,6 +152,7 @@ export function scoreCandidate(input: CandidateInput): DraftCandidate {
     strengthGames,
     synergyDelta: synergy.delta,
     synergyGames: synergy.games,
+    ...(enemyTeam.games > 0 ? { enemyDelta: enemyTeam.delta, enemyGames: enemyTeam.games } : {}),
     score: parts.reduce((sum, part) => sum + part.contribution, 0),
     // Only a matchup that was read can be thin: before the opponent shows, the lane strength's sample is the lane's.
     thinSample: input.matchupsRead && opponent !== null && matchupGames < THIN_MATCHUP_GAMES,
