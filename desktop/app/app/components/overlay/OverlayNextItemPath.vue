@@ -37,8 +37,8 @@ const done = computed(() => props.order.filter(step => step.state === 'Completed
         {{ t('overlay.nextItem.recipe') }}
         <span v-if="next" class="ml-auto flex min-w-0 items-center gap-1 normal-case tracking-normal">
           <template v-if="nextToGo === 0">
-            <UIcon name="i-lucide-shopping-bag" class="size-3 shrink-0 text-primary" />
-            <span class="truncate font-semibold text-primary">{{ t('overlay.nextItem.buyNow', { name: nameOf(next.itemId) }) }}</span>
+            <UIcon name="i-lucide-shopping-bag" class="size-3 shrink-0 text-stat-gold" />
+            <span class="truncate font-semibold text-stat-gold">{{ t('overlay.nextItem.buyNow', { name: nameOf(next.itemId) }) }}</span>
           </template>
           <span v-else class="truncate text-muted">{{ nameOf(next.itemId) }} · {{ beforeToGo }}<span class="font-semibold tabular-nums text-stat-gold">{{ nextToGo }}</span>{{ afterToGo }}</span>
         </span>
@@ -55,7 +55,8 @@ const done = computed(() => props.order.filter(step => step.state === 'Completed
                 class="size-7 rounded-md"
                 :class="{
                   'opacity-40 grayscale': tile.state === 'owned',
-                  'ring-2 ring-primary shadow-[0_0_8px_-1px] shadow-primary/70': tile === next,
+                  'ring-2 ring-stat-gold shadow-[0_0_10px_-1px] shadow-stat-gold/75': tile === next && nextToGo === 0,
+                  'ring-2 ring-primary shadow-[0_0_8px_-1px] shadow-primary/70': tile === next && nextToGo > 0,
                   'ring-1 ring-primary/40': tile !== next && tile.state === 'buy',
                   'opacity-60': tile.state === 'later' && tile !== next,
                 }"
@@ -66,7 +67,7 @@ const done = computed(() => props.order.filter(step => step.state === 'Completed
             </div>
             <span
               class="text-[10px] leading-none tabular-nums"
-              :class="tile.state === 'owned' ? 'text-dimmed' : tile === next ? 'font-semibold text-primary' : tile.state === 'buy' ? 'text-primary/80' : 'text-dimmed'"
+              :class="tile.state === 'owned' ? 'text-dimmed' : tile === next ? (nextToGo === 0 ? 'font-semibold text-stat-gold' : 'font-semibold text-primary') : tile.state === 'buy' ? 'text-primary/80' : 'text-dimmed'"
             >{{ tile.state === 'owned' ? '\u00A0' : `${tile.approx ? '≈' : ''}${tile.cost}` }}</span>
           </div>
         </li>

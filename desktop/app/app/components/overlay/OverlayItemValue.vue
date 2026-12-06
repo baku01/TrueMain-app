@@ -59,20 +59,25 @@ const number = formatCount
       <span class="stat-value text-lg leading-none tabular-nums text-enemy">{{ number(teams.theirs) }}</span>
     </div>
     <!-- Each side's share of the item gold on the map, meeting where it stands: the same bar as the win probability's. -->
-    <div class="relative h-1 overflow-hidden rounded-full bg-elevated ring-1 ring-inset ring-white/5" aria-hidden="true">
-      <span class="absolute inset-0 origin-left bg-linear-to-r from-ally/60 to-ally transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${share / 100})` }" />
-      <span class="absolute inset-0 origin-right bg-linear-to-r from-enemy to-enemy/60 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${1 - share / 100})` }" />
-      <span class="absolute inset-0 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `translateX(${share}%)` }"><span class="block h-full w-px bg-white/70" /></span>
+    <div class="relative h-1.5 overflow-hidden rounded-full bg-elevated ring-1 ring-inset ring-white/10" aria-hidden="true">
+      <span class="absolute inset-0 origin-left bg-linear-to-r from-ally/65 to-ally transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${share / 100})` }" />
+      <span class="absolute inset-0 origin-right bg-linear-to-r from-enemy to-enemy/65 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${1 - share / 100})` }" />
+      <span class="absolute inset-0 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `translateX(${share}%)` }"><span class="block h-full w-0.5 bg-white/80" /></span>
     </div>
 
     <ul v-if="lanes" class="flex flex-col gap-1 border-t border-default pt-2">
-      <li v-for="row in rows" :key="row.key" class="grid grid-cols-[1.25rem_1fr_auto_1fr_1.25rem] items-center gap-2">
-        <img v-if="portrait(row.ally)" :src="portrait(row.ally)!" :alt="row.ally?.championName" class="img-skeleton size-5 rounded">
+      <li
+        v-for="row in rows"
+        :key="row.key"
+        class="grid grid-cols-[1.25rem_1fr_auto_1fr_1.25rem] items-center gap-2 rounded-md px-1 py-0.5"
+        :class="row.ours > row.theirs ? 'bg-ally/[0.06]' : row.theirs > row.ours ? 'bg-enemy/[0.06]' : ''"
+      >
+        <img v-if="portrait(row.ally)" :src="portrait(row.ally)!" :alt="row.ally?.championName" class="img-skeleton size-5 rounded ring-1 ring-ally/30">
         <span v-else />
-        <span class="justify-self-end text-[11px] tabular-nums text-muted">{{ number(row.ours) }}</span>
+        <span class="justify-self-end text-[11px] tabular-nums" :class="row.ours > row.theirs ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ number(row.ours) }}</span>
         <OverlayGoldGap :ours="row.ours" :theirs="row.theirs" />
-        <span class="text-[11px] tabular-nums text-muted">{{ number(row.theirs) }}</span>
-        <img v-if="portrait(row.enemy)" :src="portrait(row.enemy)!" :alt="row.enemy?.championName" class="img-skeleton size-5 rounded">
+        <span class="text-[11px] tabular-nums" :class="row.theirs > row.ours ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ number(row.theirs) }}</span>
+        <img v-if="portrait(row.enemy)" :src="portrait(row.enemy)!" :alt="row.enemy?.championName" class="img-skeleton size-5 rounded ring-1 ring-enemy/30">
         <span v-else />
       </li>
     </ul>

@@ -126,7 +126,10 @@ const gradient = `pace-${useId()}`
   <div class="flex flex-col gap-2">
     <div class="flex items-end justify-between gap-3">
       <div class="flex flex-col">
-        <span class="text-[10px] font-semibold uppercase tracking-wider text-dimmed">CS/min</span>
+        <span class="flex items-baseline gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-dimmed">
+          CS/min
+          <span v-if="cs > 0" class="font-medium normal-case tracking-normal tabular-nums text-muted">{{ cs }} CS</span>
+        </span>
         <span class="relative">
           <span class="stat-value text-xl leading-none tabular-nums transition-[color,text-shadow] duration-300" :class="gain ? 'text-primary pace-glow' : 'text-highlighted'">{{ csPerMinute === null ? '–' : csPerMinute.toFixed(1) }}</span>
           <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
@@ -141,15 +144,16 @@ const gradient = `pace-${useId()}`
       <svg v-if="curve" :width="WIDTH" :height="HEIGHT" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" class="overflow-visible text-primary" aria-hidden="true">
         <defs>
           <linearGradient :id="gradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="currentColor" stop-opacity="0.28" />
+            <stop offset="0" stop-color="currentColor" stop-opacity="0.32" />
             <stop offset="1" stop-color="currentColor" stop-opacity="0" />
           </linearGradient>
         </defs>
         <polygon :points="curve.area" :fill="`url(#${gradient})`" />
-        <polyline v-if="curve.median" :points="curve.median" fill="none" class="text-data-mid" stroke="currentColor" stroke-opacity="0.6" stroke-width="1" stroke-dasharray="2 2" />
-        <polyline :points="curve.line" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
-        <circle :cx="curve.end.x" :cy="curve.end.y" r="2" fill="currentColor" />
-        <circle v-if="gain" :key="gain.id" :cx="curve.end.x" :cy="curve.end.y" r="2" fill="none" stroke="currentColor" class="pace-ping" />
+        <polyline v-if="curve.median" :points="curve.median" fill="none" class="text-data-mid" stroke="currentColor" stroke-opacity="0.65" stroke-width="1" stroke-dasharray="2 2" />
+        <polyline :points="curve.line" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" />
+        <circle :cx="curve.end.x" :cy="curve.end.y" r="4" fill="currentColor" fill-opacity="0.2" />
+        <circle :cx="curve.end.x" :cy="curve.end.y" r="2.2" fill="currentColor" />
+        <circle v-if="gain" :key="gain.id" :cx="curve.end.x" :cy="curve.end.y" r="2.2" fill="none" stroke="currentColor" class="pace-ping" />
       </svg>
     </div>
     <span v-if="tier && comparisons.cs" class="-mt-1 flex items-center gap-1 whitespace-nowrap text-[10px] leading-none tabular-nums text-muted">

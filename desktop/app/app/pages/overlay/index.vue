@@ -49,6 +49,11 @@ function resetPositions() {
   const settings = current.value
   apply(Object.fromEntries(OVERLAY_PANELS.map(panel => [PANEL_KEY[panel], { ...settings[PANEL_KEY[panel]], custom: null }])))
 }
+function showAllPanels() {
+  if (!current.value) return
+  const settings = current.value
+  apply(Object.fromEntries(OVERLAY_PANELS.map(panel => [PANEL_KEY[panel], { ...settings[PANEL_KEY[panel]], enabled: true }])))
+}
 
 // Sliders save once they settle, not on every step of a drag.
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -129,11 +134,15 @@ onBeforeUnmount(() => void preview(false))
           <header class="flex flex-wrap items-start gap-3">
             <UIcon name="i-tabler-layout-dashboard" class="mt-0.5 size-5 shrink-0 text-primary" />
             <div class="min-w-0 flex-1 space-y-1">
-              <h2 class="text-sm font-semibold text-highlighted">{{ t('overlay.layout.title') }}</h2>
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-semibold text-highlighted">{{ t('overlay.layout.title') }}</h2>
+                <span class="rounded-full bg-accented/70 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted">{{ shownPanels.length }}/{{ OVERLAY_PANELS.length }}</span>
+              </div>
               <p class="text-xs text-muted">{{ view?.preview ? t('overlay.settings.onScreenPreviewing') : t('overlay.layout.description') }}</p>
               <p class="text-[11px] text-dimmed">{{ t('overlay.layout.clickThrough') }}</p>
             </div>
             <div class="flex shrink-0 flex-wrap gap-2">
+              <UButton v-if="shownPanels.length < OVERLAY_PANELS.length" :label="t('overlay.settings.showAll')" icon="i-lucide-eye" size="sm" color="neutral" variant="ghost" @click="showAllPanels" />
               <UButton
                 :label="previewBackdrop === 'dark' ? t('overlay.layout.backdropLight') : t('overlay.layout.backdropDark')"
                 :icon="previewBackdrop === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon'"
@@ -234,7 +243,17 @@ onBeforeUnmount(() => void preview(false))
               <div class="space-y-2 sm:col-span-2">
                 <div class="flex items-baseline justify-between">
                   <h3 class="stat-label">{{ t('overlay.settings.opacity') }}</h3>
-                  <span class="stat-value text-sm">{{ formatPercentage(opacity, 0) }}</span>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      v-if="Math.round(opacity * 100) !== 95"
+                      type="button"
+                      class="rounded px-1 text-[10px] font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                      @click="opacity = 0.95; settle({ opacity: 0.95 })"
+                    >
+                      95%
+                    </button>
+                    <span class="stat-value text-sm">{{ formatPercentage(opacity, 0) }}</span>
+                  </div>
                 </div>
                 <USlider
                   :model-value="opacity"
@@ -249,7 +268,17 @@ onBeforeUnmount(() => void preview(false))
               <div v-if="current.laneGold.enabled" class="space-y-2 sm:col-span-2">
                 <div class="flex items-baseline justify-between">
                   <h3 class="stat-label">{{ t('overlay.settings.laneGoldNudge') }}</h3>
-                  <span class="stat-value text-sm">{{ nudgeLabel(nudge) }}</span>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      v-if="nudge !== 0"
+                      type="button"
+                      class="rounded px-1 text-[10px] font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                      @click="nudge = 0; settle({ scoreboardNudge: 0 })"
+                    >
+                      0 px
+                    </button>
+                    <span class="stat-value text-sm">{{ nudgeLabel(nudge) }}</span>
+                  </div>
                 </div>
                 <USlider
                   :model-value="nudge"

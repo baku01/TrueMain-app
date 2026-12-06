@@ -39,22 +39,22 @@ const progress = computed(() => (props.total && props.total > 0 ? Math.min(100, 
         <p class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed">
           <AppMark class="size-2.5" />
           {{ label ?? t('overlay.nextItem.title') }}
-          <span v-if="ready" class="ml-auto flex items-center gap-0.5 normal-case tracking-normal text-stat-gold">
+          <span v-if="ready" class="ml-auto flex items-center gap-0.5 rounded-full bg-stat-gold/15 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-stat-gold ring-1 ring-inset ring-stat-gold/35">
             <UIcon name="i-lucide-circle-check" class="size-3" />
             {{ t('overlay.nextItem.canBuy') }}
           </span>
           <span v-else class="ml-auto normal-case tracking-normal tabular-nums text-muted">
-            {{ beforeMissing }}<span class="text-stat-gold">{{ missing }}</span>{{ afterMissing }}
+            {{ beforeMissing }}<span class="font-semibold text-stat-gold">{{ missing }}</span>{{ afterMissing }}
           </span>
         </p>
         <p class="mt-0.5 truncate text-sm font-semibold leading-tight text-highlighted">{{ name }}</p>
       </div>
     </div>
-    <div v-if="progress !== null" class="h-0.5 overflow-hidden rounded-full bg-white/8" aria-hidden="true">
+    <div v-if="progress !== null" class="h-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
       <!-- The bar slides rather than grows (`transform`, the GPU's work): the same look, no layout every frame over the game. -->
       <span
         class="block h-full w-full rounded-full transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform"
-        :class="ready ? 'bg-stat-gold shadow-[0_0_6px] shadow-stat-gold/70' : 'bg-stat-gold/55'"
+        :class="ready ? 'bg-stat-gold shadow-[0_0_8px] shadow-stat-gold/80' : 'bg-stat-gold/65'"
         :style="{ transform: `translateX(${progress - 100}%)` }"
       />
     </div>
