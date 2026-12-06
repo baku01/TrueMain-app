@@ -32,6 +32,10 @@ const { champions: favoriteChampions } = useFavoriteChampions()
 const { taken, shownKind } = useChampSelectActions()
 
 const tierList = computed(() => laneEntries(props.position))
+const TIER_PREVIEW = 12
+const tiersExpanded = ref(false)
+watch(() => props.position, () => (tiersExpanded.value = false))
+const shownTiers = computed(() => (tiersExpanded.value ? tierList.value : tierList.value.slice(0, TIER_PREVIEW)))
 
 /**
  * The champions the player starred (`useFavoriteChampions`) for our lane or
@@ -49,18 +53,19 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
 </script>
 
 <template>
-  <div class="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto">
+  <div class="flex min-h-0 min-w-0 flex-col gap-2.5 overflow-y-auto">
     <!-- The player's favourites still to be had. -->
-    <details v-if="groups.includes('favorites')" open class="rounded-lg bg-accented/20">
-      <summary class="flex cursor-pointer items-center gap-2 px-2.5 py-2 text-sm font-semibold text-highlighted">
-        <UIcon name="i-lucide-star" class="size-5 text-primary" />
-        {{ shownKind === 'ban' ? t('draft.side.favoriteBans') : t('draft.side.favoritePicks') }}
-        <span v-if="favorites.length" class="ml-auto text-xs font-normal text-dimmed">{{ favorites.length }}</span>
+    <details v-if="groups.includes('favorites')" open class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
+      <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-highlighted [&::-webkit-details-marker]:hidden">
+        <UIcon name="i-lucide-star" class="size-4 text-primary" />
+        <span class="truncate">{{ shownKind === 'ban' ? t('draft.side.favoriteBans') : t('draft.side.favoritePicks') }}</span>
+        <span v-if="favorites.length" class="ml-auto text-[11px] font-normal tabular-nums text-dimmed">{{ favorites.length }}</span>
+        <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0 text-dimmed transition-transform group-open/sec:rotate-90" :class="!favorites.length && 'ml-auto'" />
       </summary>
       <ul v-if="favorites.length" class="flex flex-col px-1.5 pb-1.5">
-        <li v-for="{ championId, entry } in favorites" :key="championId" class="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-accented/40">
+        <li v-for="{ championId, entry } in favorites" :key="championId" class="group flex items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-accented/45">
           <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left" @click="emit('preview', championId)">
-            <ChampionPortrait :champion-id="championId" size="sm" class="size-8! rounded-md!" />
+            <ChampionPortrait :champion-id="championId" size="sm" class="size-7! rounded-md!" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold text-highlighted">{{ nameOf(championId) }}</span>
               <span v-if="entry" class="flex items-center gap-1 text-[10px] text-dimmed"><TierBadge :caption="false" :size="14" :tier="entry.tier" />{{ formatPercentage(entry.pickRate) }}</span>
@@ -75,16 +80,17 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
     </details>
 
     <!-- Who beats our lane opponent. -->
-    <details v-if="groups.includes('counters') && opponentId !== null && opponentCounters.length" open class="rounded-lg bg-accented/20">
-      <summary class="flex cursor-pointer items-center gap-2 px-2.5 py-2 text-sm font-semibold text-data-good">
-        <ChampionPortrait :champion-id="opponentId" size="sm" class="size-6! rounded-md!" />
-        {{ t('draft.side.counters', { name: nameOf(opponentId) }) }}
-        <span class="ml-auto text-xs font-normal text-dimmed">{{ opponentCounters.length }}</span>
+    <details v-if="groups.includes('counters') && opponentId !== null && opponentCounters.length" open class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
+      <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-data-good [&::-webkit-details-marker]:hidden">
+        <ChampionPortrait :champion-id="opponentId" size="sm" class="size-5! rounded!" />
+        <span class="truncate">{{ t('draft.side.counters', { name: nameOf(opponentId) }) }}</span>
+        <span class="ml-auto text-[11px] font-normal tabular-nums text-dimmed">{{ opponentCounters.length }}</span>
+        <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0 text-dimmed transition-transform group-open/sec:rotate-90" />
       </summary>
       <ul class="flex flex-col px-1.5 pb-1.5">
-        <li v-for="counter in opponentCounters" :key="counter.championId" class="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-accented/40">
+        <li v-for="counter in opponentCounters" :key="counter.championId" class="group flex items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-accented/45">
           <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left" @click="emit('preview', counter.championId)">
-            <ChampionPortrait :champion-id="counter.championId" size="sm" class="size-8! rounded-md!" />
+            <ChampionPortrait :champion-id="counter.championId" size="sm" class="size-7! rounded-md!" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold text-highlighted">{{ nameOf(counter.championId) }}</span>
               <span class="text-[10px] text-dimmed">{{ t('draft.side.games', { games: formatCount(counter.games) }) }}</span>
@@ -97,35 +103,47 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
     </details>
 
     <!-- The lane's tier list. -->
-    <details v-if="groups.includes('tiers') && tierList.length" open class="rounded-lg bg-accented/20">
-      <summary class="flex cursor-pointer items-center gap-2 px-2.5 py-2 text-sm font-semibold text-highlighted">
-        <img :src="getPositionIconUrl(position)" alt="" class="size-5">
-        {{ t('draft.side.tierList', { lane: positionLabel(position, { short: true }) ?? '' }) }}
+    <details v-if="groups.includes('tiers') && tierList.length" open class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
+      <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-highlighted [&::-webkit-details-marker]:hidden">
+        <img :src="getPositionIconUrl(position)" alt="" class="size-4">
+        <span class="truncate">{{ t('draft.side.tierList', { lane: positionLabel(position, { short: true }) ?? '' }) }}</span>
+        <span class="ml-auto text-[11px] font-normal tabular-nums text-dimmed">{{ tierList.length }}</span>
+        <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0 text-dimmed transition-transform group-open/sec:rotate-90" />
       </summary>
       <ul class="flex flex-col px-1.5 pb-1.5">
-        <li v-for="entry in tierList" :key="entry.championId" class="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-accented/40">
+        <li v-for="entry in shownTiers" :key="entry.championId" class="group flex items-center gap-2 rounded-md px-1 py-1 transition-colors hover:bg-accented/45">
           <button type="button" class="flex min-w-0 flex-1 items-center gap-2 text-left" @click="emit('preview', entry.championId)">
-            <ChampionPortrait :champion-id="entry.championId" size="sm" class="size-8! rounded-md!" />
+            <ChampionPortrait :champion-id="entry.championId" size="sm" class="size-7! rounded-md!" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold text-highlighted">{{ nameOf(entry.championId) }}</span>
               <span class="flex items-center gap-1 text-[10px] text-dimmed"><TierBadge :caption="false" :size="14" :tier="entry.tier" />{{ formatPercentage(entry.pickRate) }}</span>
             </span>
-            <span class="w-11 text-right text-xs font-semibold tabular-nums text-highlighted">{{ formatPercentage(entry.winRate) }}</span>
+            <span class="w-11 text-right text-xs font-semibold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate) }}</span>
           </button>
           <DraftChampionAction :champion-id="entry.championId" compact class="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100" />
         </li>
       </ul>
+      <button
+        v-if="tierList.length > TIER_PREVIEW"
+        type="button"
+        class="flex w-full items-center justify-center gap-1 border-t border-white/[0.05] py-1.5 text-[11px] font-medium text-muted transition-colors hover:bg-accented/30 hover:text-highlighted"
+        @click="tiersExpanded = !tiersExpanded"
+      >
+        {{ tiersExpanded ? t('draft.side.collapse') : t('draft.side.more') }}
+        <UIcon :name="tiersExpanded ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-3" />
+      </button>
     </details>
 
     <!-- The enemies as Jev read their kits. -->
-    <details v-if="groups.includes('jev') && jevReadings?.length" open class="rounded-lg bg-accented/20">
-      <summary class="flex cursor-pointer items-center gap-2 px-2.5 py-2 text-sm font-semibold text-data-bad">
-        <UIcon name="i-tabler-chess-knight" class="size-5 text-primary" />
-        {{ t('draft.side.jevEnemies') }}
+    <details v-if="groups.includes('jev') && jevReadings?.length" open class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
+      <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-data-bad [&::-webkit-details-marker]:hidden">
+        <UIcon name="i-tabler-chess-knight" class="size-4 text-primary" />
+        <span class="truncate">{{ t('draft.side.jevEnemies') }}</span>
+        <UIcon name="i-lucide-chevron-right" class="ml-auto size-3.5 shrink-0 text-dimmed transition-transform group-open/sec:rotate-90" />
       </summary>
-      <ul class="flex flex-col gap-0.5 px-2 pb-2">
+      <ul class="flex flex-col gap-1 px-2 pb-2">
         <li v-for="reading in jevReadings" :key="reading.id" class="flex items-center gap-2 py-0.5">
-          <ChampionPortrait :champion-id="reading.id" size="sm" class="size-8! rounded-lg! ring-2" :class="reading.opponent ? 'ring-enemy/70' : 'ring-transparent'" />
+          <ChampionPortrait :champion-id="reading.id" size="sm" class="size-7! rounded-md! ring-2" :class="reading.opponent ? 'ring-enemy/70' : 'ring-transparent'" />
           <span class="w-16 truncate text-xs font-semibold text-highlighted">{{ reading.name }}</span>
           <span class="flex min-w-0 flex-1 flex-wrap gap-1">
             <span v-for="fact in standout(reading)" :key="fact" class="rounded px-1 py-px text-[10px] font-semibold" :class="reading.read[fact] >= 0.67 ? 'bg-primary/15 text-primary' : 'bg-accented/60 text-default'" :title="t(`jev.fact.${fact}.hint`)">{{ t(`jev.fact.${fact}`) }}</span>

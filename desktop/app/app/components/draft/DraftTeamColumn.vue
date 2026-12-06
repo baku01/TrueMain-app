@@ -27,7 +27,7 @@ const props = defineProps<{
   damagePicks?: { championId: number, position: string | null }[]
 }>()
 
-const emit = defineEmits<{ view: [championId: number], swap: [from: Lane, to: Lane], reset: [] }>()
+const emit = defineEmits<{ view: [championId: number], preview: [championId: number], swap: [from: Lane, to: Lane], reset: [] }>()
 const { t } = useT()
 const { profileOf } = useDamageProfiles()
 const split = computed(() => {
@@ -35,6 +35,12 @@ const split = computed(() => {
   return picks?.length ? teamDamage(picks.map(pick => profileOf(pick.championId, pick.position))) : null
 })
 const percent = (value: number) => `${Math.round(value * 100)}%`
+const damageSummary = computed(() => {
+  if (!split.value) return ''
+  const parts = [`${percent(split.value.physicalShare)} ${t('draft.damage.unitAd')}`, `${percent(split.value.magicShare)} ${t('draft.damage.unitAp')}`]
+  if (split.value.trueShare >= 0.05) parts.push(`${percent(split.value.trueShare)} ${t('draft.damage.unitTrue')}`)
+  return `${props.team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs')}: ${parts.join(' · ')}`
+})
 </script>
 
 <template>
@@ -46,14 +52,14 @@ const percent = (value: number) => `${Math.round(value * 100)}%`
     >
       <div class="flex w-full items-baseline gap-2" :class="team === 'enemy' && 'flex-row-reverse'">
         <span class="font-display text-[11px] font-bold uppercase tracking-[0.18em]" :class="team === 'ally' ? 'text-ally' : 'text-enemy'">{{ team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs') }}</span>
-        <span v-if="split" class="ml-auto text-[10px] font-semibold tabular-nums text-muted" :class="team === 'enemy' && 'ml-0 mr-auto'">
-          <span class="text-(--dmg-ad)">{{ percent(split.physicalShare) }} AD</span> · <span class="text-(--dmg-ap)">{{ percent(split.magicShare) }} AP</span>
+        <span v-if="split" class="ml-auto text-[10px] font-semibold tabular-nums text-muted" :class="team === 'enemy' && 'ml-0 mr-auto'" :title="damageSummary">
+          <span class="text-(--dmg-ad)">{{ percent(split.physicalShare) }} {{ t('draft.damage.unitAd') }}</span> · <span class="text-(--dmg-ap)">{{ percent(split.magicShare) }} {{ t('draft.damage.unitAp') }}</span><template v-if="split.trueShare >= 0.08"> · <span class="text-(--dmg-true)">{{ percent(split.trueShare) }} {{ t('draft.damage.unitTrue') }}</span></template>
         </span>
       </div>
-      <div v-if="split" class="flex h-1 w-full overflow-hidden rounded-full bg-accented/40" :class="team === 'enemy' && 'flex-row-reverse'" :title="team === 'ally' ? t('damage.meter.ally') : t('damage.meter.enemy')">
-        <span class="bg-(--dmg-ad)" :style="{ width: percent(split.physicalShare) }" />
-        <span class="bg-(--dmg-ap)" :style="{ width: percent(split.magicShare) }" />
-        <span class="bg-(--dmg-true)" :style="{ width: percent(split.trueShare) }" />
+      <div v-if="split" class="flex h-1.5 w-full overflow-hidden rounded-full bg-accented/40" :class="team === 'enemy' && 'flex-row-reverse'" :title="damageSummary">
+        <span class="bg-(--dmg-ad) transition-[width] duration-300" :style="{ width: percent(split.physicalShare) }" />
+        <span class="bg-(--dmg-ap) transition-[width] duration-300" :style="{ width: percent(split.magicShare) }" />
+        <span class="bg-(--dmg-true) transition-[width] duration-300" :style="{ width: percent(split.trueShare) }" />
       </div>
     </header>
     <div class="relative">
@@ -67,6 +73,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`
         :counters="counters"
         :vertical="vertical"
         @view="emit('view', $event)"
+        @preview="emit('preview', $event)"
         @swap="(from, to) => emit('swap', from, to)"
       />
       <div v-if="hasCorrections" class="mt-1 flex justify-end">
