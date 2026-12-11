@@ -17,6 +17,7 @@ use super::Inner;
 use crate::game::SharedGame;
 use crate::record::SharedClient;
 use crate::supervisor::SharedState;
+use crate::sync::{MutexExt, RwLockExt};
 
 /// The game's state at most this often: the phone draws a scoreboard, not frames.
 const GAME_EVERY: Duration = Duration::from_millis(1000);
@@ -39,11 +40,7 @@ pub async fn run(app: &AppHandle, method: &str, path: &str, body: Option<&Value>
                 .unwrap_or_else(|_| (404, json!({ "error": "no-game" })))
         }
         _ => {
-            let client = app
-                .state::<SharedClient>()
-                .read()
-                .expect("client lock poisoned")
-                .clone();
+            let client = app.state::<SharedClient>().read_or_recover().clone();
             let Some(client) = client else {
                 return (503, json!({ "error": "client-not-running" }));
             };
@@ -56,10 +53,7 @@ pub async fn run(app: &AppHandle, method: &str, path: &str, body: Option<&Value>
 }
 
 fn attached(app: &AppHandle) -> Option<Arc<lcu::LcuClient>> {
-    app.state::<SharedClient>()
-        .read()
-        .expect("client lock poisoned")
-        .clone()
+    app.state::<SharedClient>().read_or_recover().clone()
 }
 
 async fn import_runes(app: &AppHandle, body: Option<&Value>) -> (u16, Value) {
@@ -80,13 +74,13 @@ async fn import_runes(app: &AppHandle, body: Option<&Value>) -> (u16, Value) {
 
 fn app_state(app: &AppHandle) -> Value {
     let state = app.state::<SharedState>();
-    let state = state.lock().expect("state mutex poisoned");
+    let state = state.lock_or_recover();
     serde_json::to_value(&*state).unwrap_or(Value::Null)
 }
 
 fn game_state(app: &AppHandle) -> Value {
     let game = app.state::<SharedGame>();
-    let game = game.lock().expect("game mutex poisoned");
+    let game = game.lock_or_recover();
     game.current()
         .and_then(|state| serde_json::to_value(state).ok())
         .unwrap_or(Value::Null)
@@ -116,7 +110,7 @@ pub fn bridge_app_events(app: &AppHandle, inner: Arc<Inner>) {
                 return;
             }
             let wait = {
-                let mut throttle = throttle.lock().expect("game throttle poisoned");
+                let mut throttle = throttle.lock_or_recover();
                 let elapsed = throttle.last.elapsed();
                 if elapsed >= GAME_EVERY {
                     throttle.last = Instant::now();
@@ -137,7 +131,7 @@ pub fn bridge_app_events(app: &AppHandle, inner: Arc<Inner>) {
             tauri::async_runtime::spawn(async move {
                 tokio::time::sleep(wait).await;
                 {
-                    let mut throttle = throttle.lock().expect("game throttle poisoned");
+                    let mut throttle = throttle.lock_or_recover();
                     throttle.pending = false;
                     throttle.last = Instant::now();
                 }
@@ -168,11 +162,7 @@ pub async fn follow_client(app: AppHandle, inner: Arc<Inner>) {
         if inner.open_count() == 0 {
             continue;
         }
-        let client = app
-            .state::<SharedClient>()
-            .read()
-            .expect("client lock poisoned")
-            .clone();
+        let client = app.state::<SharedClient>().read_or_recover().clone();
         let Some(client) = client else { continue };
 
         let (sender, mut receiver) = mpsc::channel(64);

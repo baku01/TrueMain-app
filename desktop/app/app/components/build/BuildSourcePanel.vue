@@ -169,7 +169,7 @@ const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ?
               :class="skill === index ? 'bg-primary/10 ring-1 ring-inset ring-primary/50' : 'bg-accented/20 hover:bg-accented/50'"
               @click="skill = index"
             >
-              <span class="flex gap-0.5 font-mono text-[11px] font-bold">
+              <span class="flex gap-0.5 font-mono text-mini font-bold">
                 <span v-for="(key, at) in openings[index]" :key="at" :class="SKILL_TEXT[key]">{{ key }}</span>
               </span>
               <span class="font-semibold tabular-nums" :class="tone(option.winRate)">{{ percent(option.winRate) }}</span>

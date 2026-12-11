@@ -18,7 +18,8 @@ import { lolalyticsBuilds, lolalyticsMatchups, lolalyticsOptions, lolalyticsRows
 import { tencentBuilds, tencentMatchups, tencentOptions, tencentRows, tencentTierList, tencentTrend } from '~/utils/sources/tencent'
 import { opggBuilds, opggMatchups, opggOptions, opggRows, opggTierList, opggTrend } from '~/utils/sources/opgg'
 import { mobalyticsBuilds, mobalyticsMatchups, mobalyticsOptions, mobalyticsTrend } from '~/utils/sources/mobalytics'
-import { combineMatchups, combineOptions, combineTrends } from '~/utils/sources/combined'
+import { combineMatchups, combineOptions } from '~/utils/sources/combined'
+import { combineTrends } from '~/utils/sources/combined-rows'
 import { buildsFromOptions } from '~/utils/sources/model'
 
 /**

@@ -1,8 +1,9 @@
-import type { ChampionAnalytics, LaneRows, MatchupRow } from '~/utils/sources/analytics'
-import type { ItemOption, Measure } from '~/utils/sources/model'
+import type { ChampionAnalytics, LaneRows, MatchupRow, SummaryBuild } from '~/utils/sources/analytics'
+import type { BuildOptions, ItemOption, Measure } from '~/utils/sources/model'
 import { summaryFromOptions } from '~/utils/sources/analytics'
 import { weighedWinRate } from '~/utils/sources/model'
-import { combineOptions, poolLists, poolMeasure, sameGames, samePatch, sameScale, weightOf } from '~/utils/sources/combined'
+import { combineOptions, poolLists, poolMeasure, weightOf } from '~/utils/sources/combined'
+import { sameGames, samePatch, sameScale } from '~/utils/sources/combined-scale'
 
 /**
  * Several sources' analytics of one champion's lane as one page, section by
@@ -77,12 +78,46 @@ function pooledHeader(answers: ChampionAnalytics[]): ChampionAnalytics['header']
   }
 }
 
+/** Blitz's win probability added by each item on the lane (`readItemStats`), by item. */
+export type ItemEffects = ReadonlyMap<number, { wpa: number }>
+
+/**
+ * A "winning" list's order. A win rate is mostly who buys the item: nine
+ * tenths of an item's edge was there before the purchase (`utils/jev-stats`,
+ * `SELECTION`), so where Blitz measured the win probability every option adds
+ * (`effects`, an option's items averaged) the list is ranked by it; else — an
+ * option it did not measure would read as even beside measured ones — by the
+ * win rate's 95% lower bound (`weighedWinRate`), which takes chance out, not
+ * selection. Only the order changes: the figures shown stay the measured ones.
+ */
+function byEffect<T extends Measure & { itemIds: number[] }>(list: T[], effects: ItemEffects | null): T[] {
+  const effectOf = (option: T) => {
+    const known = option.itemIds.map(id => effects?.get(id)?.wpa).filter((wpa): wpa is number => typeof wpa === 'number' && Number.isFinite(wpa))
+    return known.length && known.length === option.itemIds.length ? known.reduce((sum, wpa) => sum + wpa, 0) / known.length : null
+  }
+  const effect = effects !== null && list.length > 0 && list.every(option => effectOf(option) !== null)
+  return [...list].sort((a, b) => (effect ? effectOf(b)! - effectOf(a)! : 0) || weighedWinRate(b) - weighedWinRate(a))
+}
+
+/** The winning build from pooled options, its core and the items after it ranked by `byEffect`. */
+function winningSummary(options: BuildOptions, effects: ItemEffects | null): SummaryBuild {
+  const summary = summaryFromOptions(options, true)
+  if (!effects) return summary
+  const core = byEffect(options.cores, effects)[0] ?? null
+  return {
+    ...summary,
+    core,
+    after: options.followUps(core).map(group => ({ slot: group.slot, options: byEffect(group.options, effects).slice(0, 3).map(option => ({ ...option, itemId: option.itemIds.at(-1)! })) })),
+  }
+}
+
 /**
  * The answers as one page. Against an opponent, only the answers read
  * against it (`versus`); the first answer alone, the lane's figures, when
- * none could be.
+ * none could be. `effects`, Blitz's item WPA when read, orders the winning
+ * lists (`byEffect`).
  */
-export function combineAnalytics(answers: ChampionAnalytics[], opponentId: number | null = null): ChampionAnalytics {
+export function combineAnalytics(answers: ChampionAnalytics[], opponentId: number | null = null, effects: ItemEffects | null = null): ChampionAnalytics {
   const matched = opponentId === null ? answers : answers.filter(answer => answer.versus === opponentId)
   const read = samePatch(matched, answer => answer.patch)
   if (!read.length) return answers[0]!
@@ -107,8 +142,11 @@ export function combineAnalytics(answers: ChampionAnalytics[], opponentId: numbe
     header: pooledHeader(read),
     lanes: first(read.map(answer => answer.lanes), lanes => !lanes.length),
     options,
-    // A source's own two builds when the options are its alone, else read from the pooled options.
-    summary: own ? own.summary : options ? { common: summaryFromOptions(options, false), winning: summaryFromOptions(options, true) } : lead.summary,
+    // A source's own two builds when the options are its alone, else read from the pooled options; the winning one
+    // ranked by the items' effect where Blitz measured it (`byEffect`).
+    summary: own && !(effects && options)
+      ? own.summary
+      : options ? { common: own ? own.summary.common : summaryFromOptions(options, false), winning: winningSummary(options, effects) } : lead.summary,
     skillPaths: {
       priority: paths(answer => answer.skillPaths.priority, path => path.order.join('')),
       level6: paths(answer => answer.skillPaths.level6, path => ids(path.points)),
@@ -136,7 +174,7 @@ export function combineAnalytics(answers: ChampionAnalytics[], opponentId: numbe
       .filter(set => set.options.length > 0),
     itemLists: {
       popular: items(answer => answer.itemLists.popular),
-      winning: items(answer => answer.itemLists.winning).sort((a, b) => weighedWinRate(b) - weighedWinRate(a)),
+      winning: byEffect(items(answer => answer.itemLists.winning), effects),
       all: items(answer => answer.itemLists.all),
     },
     counters: read.find(answer => answer.counters)?.counters ?? null,

@@ -14,7 +14,17 @@ export function total<K extends string>(parts: Partial<Record<K, number>>, weigh
 /** The parts of `jev` some entry has: those Jev was asked for, a missing one a failed read (`total`). */
 export const readParts = <K extends string>(jev: readonly K[], entries: Partial<Record<K, number | null>>[]) => new Set(jev.filter(part => entries.some(entry => entry[part] != null)))
 
-/** How a pick's parts weigh: the source's own ranking, then the lane, the team and the enemy team as Jev read them. */
+/**
+ * How a pick's parts weigh: the source's own ranking, then the lane, the team
+ * and the enemy team as Jev read them — each the weighted mean of its
+ * dimensions (`PICK_DIMENSIONS`), weighing what the single question weighed.
+ * The Jev parts now spread more among the candidates of a board — standard
+ * deviation 0.06 → 0.15 (lane), 0.09 → 0.14 (team), 0.08 → 0.09 (enemy) over
+ * the 160 candidates `tools/jev-calibrate.mjs` read (2026-12-11) — as the
+ * answers are no longer pulled toward the middle (`scoreOf`) nor spread over
+ * a question that held several things: at the same weights they move the
+ * ranking more than they did.
+ */
 export const PICK_WEIGHTS = { stats: 0.4, lane: 0.25, team: 0.2, enemy: 0.15 } as const
 
 export interface PickParts { stats: number, lane?: number, team?: number, enemy?: number }

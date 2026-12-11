@@ -175,7 +175,7 @@ const empty = computed(() => status.value === 'ready' && !!list.value && list.va
           <GuidesSkinTile :picture="guide.image" class="size-10 shrink-0 rounded-md object-cover ring-1 ring-white/10" loading="lazy" />
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="line-clamp-2 text-xs font-semibold leading-snug text-highlighted group-hover:text-primary">{{ guide.title }}</span>
-            <span class="truncate text-[11px] text-muted">{{ t('guides.trendingBy', { author: guide.author, views: guide.views }) }}</span>
+            <span class="truncate text-mini text-muted">{{ t('guides.trendingBy', { author: guide.author, views: guide.views }) }}</span>
           </span>
           <span class="flex shrink-0 items-center gap-1 text-xs font-bold tabular-nums text-data-good"><UIcon name="i-lucide-thumbs-up" class="size-3" />{{ guide.votes }}</span>
         </NuxtLink>

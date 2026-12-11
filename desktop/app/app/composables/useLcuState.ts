@@ -43,7 +43,7 @@ export function useLcuState() {
         if (window.location.hash.startsWith('#/dev/')) return void (ready.value = true)
         const channel = new BroadcastChannel(SIM_CHANNEL)
         channel.onmessage = (event) => {
-          if (event.data?.state) state.value = event.data.state as AppState
+          if (event.data?.state) state.value = markRaw(event.data.state as AppState)
         }
         channel.postMessage({ hello: true })
       }
@@ -55,13 +55,15 @@ export function useLcuState() {
     const { listen } = await import('@tauri-apps/api/event')
 
     // Subscribe before the first read, or a change landing between the two
-    // would be lost and the shell would sit on a stale state.
-    const stop = await listen<AppState>('lcu://state', (event) => {
-      state.value = event.payload
+    // would be lost and the shell would sit on a stale state. Never unlistened:
+    // the state is the window's, for its whole life, whichever component asked first.
+    // Every push replaces it whole, the draft's timer included, so it is held raw:
+    // no proxy over the draft's slots, and its readers follow the replacement.
+    await listen<AppState>('lcu://state', (event) => {
+      state.value = markRaw(event.payload)
     })
-    onScopeDispose(stop)
 
-    state.value = await invoke<AppState>('current_state')
+    state.value = markRaw(await invoke<AppState>('current_state'))
     ready.value = true
   }
 

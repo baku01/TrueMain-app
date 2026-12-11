@@ -31,7 +31,7 @@ const next = computed(() => (skillOrder.value ? skillGrid(skillOrder.value.seque
       <UIcon name="i-tabler-arrow-big-up-lines" class="size-4 text-primary" />
       <h3 class="text-sm font-semibold text-highlighted">{{ t('game.skills.title') }}</h3>
       <span v-if="next" class="rounded-md bg-primary/12 px-2 py-0.5 text-xs font-semibold text-primary ring-1 ring-primary/30">{{ t('game.skills.next', { key: next }) }}</span>
-      <span class="ml-auto text-[11px] text-dimmed">{{ t('game.skills.source') }}</span>
+      <span class="ml-auto text-mini text-dimmed">{{ t('game.skills.source') }}</span>
     </header>
     <BuildSkillGrid v-if="skillOrder" :skill-order="skillOrder" :champion-static="champion" :champion-id="championId" :current="level" />
     <USkeleton v-else-if="pending" class="h-24 w-full rounded-lg" />

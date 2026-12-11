@@ -20,7 +20,7 @@ const gap = computed(() => props.ours - props.theirs)
     <UIcon v-else name="i-lucide-minus" class="text-dimmed" :class="large ? 'size-3.5' : 'size-3'" />
     <span
       class="mt-0.5 tabular-nums font-semibold"
-      :class="[large ? 'text-xs' : 'text-[10px]', gap > 0 ? 'text-ally' : gap < 0 ? 'text-enemy' : 'text-dimmed']"
+      :class="[large ? 'text-xs' : 'text-2xs', gap > 0 ? 'text-ally' : gap < 0 ? 'text-enemy' : 'text-dimmed']"
     >{{ formatCount(Math.abs(gap)) }}</span>
   </div>
 </template>

@@ -101,7 +101,7 @@ const kda = (match: ProMatch) => `${match.kills} / ${match.deaths} / ${match.ass
             {{ match.player.name }}
             <span v-if="match.team" class="ml-1 text-xs font-medium text-dimmed">{{ match.team.tag }}</span>
           </p>
-          <p class="truncate text-[11px] text-muted">
+          <p class="truncate text-mini text-muted">
             {{ match.region }} · {{ ago(match.playedAt) }} · {{ t('pro.minutes', { minutes: Math.round(match.durationSeconds / 60) }) }}
           </p>
         </div>
@@ -110,7 +110,7 @@ const kda = (match: ProMatch) => `${match.kills} / ${match.deaths} / ${match.ass
           <div class="flex items-center gap-1.5">
             <img v-if="portraitOf(match.championId)" :src="portraitOf(match.championId)!" :alt="nameOf(match.championId)" width="32" height="32" class="img-skeleton size-8 rounded-md">
             <template v-if="match.opponentChampionId">
-              <span class="text-[10px] uppercase text-dimmed">{{ t('pro.vs') }}</span>
+              <span class="text-2xs uppercase text-dimmed">{{ t('pro.vs') }}</span>
               <img v-if="portraitOf(match.opponentChampionId)" :src="portraitOf(match.opponentChampionId)!" :alt="nameOf(match.opponentChampionId)" width="24" height="24" class="img-skeleton size-6 rounded-md opacity-80">
             </template>
           </div>
@@ -133,7 +133,7 @@ const kda = (match: ProMatch) => `${match.kills} / ${match.deaths} / ${match.ass
           </div>
         </div>
 
-        <span class="hidden text-[11px] text-dimmed lg:block">{{ t('pro.patch', { patch: match.patch }) }}</span>
+        <span class="hidden text-mini text-dimmed lg:block">{{ t('pro.patch', { patch: match.patch }) }}</span>
       </li>
     </ul>
   </section>

@@ -40,7 +40,9 @@ struct File {
 }
 
 pub struct Store {
-    path: PathBuf,
+    /// `None` when the app has no config folder: the link then works for the
+    /// session, its key and phones kept in memory only.
+    path: Option<PathBuf>,
     file: File,
     keys: KeyPair,
     tokens: Vec<([u8; TOKEN_LEN], Instant)>,
@@ -54,10 +56,11 @@ pub fn now() -> u64 {
 }
 
 impl Store {
-    pub fn load(dir: &Path) -> Self {
-        let path = dir.join(FILE);
-        let mut file: File = std::fs::read_to_string(&path)
-            .ok()
+    pub fn load(dir: Option<&Path>) -> Self {
+        let path = dir.map(|dir| dir.join(FILE));
+        let mut file: File = path
+            .as_ref()
+            .and_then(|path| std::fs::read_to_string(path).ok())
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         let keys = match file.secret.as_deref().and_then(|s| unb64::<32>(s).ok()) {
@@ -81,7 +84,8 @@ impl Store {
     }
 
     fn save(&self) {
-        if let Err(error) = write_private(&self.path, &self.file) {
+        let Some(path) = &self.path else { return };
+        if let Err(error) = write_private(path, &self.file) {
             tracing::warn!(%error, "could not save the phone link");
         }
     }
@@ -187,18 +191,8 @@ impl Registry for Store {
 }
 
 fn write_private(path: &Path, file: &File) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
     let text = serde_json::to_string_pretty(file).map_err(std::io::Error::other)?;
-    let temporary = path.with_extension("json.tmp");
-    std::fs::write(&temporary, text)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&temporary, std::fs::Permissions::from_mode(0o600))?;
-    }
-    std::fs::rename(&temporary, path)
+    crate::private_file::write(path, text.as_bytes())
 }
 
 #[cfg(test)]
@@ -210,7 +204,7 @@ mod tests {
             "truemain-phone-link-{}",
             phone_link::crypto::b64(&phone_link::crypto::random::<8>())
         ));
-        (Store::load(&dir), dir)
+        (Store::load(Some(&dir)), dir)
     }
 
     #[test]
@@ -233,7 +227,7 @@ mod tests {
             platform: "android".into(),
         });
         let public = store.keys().public();
-        let again = Store::load(&dir);
+        let again = Store::load(Some(&dir));
         assert_eq!(again.keys().public(), public);
         assert_eq!(again.phone_key(&"p".repeat(22)), Some([5; 32]));
         let _ = std::fs::remove_dir_all(dir);

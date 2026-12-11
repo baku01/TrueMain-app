@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { OpenedStep } from '~/components/jev/JevBuildPath.vue'
-import type { EnemyReading } from '~/composables/useJevBuild'
+import type { EnemyReading } from '~/composables/useJevEnemies'
 import type { LaidBuild } from '~/utils/jev-build'
 import type { Needs, RankedSlot } from '~/utils/jev-recommend'
 import type { JevBase } from '~/utils/jev-bases'
@@ -108,9 +108,9 @@ watch(chosen, (value) => {
       <section v-if="opened" class="surface min-w-0 rounded-2xl p-4">
         <header class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
           <h3 class="text-sm font-semibold text-highlighted">{{ t('jev.path.details', { slot: opened.label }) }}</h3>
-          <span class="flex items-center gap-1 text-[11px] text-muted"><UIcon name="i-tabler-chess-knight" class="size-3.5 text-primary" />{{ t('jev.card.jevPick') }}</span>
-          <span class="flex items-center gap-1 text-[11px] text-muted"><UIcon name="i-tabler-database" class="size-3.5" />{{ t('jev.card.standardPick') }}</span>
-          <span class="ml-auto text-[11px] text-dimmed">{{ t('jev.path.hint') }}</span>
+          <span class="flex items-center gap-1 text-mini text-muted"><UIcon name="i-tabler-chess-knight" class="size-3.5 text-primary" />{{ t('jev.card.jevPick') }}</span>
+          <span class="flex items-center gap-1 text-mini text-muted"><UIcon name="i-tabler-database" class="size-3.5" />{{ t('jev.card.standardPick') }}</span>
+          <span class="ml-auto text-mini text-dimmed">{{ t('jev.path.hint') }}</span>
         </header>
         <p v-if="why" class="mb-1 text-xs font-medium text-primary" :title="t('jev.reason.hint')">{{ why }}</p>
         <p class="mb-3 text-xs text-muted">{{ t('jev.card.choicesHint') }}</p>

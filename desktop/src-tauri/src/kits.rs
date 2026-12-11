@@ -14,6 +14,8 @@ use std::sync::Mutex;
 use shell_state::kits::KitStore;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::sync::MutexExt;
+
 const FILE: &str = "kits.json";
 
 /// What every window hears when the kits change.
@@ -41,7 +43,7 @@ impl Kits {
 
 #[tauri::command]
 pub fn kits_get(kits: State<'_, Kits>) -> KitStore {
-    kits.store.lock().expect("kits poisoned").clone()
+    kits.store.lock_or_recover().clone()
 }
 
 /// Replace the store. Read as leniently as the file — a kit that breaks a
@@ -55,7 +57,7 @@ pub fn kits_set(
     let store = KitStore::from_json(&store.to_string());
     // Held across the write, so two windows saving at once leave the file and
     // the memory on the same store.
-    let mut kept = kits.store.lock().expect("kits poisoned");
+    let mut kept = kits.store.lock_or_recover();
     store.save(&kits.path).map_err(|error| {
         tracing::warn!(%error, "could not save the kits");
         error.to_string()

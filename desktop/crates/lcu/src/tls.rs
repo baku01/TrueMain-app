@@ -80,6 +80,10 @@ impl ServerCertVerifier for LoopbackNameVerifier {
 
 /// A TLS configuration that trusts Riot's root and nothing else.
 pub fn client_config() -> Result<ClientConfig> {
+    // *ring* has no post-quantum key exchange, hence its deprecation; this
+    // connection never leaves the machine (the client on loopback), and
+    // aws-lc-rs would add a C toolchain to every build for nothing here.
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
 
     let mut roots = RootCertStore::empty();

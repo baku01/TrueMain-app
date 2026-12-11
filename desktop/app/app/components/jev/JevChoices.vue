@@ -41,8 +41,13 @@ const rows = computed(() => props.ranked.map(entry => ({
   entry,
   options: [...entry.slot.options].sort((a, b) => Number(b.key === entry.pick.key) - Number(a.key === entry.pick.key) || (entry.scored[b.key]?.total ?? 0) - (entry.scored[a.key]?.total ?? 0)),
 })))
-/** The columns every panel shares: marks, option, score, win rate, pick rate and games, WPA, score parts, answers. */
-const COLUMNS = 'grid grid-cols-[1.5rem_11rem_5.5rem_3.5rem_5.5rem_6.5rem_20.5rem_minmax(8rem,1fr)] items-center gap-x-2'
+/**
+ * The columns every panel shares: marks, option, score, win rate, pick rate and games, WPA, score parts, answers.
+ * By the table's own width: from 66rem all on one line; narrower (the window at its 960px minimum), the parts and
+ * the answers drop to lines of their own under the option (`WRAPPED`), so the table fits without a sideways scroll.
+ */
+const COLUMNS = 'grid grid-cols-[1.5rem_minmax(8rem,1fr)_5.5rem_3.5rem_5.5rem_6.5rem] items-center gap-x-2 gap-y-1 @min-[66rem]:grid-cols-[1.5rem_11rem_5.5rem_3.5rem_5.5rem_6.5rem_20.5rem_minmax(8rem,1fr)]'
+const WRAPPED = 'col-span-5 col-start-2 @min-[66rem]:col-span-1 @min-[66rem]:col-start-auto'
 </script>
 
 <template>
@@ -66,8 +71,8 @@ const COLUMNS = 'grid grid-cols-[1.5rem_11rem_5.5rem_3.5rem_5.5rem_6.5rem_20.5re
           </span>
           <span class="text-sm font-semibold tabular-nums" :class="option.key === entry.pick.key ? 'text-primary' : 'text-muted'" :title="t('jev.card.totalHint')">{{ Math.round((entry.scored[option.key]?.total ?? 0) * 100) }}</span>
           <span class="w-12 text-right text-xs font-semibold tabular-nums" :class="option.games ? tone(option.winRate) : 'text-dimmed'">{{ option.games ? formatPercentage(option.winRate, 1) : '—' }}</span>
-          <span class="w-18 text-right text-[11px] tabular-nums text-muted">{{ option.games ? `${formatPercentage(option.pickRate, 1)} · ${compactNum.format(option.games)}` : '—' }}</span>
-          <span v-if="entry.scored[option.key]?.answers.length" class="flex flex-wrap gap-1 text-[10px] font-semibold">
+          <span class="w-18 text-right text-mini tabular-nums text-muted">{{ option.games ? `${formatPercentage(option.pickRate, 1)} · ${compactNum.format(option.games)}` : '—' }}</span>
+          <span v-if="entry.scored[option.key]?.answers.length" class="flex flex-wrap gap-1 text-2xs font-semibold">
             <span v-for="answer in entry.scored[option.key]?.answers.slice(0, 3) ?? []" :key="answer.need" class="rounded bg-primary/15 px-1.5 py-px text-primary" :title="t('jev.card.answersHint')">{{ t(`jev.need.${answer.need}`) }}</span>
           </span>
         </li>
@@ -75,18 +80,18 @@ const COLUMNS = 'grid grid-cols-[1.5rem_11rem_5.5rem_3.5rem_5.5rem_6.5rem_20.5re
     </section>
   </div>
 
-  <div v-else class="overflow-x-auto">
-    <div class="flex min-w-[66rem] flex-col gap-2">
+  <div v-else class="@container overflow-x-auto">
+    <div class="flex min-w-[33rem] flex-col gap-2">
       <!-- The column names, once over every panel. -->
-      <div :class="COLUMNS" class="px-2 text-[10px] font-semibold uppercase tracking-wide text-dimmed">
+      <div :class="COLUMNS" class="px-2 text-2xs font-semibold uppercase tracking-wide text-dimmed">
         <span />
         <span>{{ t('jev.col.option') }}</span>
         <span>{{ t('jev.col.score') }}</span>
         <span class="text-right">{{ t('jev.col.winRate') }}</span>
         <span class="text-right">{{ t('jev.col.pick') }}</span>
         <span class="text-right">{{ t('jev.col.wpa') }}</span>
-        <span>{{ t('jev.col.parts') }}</span>
-        <span>{{ t('jev.col.answers') }}</span>
+        <span class="hidden @min-[66rem]:block">{{ t('jev.col.parts') }}</span>
+        <span class="hidden @min-[66rem]:block">{{ t('jev.col.answers') }}</span>
       </div>
 
       <section v-for="{ entry, options } in rows" :key="entry.slot.name" class="rounded-xl bg-accented/15 p-1.5">
@@ -127,15 +132,15 @@ const COLUMNS = 'grid grid-cols-[1.5rem_11rem_5.5rem_3.5rem_5.5rem_6.5rem_20.5re
             <span class="text-right text-xs tabular-nums text-muted">{{ option.games ? `${formatPercentage(option.pickRate, 1)} · ${compactNum.format(option.games)}` : '—' }}</span>
             <span class="flex flex-col items-end text-xs font-semibold tabular-nums">
               <span v-if="has(option.wpa)" :class="wpaTone(option.wpa)" :title="t('jev.card.wpaHint')">{{ signed(option.wpa) }}</span>
-              <span v-if="has(option.slotWpa)" class="text-[10px]" :class="wpaTone(option.slotWpa)" :title="t('jev.card.slotWpaHint', { games: option.slotGames ?? 0 })">{{ t('jev.card.slot') }} {{ signed(option.slotWpa) }}</span>
-              <span v-if="has(option.vsWpa)" class="text-[10px]" :class="wpaTone(option.vsWpa)" :title="t('jev.card.vsWpaHint', { games: option.vsGames ?? 0 })">{{ t('jev.card.vs') }} {{ signed(option.vsWpa) }}</span>
+              <span v-if="has(option.slotWpa)" class="text-2xs" :class="wpaTone(option.slotWpa)" :title="t('jev.card.slotWpaHint', { games: option.slotGames ?? 0 })">{{ t('jev.card.slot') }} {{ signed(option.slotWpa) }}</span>
+              <span v-if="has(option.vsWpa)" class="text-2xs" :class="wpaTone(option.vsWpa)" :title="t('jev.card.vsWpaHint', { games: option.vsGames ?? 0 })">{{ t('jev.card.vs') }} {{ signed(option.vsWpa) }}</span>
               <span v-if="!has(option.wpa) && !has(option.vsWpa)" class="text-dimmed">—</span>
             </span>
 
             <!-- The parts of the score. -->
-            <span class="grid grid-cols-3 gap-x-2">
+            <span class="grid grid-cols-3 gap-x-2" :class="WRAPPED">
               <template v-for="(part, index) in partsOf(entry.scored[option.key]?.parts ?? {})" :key="index">
-                <span v-if="part" class="grid grid-cols-[3.1rem_1.75rem_1.25rem] items-center gap-1 text-[10px] tabular-nums" :title="t(`jev.part.${part.part}.hint`)">
+                <span v-if="part" class="grid grid-cols-[3.1rem_1.75rem_1.25rem] items-center gap-1 text-2xs tabular-nums" :title="t(`jev.part.${part.part}.hint`)">
                   <span class="truncate text-muted">{{ t(`jev.part.${part.part}`) }}</span>
                   <span class="h-1 overflow-hidden rounded-full bg-accented/70"><span class="block h-full rounded-full" :class="barTone(part.value)" :style="{ width: percent(part.value) }" /></span>
                   <span class="text-right text-default">{{ Math.round(part.value * 100) }}</span>
@@ -145,7 +150,7 @@ const COLUMNS = 'grid grid-cols-[1.5rem_11rem_5.5rem_3.5rem_5.5rem_6.5rem_20.5re
             </span>
 
             <!-- The needs it answers. -->
-            <span class="flex flex-wrap gap-1 text-[10px] font-semibold">
+            <span class="flex flex-wrap gap-1 text-2xs font-semibold" :class="WRAPPED">
               <span v-for="answer in entry.scored[option.key]?.answers.slice(0, 3) ?? []" :key="answer.need" class="rounded bg-primary/15 px-1.5 py-px text-primary" :title="t('jev.card.answersHint')">{{ t(`jev.need.${answer.need}`) }}</span>
             </span>
           </li>

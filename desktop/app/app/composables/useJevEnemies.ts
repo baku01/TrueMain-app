@@ -1,9 +1,13 @@
 import type { JevAnswer } from '~/utils/jev'
 import type { Asked } from '~/utils/jev-ask'
 import type { ChampionText, Request } from '~/utils/jev-read'
+import { batches } from '~/utils/jev-batches'
+import { hasKit } from '~/utils/jev-read'
+import { championReadKey, keepChampionRead, knownChampionRead } from '~/utils/jev-read-cache'
+import { CHAMPION_FACTS, enemyRequest, readChampion } from '~/utils/jev-read-champions'
 import type { EnemyLine, Needs, Resist } from '~/utils/jev-needs'
-import { mergeAsked } from '~/utils/jev-ask'
-import { batches, championReadKey, enemyRequest, keepChampionRead, knownChampionRead, readChampion } from '~/utils/jev-read'
+import { JEV_MODEL } from '~/utils/jev'
+import { answeredBy, mergeAsked, textsFailure } from '~/utils/jev-ask'
 import { laneNeeds, needsOf } from '~/utils/jev-needs'
 import { duesOf } from '~/utils/jev-rules'
 
@@ -40,26 +44,37 @@ export function useJevEnemies() {
     .map(id => textOf(id))
     .filter((text): text is ChampionText => !!text && !knownChampionRead(championReadKey(version(), text.id)))
 
-  function keep(answers: Record<string, JevAnswer>, asked: ChampionText[]) {
+  /** Keeps what came back under the version that answered it (`answeredBy`): none when several did. */
+  function keep(answers: Record<string, JevAnswer>, asked: ChampionText[], model: string | null = JEV_MODEL) {
+    if (!model) return
     for (const enemy of asked) {
       const read = readChampion(enemy.id, answers)
-      if (read) keepChampionRead(championReadKey(version(), enemy.id), read)
+      if (read) keepChampionRead(championReadKey(version(), enemy.id, model), read)
     }
   }
 
-  /** Asks `ask` for the enemies not read yet, those another ask has out awaited instead of asked twice. */
+  /**
+   * Asks `ask` for the enemies not read yet, those another ask has out
+   * awaited instead of asked twice. An enemy whose English kit did not come in
+   * (`hasKit`) is not asked — by its classes alone it would be read wrong and
+   * kept so for the patch —, its questions told as not answered (`textsFailure`).
+   */
   async function read(ids: number[], ask: (parts: Request[]) => Promise<Asked>): Promise<Asked> {
     const key = (id: number) => championReadKey(version(), id)
     const missing = unread(ids)
-    const mine = missing.filter(text => !reading.has(key(text.id)))
+    const blank = missing.filter(text => !hasKit(text))
+    const mine = missing.filter(text => hasKit(text) && !reading.has(key(text.id)))
     const others = new Set(missing.flatMap(text => (reading.has(key(text.id)) ? [reading.get(key(text.id))!] : [])))
     const asked = ask(batches(enemyRequest(mine))).then((result) => {
-      keep(result.answers, mine)
+      keep(result.answers, mine, answeredBy(result, JEV_MODEL))
       return result
     })
     for (const text of mine) reading.set(key(text.id), asked)
+    const unreadable: Asked[] = blank.length
+      ? [{ answers: {}, models: [], coverage: { asked: blank.length * CHAMPION_FACTS, answered: 0 }, failure: textsFailure(blank.map(text => text.name).join(', ')) }]
+      : []
     try {
-      return mergeAsked(await asked, ...await Promise.all(others))
+      return mergeAsked(await asked, ...await Promise.all(others), ...unreadable)
     }
     finally {
       for (const text of mine) if (reading.get(key(text.id)) === asked) reading.delete(key(text.id))

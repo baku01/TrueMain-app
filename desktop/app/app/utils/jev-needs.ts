@@ -1,4 +1,5 @@
 import type { ChampionRead, ItemRead } from '~/utils/jev-read'
+import { NOUL_YES } from '~/utils/jev-read'
 
 /**
  * What the enemy team throws at us and how items answer it — the first two
@@ -35,21 +36,38 @@ const clamp = (value: number) => Math.min(1, Math.max(0, value))
  * What a usual team of five holds, summed as Jev reads it, and how much more
  * makes a need full: every team has some crowd control, a healer or a
  * fighter that sustains, someone durable — a need is what stands out of that,
- * or every defensive item would answer every draft. Measured (16.22): the 173
- * champions played on a lane in Emerald+ read by Jev, 20,000 solo-queue teams
- * drawn one champion per lane — a team's usual sum is the median, a need full
- * at the 97th percentile. Guessed before (burst usual at 1), burst read full
- * in nearly every draft and a defensive item answered all of them.
+ * or every defensive item would answer every draft. A team's usual sum is the
+ * median, a need full at the 97th percentile (`more` = p97 − median), over
+ * teams drawn one champion per lane.
+ *
+ * Measured 2026-12-11 by `desktop/tools/jev-calibrate.mjs` (champions phase):
+ * jev-1.14.0 (the version every reply named) read all 173 champions of patch
+ * 16.24.1 once, as the app asks (`enemyRequest`: each question its champion
+ * alone, the English Data Dragon kit at 420 characters an ability), read
+ * through `scoreOf` without the confidence pull; 20,000 teams drawn one
+ * champion per lane in proportion to its Emerald+ games there (lolalytics'
+ * tier list, 4.8 million games). The same answers through the old pull read
+ * cc 2.45 / 1.0, heal 1.05 / 1.1, burst 2.75 / 0.7, tank 1.75 / 1.25: the
+ * pull narrowed every `more`. Before (16.22, 173 champions, 20,000 teams,
+ * the kits all in one state, the pull): cc 2.2 / 0.8, heal 0.85 / 0.8,
+ * burst 2.45 / 0.7, tank 1.65 / 1.15. Another version, another question or
+ * another scaling (`scoreOf`) is measured again with the script.
  */
 const USUAL: Record<'cc' | 'heal' | 'burst' | 'tank', { usual: number, more: number }> = {
-  cc: { usual: 2.2, more: 0.8 },
-  heal: { usual: 0.85, more: 0.8 },
-  burst: { usual: 2.45, more: 0.7 },
-  tank: { usual: 1.65, more: 1.15 },
+  cc: { usual: 2.5, more: 1.15 },
+  heal: { usual: 1.05, more: 1.2 },
+  burst: { usual: 2.75, more: 0.85 },
+  tank: { usual: 1.6, more: 1.4 },
 }
 
-/** The share of damage dealt with basic attacks a usual team has, and how much more makes the need full: measured as `USUAL`. */
-const USUAL_AUTOS = { usual: 0.43, more: 0.15 }
+/**
+ * The share of damage dealt with basic attacks a usual team has, and how much
+ * more makes the need full: measured with `USUAL` (2026-12-11, jev-1.14.0, 173
+ * champions, 20,000 teams; before: 0.43 / 0.15), each team's share the mean of
+ * its five — the app weighs them by the damage each deals (Blitz), which the
+ * draws do not have. Through the old pull: 0.43 / 0.18.
+ */
+const USUAL_AUTOS = { usual: 0.43, more: 0.21 }
 
 /**
  * What a team throws at us, each 0–1: the damage split weighed by what each
@@ -237,7 +255,7 @@ export function fitOf(itemIds: number[], needs: Needs, reads: Map<number, ItemRe
     const defensiveOnly = (has.physical || has.magic) && !own.some(tag => OFFENSIVE.includes(tag))
     const misfit = defensiveOnly && (
       (has.physical && !has.magic && needs.physical < LITTLE && !due.includes('physical'))
-      || (has.magic && !has.physical && needs.magic < LITTLE && !due.includes('magic') && !(has.cc > 0.5 && needs.cc >= HEAVY_CC))
+      || (has.magic && !has.physical && needs.magic < LITTLE && !due.includes('magic') && !(has.cc >= NOUL_YES && needs.cc >= HEAVY_CC))
     )
     return { has, misfit: !!misfit }
   })

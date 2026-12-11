@@ -25,7 +25,7 @@ const leading = computed(() => (ours.value > 50 ? 'ours' : ours.value < 50 ? 'th
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <p class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed">
+    <p class="flex items-center gap-1 text-2xs font-semibold uppercase tracking-wider text-dimmed">
       <AppMark class="size-2.5" />
       {{ t('overlay.panel.winProbability.label') }}
     </p>

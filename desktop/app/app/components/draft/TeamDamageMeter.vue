@@ -49,7 +49,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`
       <DamagePills :split="team.damage" />
       <p
         v-if="team.lean"
-        class="flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium"
+        class="flex items-center gap-1.5 rounded-md px-2 py-1 text-mini font-medium"
         :style="{ color: team.lean.color, background: `color-mix(in oklab, ${team.lean.color} 10%, transparent)` }"
       >
         <UIcon name="i-lucide-triangle-alert" class="size-3.5" />

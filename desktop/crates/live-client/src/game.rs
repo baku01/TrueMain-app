@@ -825,8 +825,11 @@ mod tests {
             }
         );
         assert_eq!(full.players[0].ward_score, 3);
-        // Within a twentieth and a ward point: nothing to send.
-        assert_eq!(full.diff(&payload(960.0, 490.0, 3.9)), Some(vec![]));
+        // Within a twentieth and a ward point: nothing to send. Shares are
+        // floored, so full health is a step of its own and the first hit
+        // already leaves it; the check is made inside the step below.
+        let worn = payload(960.0, 490.0, 3.4);
+        assert_eq!(worn.diff(&payload(951.0, 476.0, 3.9)), Some(vec![]));
         let hurt = payload(240.0, 100.0, 4.0);
         let changes = full.diff(&hurt).unwrap();
         assert!(changes.contains(&GameChange::Vitals {
@@ -836,7 +839,9 @@ mod tests {
                 resource_kind: "MANA".into()
             }
         }));
-        assert!(changes.iter().any(|change| matches!(change, GameChange::Score { ward_score: 4, .. })));
+        assert!(changes
+            .iter()
+            .any(|change| matches!(change, GameChange::Score { ward_score: 4, .. })));
         let mut applied = full.clone();
         applied.apply(&changes);
         assert_eq!(applied.vitals, hurt.vitals);

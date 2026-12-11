@@ -47,11 +47,11 @@ const rows = computed(() => props.mastery.slice(0, SHOWN).map(entry => ({
           <img v-if="row.icon" :src="row.icon" :alt="row.name" width="36" height="36" class="img-skeleton size-9 shrink-0 rounded-md">
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-semibold text-highlighted">{{ row.name }}</p>
-            <p class="text-[11px] tabular-nums text-muted">{{ row.detail }}</p>
+            <p class="text-mini tabular-nums text-muted">{{ row.detail }}</p>
           </div>
           <div class="flex w-10 shrink-0 flex-col items-center" :title="t('dash.mastery.level', { level: row.championLevel })">
             <img v-if="row.crest" :src="row.crest" alt="" class="size-7 object-contain">
-            <span class="text-[10px] font-bold tabular-nums text-highlighted">{{ t('dash.mastery.short', { level: row.championLevel }) }}</span>
+            <span class="text-2xs font-bold tabular-nums text-highlighted">{{ t('dash.mastery.short', { level: row.championLevel }) }}</span>
           </div>
         </li>
       </ul>

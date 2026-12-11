@@ -86,7 +86,7 @@ const symbols = computed(() => [
 <template>
   <section class="surface rounded-lg">
     <NerdCardHeader icon="i-tabler-calendar-time" :title="t('nerd.clock.title')" :technical="t('nerd.clock.technical')" :subtitle="t('nerd.clock.subtitle', { rate: f.percent(rate, 1) })">
-      <div class="flex items-center gap-2 text-[10px] tabular-nums text-dimmed">
+      <div class="flex items-center gap-2 text-2xs tabular-nums text-dimmed">
         <span>{{ t('nerd.clock.below') }}</span>
         <span class="h-2 w-32 rounded-full" style="background: linear-gradient(in oklab to right, var(--nerd-loss), var(--nerd-mid), var(--nerd-win))" />
         <span>{{ t('nerd.clock.above') }}</span>
@@ -106,7 +106,7 @@ const symbols = computed(() => [
               v-for="cell in hours"
               :key="cell.key"
               type="button"
-              class="nerd-cell flex h-14 cursor-default flex-col items-center justify-center rounded-[4px] text-[10px] tabular-nums transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-primary"
+              class="nerd-cell flex h-14 cursor-default flex-col items-center justify-center rounded-[4px] text-2xs tabular-nums transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-primary"
               :style="{ background: fill(cell), animationDelay: `${cell.key * 20}ms` }"
               :aria-label="`${cell.key}h: ${cell.games ? f.percent(cell.rate, 0) : '—'}`"
               @pointerenter="showCell($event, `${cell.key}:00 – ${cell.key}:59`, cell)"
@@ -118,7 +118,7 @@ const symbols = computed(() => [
               <span class="text-dimmed">{{ cell.games || '' }}</span>
             </button>
           </div>
-          <div class="mt-1 grid grid-cols-12 gap-[2px] text-center text-[10px] tabular-nums text-dimmed md:grid-cols-24">
+          <div class="mt-1 grid grid-cols-12 gap-[2px] text-center text-2xs tabular-nums text-dimmed md:grid-cols-24">
             <span v-for="cell in hours" :key="cell.key">{{ cell.key }}h</span>
           </div>
         </div>
@@ -138,9 +138,9 @@ const symbols = computed(() => [
               @pointerleave="tip.hide"
               @blur="tip.hide"
             >
-              <span class="text-[11px] capitalize text-muted">{{ dayNames[cell.key] }}</span>
+              <span class="text-mini capitalize text-muted">{{ dayNames[cell.key] }}</span>
               <span class="text-sm font-semibold text-highlighted">{{ cell.games ? f.percent(cell.rate, 0) : '—' }}</span>
-              <span class="text-[10px] text-dimmed">{{ t('nerd.distributions.games', { count: cell.games }) }}</span>
+              <span class="text-2xs text-dimmed">{{ t('nerd.distributions.games', { count: cell.games }) }}</span>
             </button>
           </div>
         </div>
@@ -161,7 +161,7 @@ const symbols = computed(() => [
             </template>
           </div>
         </div>
-        <div class="mt-1.5 grid grid-cols-4 gap-3 text-center text-[11px]">
+        <div class="mt-1.5 grid grid-cols-4 gap-3 text-center text-mini">
           <span v-for="entry in sessions" :key="entry.position">
             <span class="block text-muted">{{ t(entry.position === 4 ? 'nerd.clock.sessionLater' : 'nerd.clock.sessionNth', { n: entry.position }) }}</span>
             <span class="block tabular-nums text-dimmed">{{ t('nerd.distributions.games', { count: entry.games }) }}</span>
@@ -170,7 +170,7 @@ const symbols = computed(() => [
         </div>
         <div class="mt-3 space-y-2">
           <NerdHowTo :text="t('nerd.clock.sessionHow')" />
-          <p class="text-[11px] leading-relaxed text-dimmed">{{ t('nerd.clock.sessionHint') }}</p>
+          <p class="text-mini leading-relaxed text-dimmed">{{ t('nerd.clock.sessionHint') }}</p>
           <NerdDetails :symbols="symbols" />
         </div>
       </div>

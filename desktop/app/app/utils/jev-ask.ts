@@ -1,4 +1,4 @@
-import type { JevAnswer, JevState, JevQuestion } from '~/utils/jev'
+import type { JevAnswer, JevReply, JevState, JevQuestion } from '~/utils/jev'
 import type { Request } from '~/utils/jev-read'
 import { askJev } from '~/utils/jev'
 
@@ -9,13 +9,19 @@ import { askJev } from '~/utils/jev'
  * Settings, not a call to retry.
  */
 
-export type JevFailureKind = 'noKey' | 'badKey' | 'rateLimited' | 'http' | 'unreachable' | 'other'
+export type JevFailureKind = 'noKey' | 'badKey' | 'rateLimited' | 'http' | 'unreachable' | 'noTexts' | 'other'
 
 export interface JevFailure {
   kind: JevFailureKind
   /** The HTTP status Jev answered, where it answered one. */
   status: number | null
   message: string
+  /**
+   * Whether asking again can change anything: not for a key to fix, nor for a
+   * request Jev refused as malformed or too large (400, 413, 415, 422) — the
+   * same request fails the same, and each try is paid.
+   */
+  retryable: boolean
 }
 
 /** How many of the questions asked came back: what the page tells when only part of them did. */
@@ -23,94 +29,155 @@ export interface JevCoverage { asked: number, answered: number }
 
 export interface Asked {
   answers: Record<string, JevAnswer>
+  /** The versions that answered (`JevReply.model`): a read is kept for the session under the one version that gave it. */
+  models: string[]
   /** Questions asked and questions back, those a memo (`askBatches`) served counted as back. */
   coverage: JevCoverage
   /** The first batch's failure, where one failed. */
   failure: JevFailure | null
 }
 
-/** The pause before a batch Jev refused for too many requests (429) is asked once more. */
-export const RATE_LIMIT_BACKOFF_MS = 2000
+/**
+ * Too many requests (429) or Jev overloaded (529) are asked again, as
+ * TypeSafe's SDK does: up to `RETRIES` more times, after 1 s, 2 s, 4 s, each
+ * ±30 % so the batches sent together do not come back together — or after
+ * Jev's `retry-after` where the shell passes it on, unless it asks for more
+ * than `MAX_WAIT_MS`: the page is not held that long.
+ */
+export const RETRIES = 3
+export const BACKOFF_MS = 1000
+export const MAX_WAIT_MS = 10_000
+const RETRIED = new Set([429, 529])
+/** Refused for what was sent: asked again, it fails again. */
+const REFUSED = new Set([400, 413, 415, 422])
 
-/** The HTTP status of a failed call: the dev proxy's fetch error carries it, the shell's message spells it (`jev.rs`). */
+/** What a failed call carries: the shell's `{ status, retryAfter, message }`, the dev proxy's fetch error, or a message. */
+type Carried = { statusCode?: unknown, status?: unknown, retryAfter?: unknown, message?: unknown, response?: { headers?: { get?: (name: string) => string | null } } }
+const carried = (error: unknown): Carried | null => (error && typeof error === 'object' ? error as Carried : null)
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message
+  const own = carried(error)
+  return typeof own?.message === 'string' ? own.message : String(error)
+}
+
+/** The HTTP status of a failed call: the shell's object or the dev proxy's fetch error carries it, the shell's message spells it (`jev.rs`). */
 function statusOf(error: unknown, message: string): number | null {
-  const own = (error as { statusCode?: unknown, status?: unknown } | null)
-  const status = typeof own === 'object' && own ? own.statusCode ?? own.status : undefined
+  const own = carried(error)
+  const status = own ? own.statusCode ?? own.status : undefined
   if (typeof status === 'number') return status
   const spelled = /Jev answered (\d{3})/.exec(message)
   return spelled ? Number(spelled[1]) : null
 }
 
+/** Jev's `retry-after` in ms — seconds or an HTTP date — where the error carries it; null else. */
+export function retryAfterOf(error: unknown, now = Date.now()): number | null {
+  const own = carried(error)
+  const header = own?.retryAfter ?? own?.response?.headers?.get?.('retry-after') ?? /retry-after[:=]\s*([^\s;,)]+)/i.exec(messageOf(error))?.[1]
+  if (header === undefined || header === null || header === '') return null
+  const seconds = Number(header)
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000)
+  const date = Date.parse(String(header))
+  return Number.isFinite(date) ? Math.max(0, date - now) : null
+}
+
 export function failureOf(error: unknown): JevFailure {
-  const message = error instanceof Error ? error.message : String(error)
+  const message = messageOf(error)
   const status = statusOf(error, message)
-  if (/no Jev API key/i.test(message)) return { kind: 'noKey', status, message }
-  if (status === 401 || status === 403) return { kind: 'badKey', status, message }
-  if (status === 429) return { kind: 'rateLimited', status, message }
-  if (status !== null) return { kind: 'http', status, message }
-  if (/unreachable|timed? ?out|network|fetch/i.test(message)) return { kind: 'unreachable', status, message }
-  return { kind: 'other', status, message }
+  if (/no Jev API key/i.test(message)) return { kind: 'noKey', status, message, retryable: false }
+  if (status === 401 || status === 403) return { kind: 'badKey', status, message, retryable: false }
+  if (status === 429) return { kind: 'rateLimited', status, message, retryable: true }
+  if (status !== null) return { kind: 'http', status, message, retryable: !REFUSED.has(status) }
+  if (/unreachable|timed? ?out|network|fetch/i.test(message)) return { kind: 'unreachable', status, message, retryable: true }
+  return { kind: 'other', status, message, retryable: true }
 }
 
 /** A missing or refused key: asking again pays nothing and changes nothing until the key does. */
 export const keyFailure = (failure: JevFailure | null) => failure?.kind === 'noKey' || failure?.kind === 'badKey'
 
-type Ask = (state: JevState, questions: Record<string, JevQuestion>) => Promise<Record<string, JevAnswer>>
+/** Whether the page offers to ask again: not where the same ask would fail the same (`JevFailure.retryable`). */
+export const retryable = (failure: JevFailure | null) => !failure || failure.retryable !== false
+
+/**
+ * An ask whose English texts did not all load (`useJevTexts`): Jev reads
+ * English alone, so what it could not read whole is not asked — or, read
+ * beside a kit that is missing, not kept for the session.
+ */
+export const textsFailure = (what: string): JevFailure => ({ kind: 'noTexts', status: null, message: `English texts missing: ${what}`, retryable: true })
+
+type Ask = (state: JevState, questions: Record<string, JevQuestion>) => Promise<JevReply>
 
 export interface AskOptions {
   ask?: Ask
   wait?: (ms: number) => Promise<void>
+  /** 0–1, for the backoff's jitter. */
+  random?: () => number
   /**
-   * The batches that came back of an ask that did not wholly answer, by their
-   * content: the next ask takes them from here, and pays only for those that
-   * failed. Its owner clears it once an ask answers in full.
+   * The batches that came back whole of an ask that did not wholly answer, by
+   * their content: the next ask takes them from here, and pays only for those
+   * that failed. Its owner clears it once an ask answers in full.
    */
-  memo?: Map<string, Record<string, JevAnswer>>
+  memo?: Map<string, JevReply>
 }
 
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
-/** One batch, asked once more after a pause when Jev says too many requests. */
-async function askOne(part: Request, ask: Ask, wait: (ms: number) => Promise<void>) {
-  try {
-    return await ask(part.state, part.questions)
-  }
-  catch (error) {
-    if (failureOf(error).kind !== 'rateLimited') throw error
-    await wait(RATE_LIMIT_BACKOFF_MS)
-    return await ask(part.state, part.questions)
+/** The pause before try `attempt` (1 the first retry): Jev's `retry-after`, else the backoff with its jitter; null past the limit. */
+export function backoffOf(error: unknown, attempt: number, random: () => number = Math.random): number | null {
+  const after = retryAfterOf(error)
+  if (after !== null) return after <= MAX_WAIT_MS ? after : null
+  return Math.round(BACKOFF_MS * 2 ** (attempt - 1) * (0.7 + 0.6 * random()))
+}
+
+/** One batch, asked again on too many requests or an overloaded Jev (`RETRIES`), never on another failure. */
+async function askOne(part: Request, ask: Ask, wait: (ms: number) => Promise<void>, random: () => number) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ask(part.state, part.questions)
+    }
+    catch (error) {
+      const status = failureOf(error).status
+      const delay = attempt <= RETRIES && status !== null && RETRIED.has(status) ? backoffOf(error, attempt, random) : null
+      if (delay === null) throw error
+      await wait(delay)
+    }
   }
 }
 
 /** Every batch asked at once, each settled on its own (`Promise.allSettled`): the answers that came back, merged, and how many did. */
 export async function askBatches(parts: Request[], options: AskOptions = {}): Promise<Asked> {
-  const { ask = askJev, wait = pause, memo } = options
+  const { ask = askJev, wait = pause, random = Math.random, memo } = options
   const settled = await Promise.allSettled(parts.map(async (part) => {
     const key = memo ? JSON.stringify(part) : ''
     const known = memo?.get(key)
     if (known) return known
-    const answers = await askOne(part, ask, wait)
-    memo?.set(key, answers)
-    return answers
+    const reply = await askOne(part, ask, wait, random)
+    // A batch with answers dropped is asked again whole next time, not served from here.
+    if (!reply.dropped.length) memo?.set(key, reply)
+    return reply
   }))
   const answers: Record<string, JevAnswer> = {}
+  const models = new Set<string>()
   const coverage: JevCoverage = { asked: 0, answered: 0 }
   let failure: JevFailure | null = null
   settled.forEach((result, index) => {
-    const count = Object.keys(parts[index]!.questions).length
-    coverage.asked += count
+    const names = Object.keys(parts[index]!.questions)
+    coverage.asked += names.length
     if (result.status === 'fulfilled') {
-      Object.assign(answers, result.value)
-      coverage.answered += count
+      Object.assign(answers, result.value.answers)
+      models.add(result.value.model)
+      // An answer missing or out of range (`replyOf`) did not come back.
+      coverage.answered += names.filter(name => name in result.value.answers).length
     }
     else failure ??= failureOf(result.reason)
   })
-  return { answers, coverage, failure }
+  return { answers, models: [...models], coverage, failure }
 }
 
 /** Several asks as one: their answers merged, their questions counted together, the first failure told. */
 export const mergeAsked = (...all: Asked[]): Asked => ({
   answers: Object.assign({}, ...all.map(one => one.answers)),
+  models: [...new Set(all.flatMap(one => one.models))],
   coverage: all.reduce((sum, one) => ({ asked: sum.asked + one.coverage.asked, answered: sum.answered + one.coverage.answered }), { asked: 0, answered: 0 }),
   failure: all.find(one => one.failure)?.failure ?? null,
 })
@@ -124,4 +191,14 @@ export function outcomeOf(asked: Asked): { failure: JevFailure | null, partial: 
   const { coverage, failure } = asked
   if (coverage.asked && !coverage.answered) return { failure: failure ?? failureOf('Jev did not answer'), partial: null }
   return { failure, partial: coverage.answered < coverage.asked ? coverage : null }
+}
+
+/**
+ * The version an ask's reads are kept under (`JevReply.model`): the one that
+ * answered when one did — the pinned one when nothing was asked — and null
+ * when several did, whose answers are then used once and not kept.
+ */
+export function answeredBy(asked: Asked, pinned: string): string | null {
+  if (!asked.models.length) return pinned
+  return asked.models.length === 1 ? asked.models[0]! : null
 }

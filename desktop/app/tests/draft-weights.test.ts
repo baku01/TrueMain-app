@@ -1,35 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  BALANCED, DEFAULT_SETTINGS, PRESETS, PRESET_KEYS, WEIGHT_KEYS,
-  clearsMastery, comfortScore, familiarity, metaScore, normalized, presetOf, rateScore, rebalanced, settingsOf, shrunkRate, tierScore, weightedScore, winsOverExpected,
-} from '~/utils/draft-weights'
+import { RATE_BAND, UNKNOWN_SAMPLE_KEEP, comfortScore, familiarity, metaScore, rateScore, shrinkDelta, shrunkRate, winsOverExpected } from '~/utils/draft-categories'
+import { BALANCED, ENEMY_TEAM_WEIGHT, WEIGHT_KEYS, clearsMastery, normalized, settingsOf, weightedScore } from '~/utils/draft-weights'
 
 const sum = (weights: Record<string, number>) => WEIGHT_KEYS.reduce((total, key) => total + weights[key]!, 0)
-
-describe('suggestion weight presets', () => {
-  it('are Blitz\'s own values', () => {
-    expect(BALANCED.counter).toBeCloseTo(1.2 / 3.35)
-    expect(PRESETS['one-trick']).toEqual({ weights: { meta: 0.1, counter: 0.1, teamFit: 0.05, comfort: 0.75 }, minMastery: 75 })
-    expect(PRESETS['meta-follower'].weights.comfort).toBe(0)
-    expect(PRESETS['hard-counter'].weights.counter).toBe(0.7)
-    expect(PRESETS['lane-bully'].weights).toEqual({ meta: 0.2, counter: 0.55, teamFit: 0.05, comfort: 0.2 })
-    expect(PRESETS['team-player'].weights.teamFit).toBe(0.5)
-    expect(PRESETS.climber.minMastery).toBe(25)
-  })
-
-  it('each total 100%, and each reads back as itself', () => {
-    for (const key of PRESET_KEYS) {
-      expect(sum(PRESETS[key].weights)).toBeCloseTo(1)
-      expect(presetOf(PRESETS[key])).toBe(key)
-    }
-  })
-
-  it('reads a mix of the player\'s own as no preset, and the default as Balanced', () => {
-    expect(presetOf(DEFAULT_SETTINGS)).toBe('balanced')
-    expect(presetOf({ weights: BALANCED, minMastery: 50 })).toBeNull()
-    expect(presetOf({ weights: { meta: 0.25, counter: 0.25, teamFit: 0.25, comfort: 0.25 }, minMastery: 0 })).toBeNull()
-  })
-})
 
 describe('the weights', () => {
   it('are shares of their sum, Balanced when unusable', () => {
@@ -38,23 +11,14 @@ describe('the weights', () => {
     expect(normalized({ meta: -1, counter: Number.NaN })).toEqual(normalized({ ...BALANCED, meta: 0 }))
   })
 
-  it('give way to the one moved, in their proportions, still totalling 100%', () => {
-    const next = rebalanced({ meta: 0.4, counter: 0.2, teamFit: 0.2, comfort: 0.2 }, 'meta', 0.7)
-    expect(next.meta).toBeCloseTo(0.7)
-    expect(next.counter).toBeCloseTo(0.1)
-    expect(next.teamFit).toBeCloseTo(0.1)
-    expect(sum(next)).toBeCloseTo(1)
-    // The others all at zero share what is left evenly.
-    const even = rebalanced({ meta: 1, counter: 0, teamFit: 0, comfort: 0 }, 'meta', 0.4)
-    expect(even.counter).toBeCloseTo(0.2)
-    expect(sum(even)).toBeCloseTo(1)
-  })
-
   it('come back from storage usable, whatever it held', () => {
     expect(settingsOf(null)).toEqual({ weights: BALANCED, minMastery: 0 })
     expect(settingsOf({ weights: 'nope', minMastery: 250 })).toEqual({ weights: BALANCED, minMastery: 100 })
-    const kept = settingsOf(JSON.parse(JSON.stringify(PRESETS.climber)))
-    expect(presetOf(kept)).toBe('climber')
+    const climber = { weights: { meta: 0.4, counter: 0.15, teamFit: 0.05, comfort: 0.4 }, minMastery: 25 }
+    const kept = settingsOf(JSON.parse(JSON.stringify(climber)))
+    expect(kept.minMastery).toBe(25)
+    for (const key of WEIGHT_KEYS) expect(kept.weights[key]).toBeCloseTo(climber.weights[key])
+    expect(sum(kept.weights)).toBeCloseTo(1)
   })
 })
 
@@ -80,21 +44,16 @@ describe('each category', () => {
     expect(rateScore(0.3)).toBe(0)
   })
 
-  it('reads the tier as a step, an unknown one as the lowest', () => {
-    expect(tierScore('S')).toBe(1)
-    expect(tierScore('A+')).toBe(0.75)
-    expect(tierScore('D')).toBe(0)
-    expect(tierScore(null)).toBe(0)
-  })
-
-  it('reads the meta as the win rate on the tier\'s scale, D at 46.3%, S at 52.5%, an untiered champion as D', () => {
-    expect(metaScore(0.525, 1_000_000)).toBeCloseTo(1, 2)
-    expect(metaScore(0.494, 1_000_000)).toBeCloseTo(0.5, 2)
-    expect(metaScore(0.44, 1_000_000)).toBe(0)
-    expect(metaScore(0.6, 0)).toBe(1)
-    expect(metaScore(0.6, 1_000)).toBe(1)
+  it('reads the meta as the win rate on the shared band, an untiered champion as even, a sample of unknown size at half', () => {
+    expect(metaScore(0.6, 1_000_000)).toBeCloseTo(1, 2)
+    expect(metaScore(0.5, 1_000_000)).toBeCloseTo(0.5, 2)
+    expect(metaScore(0.4, 1_000_000)).toBeCloseTo(0, 2)
     expect(metaScore(0.52, 100)).toBeLessThan(metaScore(0.52, 10_000))
-    expect(metaScore(null, 5000)).toBe(0)
+    // Tencent counts no games: the delta kept at half, neither whole (old: 1) nor dropped.
+    expect(metaScore(0.6, 0)).toBeCloseTo(0.75)
+    expect(metaScore(0.6, null)).toBeCloseTo(0.75)
+    // Untiered: even, as every unmeasured category (old: 0, D).
+    expect(metaScore(null, 5000)).toBe(0.5)
   })
 
   it('reads comfort from mastery, games, recency and wins, and nothing as unknown', () => {
@@ -115,14 +74,16 @@ describe('a suggestion\'s weighted score', () => {
 
   it('is each category times its weight, summed', () => {
     const score = weightedScore(metaPick, BALANCED)
-    expect(score.parts.meta.value).toBe(1)
+    expect(score.parts.meta.value).toBeCloseTo(rateScore(shrunkRate(0.53, 20_000)))
     expect(score.parts.comfort.value).toBe(0.5)
     expect(score.total).toBeCloseTo(WEIGHT_KEYS.reduce((total, key) => total + score.parts[key].points, 0))
   })
 
-  it('orders as the preset asks', () => {
-    expect(weightedScore(counterPick, PRESETS['hard-counter'].weights).total).toBeGreaterThan(weightedScore(metaPick, PRESETS['hard-counter'].weights).total)
-    expect(weightedScore(metaPick, PRESETS['meta-follower'].weights).total).toBeGreaterThan(weightedScore(counterPick, PRESETS['meta-follower'].weights).total)
+  it('orders as the weights ask', () => {
+    const hardCounter = { meta: 0.15, counter: 0.7, teamFit: 0.05, comfort: 0.1 }
+    const metaFollower = { meta: 0.7, counter: 0.15, teamFit: 0.15, comfort: 0 }
+    expect(weightedScore(counterPick, hardCounter).total).toBeGreaterThan(weightedScore(metaPick, hardCounter).total)
+    expect(weightedScore(metaPick, metaFollower).total).toBeGreaterThan(weightedScore(counterPick, metaFollower).total)
   })
 
   it('reads an unknown opponent as an even matchup', () => {
@@ -162,8 +123,58 @@ describe('a suggestion\'s weighted score', () => {
     const neutral = weightedScore({ ...counterPick, synergyDelta: 0, synergyGames: 0 }, BALANCED)
     const balanced = weightedScore({ ...counterPick, synergyDelta: 0, synergyGames: 0, compDelta: 0.0225 }, BALANCED)
     const stacked = weightedScore({ ...counterPick, synergyDelta: 0, synergyGames: 0, compDelta: -0.015 }, BALANCED)
-    expect(balanced.parts.teamFit.measured).toBe(true)
+    // A rule of thumb, not a measure: flagged heuristic, never measured.
+    expect(balanced.parts.teamFit).toMatchObject({ measured: false, heuristic: true })
+    expect(neutral.parts.teamFit).toMatchObject({ measured: false, heuristic: false })
+    expect(weightedScore({ ...counterPick, synergyDelta: 0.02, synergyGames: 800, compDelta: 0.015 }, BALANCED).parts.teamFit).toMatchObject({ measured: true, heuristic: true })
     expect(balanced.parts.teamFit.value).toBeGreaterThan(neutral.parts.teamFit.value)
     expect(stacked.parts.teamFit.value).toBeLessThan(neutral.parts.teamFit.value)
+  })
+})
+
+describe('one band for every category (audit)', () => {
+  const pick = { winRate: 0.5, games: 1_000_000, matchupDelta: 0, matchupGames: 1_000_000, synergyDelta: 0, synergyGames: 0, comfort: null }
+
+  it('moves the meta and the counter alike for a point of win rate: the weights alone say which counts more', () => {
+    // Before: a point of meta was 0.161 of the category (46.3%–52.5%), a point of counter 0.05 — three times less.
+    const meta = weightedScore({ ...pick, winRate: 0.51 }, BALANCED).parts.meta.value - weightedScore(pick, BALANCED).parts.meta.value
+    const counter = weightedScore({ ...pick, matchupDelta: 0.01 }, BALANCED).parts.counter.value - weightedScore(pick, BALANCED).parts.counter.value
+    expect(meta).toBeCloseTo(0.05, 3)
+    expect(counter).toBeCloseTo(0.05, 3)
+    expect(RATE_BAND).toBe(0.1)
+  })
+
+  it('no longer saturates the meta past 52.5%', () => {
+    // Before: 53% and 55% both read 1.
+    expect(metaScore(0.55, 1_000_000)).toBeGreaterThan(metaScore(0.53, 1_000_000))
+    expect(metaScore(0.53, 1_000_000)).toBeLessThan(1)
+  })
+
+  it('reads an untiered champion as even and unmeasured, as the other categories', () => {
+    const untiered = weightedScore({ ...pick, winRate: null }, BALANCED)
+    expect(untiered.parts.meta).toMatchObject({ value: 0.5, measured: false })
+  })
+
+  it('keeps half of a delta whose games are unknown', () => {
+    expect(UNKNOWN_SAMPLE_KEEP).toBe(0.5)
+    expect(shrinkDelta(0.04, null)).toBeCloseTo(0.02)
+    expect(shrinkDelta(0.04, 0)).toBe(0)
+  })
+})
+
+describe('the counter blend is continuous (audit)', () => {
+  const base = { winRate: 0.5, games: 10_000, synergyDelta: 0, synergyGames: 0, comfort: null, enemyDelta: 0.04, enemyGames: 1_500 }
+
+  it('does not jump when the lane opponent\'s even matchup comes in', () => {
+    // Before: enemy alone 0.5 + 0.65 × 0.04 read 0.63; with an even lane read, 0.65 × 0.5 + 0.35 × 0.54 read 0.57.
+    const enemyOnly = weightedScore({ ...base, matchupDelta: 0, matchupGames: 0 }, BALANCED)
+    const evenLane = weightedScore({ ...base, matchupDelta: 0, matchupGames: 5_000 }, BALANCED)
+    expect(evenLane.parts.counter.value).toBeCloseTo(enemyOnly.parts.counter.value)
+    expect(enemyOnly.parts.counter.value).toBeCloseTo(rateScore(0.5 + ENEMY_TEAM_WEIGHT * 0.04))
+  })
+
+  it('adds the lane delta with the sources\' order\'s weight, as many games make it whole', () => {
+    const withLane = weightedScore({ ...base, matchupDelta: 0.03, matchupGames: 1_000_000 }, BALANCED)
+    expect(withLane.parts.counter.value).toBeCloseTo(rateScore(0.5 + 0.03 + ENEMY_TEAM_WEIGHT * 0.04), 3)
   })
 })

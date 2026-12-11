@@ -52,6 +52,7 @@ export function useKits() {
         store.value = await readBack()
         if (insideTauri()) {
           const { listen } = await import('@tauri-apps/api/event')
+          // Never unlistened: the store is the window's, followed for its whole life whichever component read it first.
           await listen<unknown>(CHANGED_EVENT, (event) => {
             store.value = readStore(event.payload)
           })

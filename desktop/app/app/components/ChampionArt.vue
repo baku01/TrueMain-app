@@ -31,7 +31,9 @@ const props = withDefaults(defineProps<{
    * it cannot be seen and every frame of its pulse would be blurred again.
    */
   skeleton?: boolean
-}>(), { championId: null, alias: null, skinId: null, kind: 'splash', fade: 'x', position: '70% 20%', skeleton: true })
+  /** `lazy` where the art repeats down a scrolling list, so the cards below the fold wait for it. */
+  loading?: 'eager' | 'lazy'
+}>(), { championId: null, alias: null, skinId: null, kind: 'splash', fade: 'x', position: '70% 20%', skeleton: true, loading: 'eager' })
 
 const { splashOf, loadingOf, aliasOf } = useChampionStatics()
 
@@ -63,6 +65,7 @@ const scrim = computed(() => ({
       class="size-full object-cover"
       :class="{ 'img-skeleton': skeleton }"
       :style="{ objectPosition: position }"
+      :loading="loading"
       decoding="async"
     >
     <div v-if="scrim" class="absolute inset-0" :class="scrim" />

@@ -25,6 +25,6 @@ const { nameOf, portraitOf } = useChampionStatics()
       class="img-skeleton size-12 rounded-lg ring-1 ring-default transition group-hover:ring-primary"
     >
     <span v-else class="img-skeleton size-12 rounded-lg" />
-    <span class="w-full truncate text-center text-[11px] leading-tight text-muted group-hover:text-highlighted">{{ nameOf(championId) }}</span>
+    <span class="w-full truncate text-center text-mini leading-tight text-muted group-hover:text-highlighted">{{ nameOf(championId) }}</span>
   </NuxtLink>
 </template>

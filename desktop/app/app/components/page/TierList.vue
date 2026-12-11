@@ -152,7 +152,7 @@ await tierListFetch
             <!-- The tier: its medal on a column washed in its metal, the count under it. -->
             <div class="tier-side flex flex-col items-center gap-2 rounded-xl px-2 pt-5">
               <TierBadge :tier="group.tier" :size="48" />
-              <span class="text-[11px] tabular-nums text-muted">{{ group.entries.length }}</span>
+              <span class="text-mini tabular-nums text-muted">{{ group.entries.length }}</span>
             </div>
 
             <ul class="tier-body grid content-start gap-1 rounded-xl p-2 [grid-template-columns:repeat(auto-fill,minmax(9.75rem,1fr))]">
@@ -167,8 +167,8 @@ await tierListFetch
                     <img v-if="entry.position" :src="getPositionIconUrl(entry.position)" alt="" width="14" height="14" class="absolute -bottom-1 -right-1 size-4 rounded bg-default p-0.5">
                   </span>
                   <span class="min-w-0 leading-tight">
-                    <span class="block truncate text-[13px] font-medium text-highlighted group-hover:text-primary">{{ entry.name }}</span>
-                    <span class="block text-[11px] font-semibold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate, 1) }}</span>
+                    <span class="block truncate text-compact font-medium text-highlighted group-hover:text-primary">{{ entry.name }}</span>
+                    <span class="block text-mini font-semibold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate, 1) }}</span>
                   </span>
                 </NuxtLink>
               </li>

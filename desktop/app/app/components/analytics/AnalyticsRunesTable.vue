@@ -74,9 +74,9 @@ const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ?
           <div v-for="id in row" :key="id" class="w-14 text-center leading-tight">
             <GameTooltipPerkIcon :perk="tree.perks[id] ?? null" :width="30" :height="30" class="mx-auto size-[30px] rounded-full transition" :class="dim(id, row) ? 'opacity-35 grayscale' : focus !== 'overview' ? 'selected-perk' : ''" />
             <template v-if="of(id)">
-              <span class="block text-[11px] font-semibold tabular-nums" :class="litPage && dim(id, row) ? 'text-dimmed opacity-60' : tone(of(id)!.winRate)">{{ formatPercentage(of(id)!.winRate, 1) }}</span>
-              <span class="block text-[10px] tabular-nums" :class="litPage && dim(id, row) ? 'text-dimmed opacity-60' : 'text-muted'">{{ formatPercentage(of(id)!.pickRate, 1) }}</span>
-              <span class="block text-[10px] tabular-nums text-dimmed" :class="litPage && dim(id, row) ? 'opacity-60' : ''">{{ of(id)!.games.toLocaleString() }}</span>
+              <span class="block text-mini font-semibold tabular-nums" :class="litPage && dim(id, row) ? 'text-dimmed opacity-60' : tone(of(id)!.winRate)">{{ formatPercentage(of(id)!.winRate, 1) }}</span>
+              <span class="block text-2xs tabular-nums" :class="litPage && dim(id, row) ? 'text-dimmed opacity-60' : 'text-muted'">{{ formatPercentage(of(id)!.pickRate, 1) }}</span>
+              <span class="block text-2xs tabular-nums text-dimmed" :class="litPage && dim(id, row) ? 'opacity-60' : ''">{{ of(id)!.games.toLocaleString() }}</span>
             </template>
           </div>
         </div>
@@ -87,8 +87,8 @@ const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ?
           <div v-for="id in row" :key="id" class="w-14 text-center leading-tight">
             <GameTooltipPerkIcon :perk="tree.perks[id] ?? null" :width="22" :height="22" class="mx-auto size-[22px] rounded-full transition" :class="dim(id, row, index === 1, index) ? 'opacity-35 grayscale' : focus !== 'overview' ? 'selected-perk' : ''" />
             <template v-if="of(id, index === 1)">
-              <span class="block text-[11px] font-semibold tabular-nums" :class="litPage && dim(id, row, index === 1, index) ? 'text-dimmed opacity-60' : tone(of(id, index === 1)!.winRate)">{{ formatPercentage(of(id, index === 1)!.winRate, 1) }}</span>
-              <span class="block text-[10px] tabular-nums" :class="litPage && dim(id, row, index === 1, index) ? 'text-dimmed opacity-60' : 'text-muted'">{{ formatPercentage(of(id, index === 1)!.pickRate, 1) }}</span>
+              <span class="block text-mini font-semibold tabular-nums" :class="litPage && dim(id, row, index === 1, index) ? 'text-dimmed opacity-60' : tone(of(id, index === 1)!.winRate)">{{ formatPercentage(of(id, index === 1)!.winRate, 1) }}</span>
+              <span class="block text-2xs tabular-nums" :class="litPage && dim(id, row, index === 1, index) ? 'text-dimmed opacity-60' : 'text-muted'">{{ formatPercentage(of(id, index === 1)!.pickRate, 1) }}</span>
             </template>
           </div>
         </div>

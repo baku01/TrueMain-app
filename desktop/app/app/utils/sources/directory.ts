@@ -3,7 +3,7 @@ import type { ChampionSummaryResponse } from '#shared/types/champions'
 import type { ChampionBuildResponse } from '~/types/build'
 import { keepBounded } from '~/utils/bounded'
 import { SOURCE_ELO_BRACKET } from '~/utils/data-source'
-import { combineRows } from '~/utils/sources/combined'
+import { combineRows } from '~/utils/sources/combined-rows'
 
 /**
  * The champions list (`GET /champions/directory`) from a source's rows: one

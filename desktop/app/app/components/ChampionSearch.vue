@@ -24,7 +24,8 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let latest = 0
 watch(term, (value) => {
   clearTimeout(timer)
-  players.value = []
+  // Emptied only when it holds someone: a new empty list each keystroke would rebuild the groups.
+  if (players.value.length) players.value = []
   const id = splitRiotId(value.trim())
   looking.value = Boolean(id)
   if (!id) return
@@ -54,6 +55,31 @@ function openPlayer(region: string, account: PlayerAccount) {
   void router.push({ path: '/', query: { riotId: `${account.gameName}#${account.tagLine}`, region } })
 }
 
+// One collator for the sort, rather than one per comparison (`localeCompare`).
+const byName = new Intl.Collator()
+
+/**
+ * The champions, built and sorted apart from the term. The palette filters them itself, and indexes
+ * them again whenever the groups change: the groups below read the term only through what it is
+ * (empty, a Riot ID), never keystroke by keystroke.
+ */
+const championGroup = computed<CommandPaletteGroup<CommandPaletteItem>>(() => ({
+  id: 'champions',
+  label: t('app.search.group'),
+  items: [...champions.value.values()]
+    .sort((a, b) => byName.compare(a.name, b.name))
+    .map(champion => ({
+      id: champion.id,
+      label: champion.name,
+      avatar: { src: portraitOf(champion.id) ?? undefined, alt: champion.name },
+      to: `/champions/${champion.id}`,
+      onSelect: () => (open.value = false),
+    })),
+}))
+
+const hasTerm = computed(() => term.value.trim() !== '')
+const isRiotId = computed(() => splitRiotId(term.value.trim()) !== null)
+
 const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
   const playerItems: CommandPaletteItem[] = players.value.map(({ region, account }) => ({
     id: `${region}:${account.puuid}`,
@@ -62,30 +88,18 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
     icon: 'i-ph-user-circle-light',
     onSelect: () => openPlayer(region, account),
   }))
-  if (!playerItems.length && term.value.trim()) {
+  if (!playerItems.length && hasTerm.value) {
     playerItems.push({
       id: 'player-hint',
       label: looking.value
         ? t('app.search.looking')
-        : splitRiotId(term.value.trim()) ? t('app.search.noPlayer') : t('app.search.playerHint'),
+        : isRiotId.value ? t('app.search.noPlayer') : t('app.search.playerHint'),
       icon: looking.value ? 'i-lucide-loader-circle' : 'i-ph-user-circle-light',
       disabled: true,
     })
   }
   return [
-    {
-      id: 'champions',
-      label: t('app.search.group'),
-      items: [...champions.value.values()]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(champion => ({
-          id: champion.id,
-          label: champion.name,
-          avatar: { src: portraitOf(champion.id) ?? undefined, alt: champion.name },
-          to: `/champions/${champion.id}`,
-          onSelect: () => (open.value = false),
-        })),
-    },
+    championGroup.value,
     // Not filtered by the palette: the lookup already answered for the term.
     { id: 'players', label: t('app.search.players'), items: playerItems, ignoreFilter: true },
   ]

@@ -2,6 +2,7 @@
 import type { FormBenchmarkResponse, Quartiles } from '~/utils/form-benchmark'
 import type { DetailedStats } from '~/utils/player-stats'
 import { formatTierName } from '#common/utils/tiers'
+import { rankColor, rankTint } from '~/utils/rank-colors'
 
 /**
  * The player's figures placed among the elos: for each one TrueMain measures
@@ -23,10 +24,6 @@ const props = defineProps<{
 const { t } = useT()
 
 const ORDER = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER']
-const TIER_COLOR: Record<string, string> = {
-  IRON: '#8a7f7a', BRONZE: '#a8693f', SILVER: '#9fb0bd', GOLD: '#d6ad4f', PLATINUM: '#4fb0a5', EMERALD: '#3cb878',
-  DIAMOND: '#6f8cf0', MASTER: '#b45fd1', GRANDMASTER: '#d6534f', CHALLENGER: '#f0c75a',
-}
 type Metric = 'kda' | 'killParticipation' | 'csPerMinute' | 'deaths' | 'visionPerMinute'
 const METRICS: { key: Metric, stat: string, lowerIsBetter?: boolean, share?: boolean }[] = [
   { key: 'kda', stat: 'kda' },
@@ -75,22 +72,22 @@ const format = (value: number, share?: boolean) => (share ? `${Math.round(value 
   <div v-if="rows.length" class="rounded-xl bg-elevated/50 p-3 ring-1 ring-default">
     <header class="mb-2 flex flex-wrap items-center gap-2">
       <h3 class="stat-label">{{ t('dash.elo.title') }}</h3>
-      <span class="text-[10px] text-dimmed">{{ t('dash.elo.hint') }}</span>
+      <span class="text-2xs text-dimmed">{{ t('dash.elo.hint') }}</span>
     </header>
     <div class="mb-3 flex flex-wrap items-center gap-1" role="radiogroup" :aria-label="t('dash.elo.compare')">
-      <span class="mr-1 text-[10px] text-dimmed">{{ t('dash.elo.compare') }}</span>
+      <span class="mr-1 text-2xs text-dimmed">{{ t('dash.elo.compare') }}</span>
       <button
         v-for="name in available"
         :key="name"
         type="button"
         role="radio"
         :aria-checked="compareTo === name"
-        class="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ring-1 transition-colors"
+        class="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold ring-1 transition-colors"
         :class="compareTo === name ? 'ring-current' : 'ring-transparent opacity-60 hover:opacity-100'"
-        :style="{ color: TIER_COLOR[name], backgroundColor: compareTo === name ? `${TIER_COLOR[name]}22` : undefined }"
+        :style="{ color: rankColor(name), backgroundColor: compareTo === name ? rankTint(name, 13) : undefined }"
         @click="picked = name"
       >
-        <span class="size-1.5 rounded-full" :style="{ backgroundColor: TIER_COLOR[name] }" />
+        <span class="size-1.5 rounded-full" :style="{ backgroundColor: rankColor(name) }" />
         {{ formatTierName(name) }}<span v-if="name === tier?.toUpperCase()" class="font-normal opacity-70"> · {{ t('dash.elo.yours') }}</span>
       </button>
     </div>
@@ -106,21 +103,22 @@ const format = (value: number, share?: boolean) => (share ? `${Math.round(value 
             :key="mark.tier"
             class="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-(--ui-bg-elevated)"
             :class="mark.tier === compareTo ? 'scale-150' : 'opacity-60'"
-            :style="{ left: `${mark.at}%`, backgroundColor: TIER_COLOR[mark.tier] }"
+            :style="{ left: `${mark.at}%`, backgroundColor: rankColor(mark.tier) }"
             :title="`${formatTierName(mark.tier)}`"
           />
           <span class="absolute top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" :style="{ left: `${row.mine}%` }" :title="t('dash.elo.you')">
-            <span class="size-3 rotate-45 rounded-[2px] bg-white shadow-[0_0_8px] shadow-white/50 ring-2 ring-(--ui-bg-elevated)" />
+            <!-- The inverted fill: a white mark on dark, an ink one on the light theme's white. -->
+            <span class="size-3 rotate-45 rounded-[2px] bg-inverted shadow-[0_0_8px] shadow-(color:--ui-bg-inverted)/50 ring-2 ring-(--ui-bg-elevated)" />
           </span>
         </span>
-        <span class="text-right text-[11px] leading-tight">
+        <span class="text-right text-mini leading-tight">
           <span v-if="row.gap !== null" class="block font-semibold tabular-nums" :class="Math.abs(row.gap) < 0.05 ? 'text-muted' : row.gap > 0 ? 'text-primary' : 'text-error'">
             {{ row.gap > 0 ? '+' : '' }}{{ Math.round(row.gap * 100) }}% <span class="font-normal text-dimmed">vs {{ format(row.median!, row.share) }}</span>
           </span>
-          <span class="block truncate text-[10px]">
+          <span class="block truncate text-2xs">
             <template v-if="row.level">
               <span class="text-dimmed">{{ t('dash.elo.levelOf') }}&nbsp;</span>
-              <span class="font-semibold" :style="{ color: TIER_COLOR[row.level] }">{{ formatTierName(row.level) }}</span>
+              <span class="font-semibold" :style="{ color: rankColor(row.level) }">{{ formatTierName(row.level) }}</span>
             </template>
             <span v-else class="text-dimmed">{{ t('dash.elo.below') }}</span>
           </span>

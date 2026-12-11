@@ -29,9 +29,13 @@ const props = defineProps<{ game: GameState, reference?: PaceReference | null, s
 const samples = computed(() => props.game.pace.samples)
 const last = computed(() => samples.value.at(-1) ?? null)
 
-/** The game clock, in minutes: run on between readings live, the reading's own in a preview. */
+/**
+ * The game clock, in minutes: run on between readings live, the reading's own in a preview. Read in
+ * whole seconds: the clock ticks four times a second, and every figure and the curve below follow it,
+ * so a finer minute would redraw the panel each tick for a change in the second decimal.
+ */
 const clock = useGameClock(() => props.sync ?? { gameTime: props.game.gameTime, at: Date.now() })
-const minutes = computed(() => clock.value / 60)
+const minutes = computed(() => Math.floor(clock.value) / 60)
 /** Our creep score now: the shell's at our last hit, the latest minute's sample without a player of ours. */
 const cs = computed(() => props.game.players.find(player => player.isMe)?.creepScore ?? last.value?.cs ?? 0)
 /** From the first minute: before it, no minion has reached a lane and every value is a ramp. */
@@ -126,17 +130,17 @@ const gradient = `pace-${useId()}`
   <div class="flex flex-col gap-2">
     <div class="flex items-end justify-between gap-3">
       <div class="flex flex-col">
-        <span class="flex items-baseline gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-dimmed">
+        <span class="flex items-baseline gap-1.5 text-2xs font-semibold uppercase tracking-wider text-dimmed">
           CS/min
           <span v-if="cs > 0" class="font-medium normal-case tracking-normal tabular-nums text-muted">{{ cs }} CS</span>
         </span>
         <span class="relative">
           <span class="stat-value text-xl leading-none tabular-nums transition-[color,text-shadow] duration-300" :class="gain ? 'text-primary pace-glow' : 'text-highlighted'">{{ csPerMinute === null ? '–' : csPerMinute.toFixed(1) }}</span>
           <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
-            <span v-if="gain" :key="gain.id" class="pace-gain pointer-events-none absolute -top-1 left-full ml-1 text-[11px] font-semibold tabular-nums text-primary">+{{ gain.amount }}</span>
+            <span v-if="gain" :key="gain.id" class="pace-gain pointer-events-none absolute -top-1 left-full ml-1 text-mini font-semibold tabular-nums text-primary">+{{ gain.amount }}</span>
           </Transition>
         </span>
-        <span v-if="recent" class="mt-1 flex items-center gap-1 whitespace-nowrap text-[10px] leading-none tabular-nums text-muted">
+        <span v-if="recent" class="mt-1 flex items-center gap-1 whitespace-nowrap text-2xs leading-none tabular-nums text-muted">
           <UIcon :name="recent.icon" :class="['size-2.5 shrink-0', recent.tone]" />
           {{ recent.value.toFixed(1) }} {{ t('overlay.stats.now') }}
         </span>
@@ -156,14 +160,14 @@ const gradient = `pace-${useId()}`
         <circle v-if="gain" :key="gain.id" :cx="curve.end.x" :cy="curve.end.y" r="2.2" fill="none" stroke="currentColor" class="pace-ping" />
       </svg>
     </div>
-    <span v-if="tier && comparisons.cs" class="-mt-1 flex items-center gap-1 whitespace-nowrap text-[10px] leading-none tabular-nums text-muted">
+    <span v-if="tier && comparisons.cs" class="-mt-1 flex items-center gap-1 whitespace-nowrap text-2xs leading-none tabular-nums text-muted">
       <UIcon :name="comparisons.cs.icon" :class="['size-2.5 shrink-0', comparisons.cs.tone]" />
       {{ tier }} {{ comparisons.cs.median }}
     </span>
     <div class="flex flex-col border-t border-default pt-2">
-      <span class="text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ t('overlay.stats.goldPerMinute') }}</span>
+      <span class="text-2xs font-semibold uppercase tracking-wider text-dimmed">{{ t('overlay.stats.goldPerMinute') }}</span>
       <span class="stat-value text-xl leading-none tabular-nums text-stat-gold">{{ last ? goldPerMinute : '–' }}</span>
-      <span v-if="tier && comparisons.gold" class="mt-1 flex items-center gap-1 whitespace-nowrap text-[10px] leading-none tabular-nums text-muted">
+      <span v-if="tier && comparisons.gold" class="mt-1 flex items-center gap-1 whitespace-nowrap text-2xs leading-none tabular-nums text-muted">
         <UIcon :name="comparisons.gold.icon" :class="['size-2.5 shrink-0', comparisons.gold.tone]" />
         {{ tier }} {{ comparisons.gold.median }}
       </span>

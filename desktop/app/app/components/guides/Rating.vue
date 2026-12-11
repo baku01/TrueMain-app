@@ -41,7 +41,7 @@ const offset = computed(() => CIRCUMFERENCE * (1 - Math.min(10, Math.max(0, prop
     </div>
     <div class="flex flex-col items-start text-xs tabular-nums">
       <span class="flex items-center gap-1 font-semibold text-data-good"><UIcon name="i-lucide-thumbs-up" class="size-3.5" />{{ up.toLocaleString() }}</span>
-      <span class="stat-label text-[9px]!">{{ t('guides.votes') }}</span>
+      <span class="stat-label text-3xs!">{{ t('guides.votes') }}</span>
       <span class="flex items-center gap-1 text-muted"><UIcon name="i-lucide-thumbs-down" class="size-3.5" />{{ down.toLocaleString() }}</span>
     </div>
   </div>

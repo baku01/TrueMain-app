@@ -8,10 +8,14 @@
 //!   Settings — once at their own lock-in (`useDraftAutoImport`), the way the
 //!   major companion apps do. Never on a hover, never a pick or a queue
 //!   accepted for them: the player still makes every decision;
-//! * it reuses its own page; when the list is full and none of it is ours, it
-//!   frees a slot the way Blitz does, as the player chose (2026-11-04): an
-//!   invalid page first, else the one modified longest ago — never a page the
-//!   client generates itself, which cannot be removed.
+//! * it reuses its own page, rewritten in place; when the list is full and
+//!   none of it is ours, it frees a slot the way Blitz does, as the player
+//!   chose (2026-11-04): an invalid page first, else the one modified longest
+//!   ago — never a page the client generates itself, which cannot be removed.
+//!   When the client does not say how many pages fit, the page is created and
+//!   a page is freed only once the client refuses it for want of room;
+//! * it keeps a single page of its own: any other left from earlier imports
+//!   (or the older `TrueMain: ` naming) is deleted once the new one lands.
 
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +33,7 @@ pub fn owned_name(name: &str) -> bool {
     name.starts_with(OWNED_PAGE_PREFIX) || name.starts_with(OWNED_BEFORE)
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunePage {
     pub id: i64,
@@ -44,6 +48,14 @@ pub struct RunePage {
     /// When the page was last changed, in milliseconds: the least used is the oldest.
     #[serde(default)]
     pub last_modified: i64,
+    /// The page's runes, kept so a page freed for ours can be put back when
+    /// the new one fails to land.
+    #[serde(default)]
+    pub primary_style_id: i64,
+    #[serde(default)]
+    pub sub_style_id: i64,
+    #[serde(default)]
+    pub selected_perk_ids: Vec<i64>,
 }
 
 fn valid() -> bool {
@@ -59,6 +71,16 @@ impl RunePage {
     pub fn is_ours(&self) -> bool {
         owned_name(&self.name)
     }
+
+    /// The page as a draft, to recreate it as it was.
+    pub fn to_draft(&self) -> RunePageDraft {
+        RunePageDraft {
+            name: self.name.clone(),
+            primary_style_id: self.primary_style_id,
+            sub_style_id: self.sub_style_id,
+            selected_perk_ids: self.selected_perk_ids.clone(),
+        }
+    }
 }
 
 /// The page to send to the client.
@@ -73,31 +95,62 @@ pub struct RunePageDraft {
     pub selected_perk_ids: Vec<i64>,
 }
 
-/// What to do before creating the new page.
+/// What the import has to do to land the new page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RuneImportPlan {
     /// Room to spare: create the page outright.
     Create,
-    /// Our previous page exists; delete it and create the new one in its place.
+    /// Our previous page exists; rewrite it in place, so no failure between
+    /// two requests can leave the player with one page fewer.
     ReplaceOwn { page_id: i64 },
     /// The list is full and none of it is ours: the player's least used page
     /// (an invalid one first, else the one modified longest ago) makes room.
     ReplaceLeastUsed { page_id: i64 },
     /// The list is full of pages nobody can delete.
     NoSlotAvailable,
+    /// None of it is ours and the client did not say how many pages the
+    /// player may keep: create the page, and only if the client refuses it
+    /// (the list is full) free this page of the player's and create it again.
+    CreateElseReplace { page_id: Option<i64> },
 }
 
-/// Decide what the import has to do, given the pages that exist.
+/// The pages of ours to delete once the new one landed as `kept`: one page of
+/// this app's is enough, the rest are copies left by earlier imports.
+pub fn extra_owned_pages(pages: &[RunePage], kept: i64) -> Vec<i64> {
+    pages
+        .iter()
+        .filter(|page| page.is_ours() && page.is_deletable && page.id != kept)
+        .map(|page| page.id)
+        .collect()
+}
+
+/// The player's page to free when the list is full: an invalid one first,
+/// else the one modified longest ago.
+fn least_used(pages: &[RunePage]) -> Option<i64> {
+    pages
+        .iter()
+        .filter(|page| page.is_deletable)
+        .min_by_key(|page| (page.is_valid, page.last_modified))
+        .map(|page| page.id)
+}
+
+/// Decide what the import has to do, given the pages that exist and the
+/// number the player may keep (`None` when the client did not say).
 ///
 /// Separated from the requests so the rule that protects the player's own pages
 /// is covered by tests rather than by a comment.
-pub fn plan_import(pages: &[RunePage], max_pages: usize) -> RuneImportPlan {
+pub fn plan_import(pages: &[RunePage], max_pages: Option<usize>) -> RuneImportPlan {
     if let Some(ours) = pages
         .iter()
         .find(|page| page.is_ours() && page.is_deletable)
     {
         return RuneImportPlan::ReplaceOwn { page_id: ours.id };
     }
+    let Some(max_pages) = max_pages else {
+        return RuneImportPlan::CreateElseReplace {
+            page_id: least_used(pages),
+        };
+    };
 
     // Only editable pages count against the limit; the client's own generated
     // pages sit in the list without occupying a slot the player can free.
@@ -105,13 +158,9 @@ pub fn plan_import(pages: &[RunePage], max_pages: usize) -> RuneImportPlan {
     if used < max_pages {
         return RuneImportPlan::Create;
     }
-    pages
-        .iter()
-        .filter(|page| page.is_deletable)
-        .min_by_key(|page| (page.is_valid, page.last_modified))
-        .map_or(RuneImportPlan::NoSlotAvailable, |page| {
-            RuneImportPlan::ReplaceLeastUsed { page_id: page.id }
-        })
+    least_used(pages).map_or(RuneImportPlan::NoSlotAvailable, |page_id| {
+        RuneImportPlan::ReplaceLeastUsed { page_id }
+    })
 }
 
 #[cfg(test)]
@@ -125,20 +174,21 @@ mod tests {
             is_deletable: deletable,
             is_valid: true,
             last_modified: id,
+            ..RunePage::default()
         }
     }
 
     #[test]
     fn creates_a_page_when_there_is_room() {
         let pages = vec![page(1, "My Ahri", true)];
-        assert_eq!(plan_import(&pages, 5), RuneImportPlan::Create);
+        assert_eq!(plan_import(&pages, Some(5)), RuneImportPlan::Create);
     }
 
     #[test]
     fn reuses_our_own_page_instead_of_accumulating_one_per_game() {
         let pages = vec![page(1, "My Ahri", true), page(2, "TrueMain: Ahri", true)];
         assert_eq!(
-            plan_import(&pages, 5),
+            plan_import(&pages, Some(5)),
             RuneImportPlan::ReplaceOwn { page_id: 2 }
         );
     }
@@ -151,7 +201,7 @@ mod tests {
             page(3, "Jungle", true),
         ];
         assert_eq!(
-            plan_import(&pages, 3),
+            plan_import(&pages, Some(3)),
             RuneImportPlan::ReplaceOwn { page_id: 2 }
         );
     }
@@ -164,7 +214,7 @@ mod tests {
         let mut recent = page(2, "Jungle", true);
         recent.last_modified = 900;
         assert_eq!(
-            plan_import(&[recent, old], 2),
+            plan_import(&[recent, old], Some(2)),
             RuneImportPlan::ReplaceLeastUsed { page_id: 1 }
         );
     }
@@ -175,7 +225,7 @@ mod tests {
         broken.is_valid = false;
         broken.last_modified = 999;
         assert_eq!(
-            plan_import(&[page(1, "My Ahri", true), broken], 2),
+            plan_import(&[page(1, "My Ahri", true), broken], Some(2)),
             RuneImportPlan::ReplaceLeastUsed { page_id: 2 }
         );
     }
@@ -183,7 +233,7 @@ mod tests {
     #[test]
     fn pages_nobody_can_delete_leave_no_slot() {
         assert_eq!(
-            plan_import(&[page(1, "Recommended", false)], 0),
+            plan_import(&[page(1, "Recommended", false)], Some(0)),
             RuneImportPlan::NoSlotAvailable
         );
     }
@@ -193,13 +243,60 @@ mod tests {
         // Champion-recommended pages appear in the list but are not the
         // player's to free; counting them would make us refuse with slots left.
         let pages = vec![page(1, "Recommended", false), page(2, "My Ahri", true)];
-        assert_eq!(plan_import(&pages, 2), RuneImportPlan::Create);
+        assert_eq!(plan_import(&pages, Some(2)), RuneImportPlan::Create);
     }
 
     #[test]
     fn a_page_of_ours_that_cannot_be_deleted_is_not_treated_as_reusable() {
         let pages = vec![page(1, "TrueMain: Ahri", false)];
-        assert_eq!(plan_import(&pages, 1), RuneImportPlan::Create);
+        assert_eq!(plan_import(&pages, Some(1)), RuneImportPlan::Create);
+    }
+
+    #[test]
+    fn an_unknown_limit_creates_first_and_names_the_page_to_free_if_refused() {
+        // The inventory did not answer: the list may well have room, so the
+        // page is created; the least used one goes only if the client refuses.
+        let pages = vec![page(1, "My Ahri", true), page(2, "Jungle", true)];
+        assert_eq!(
+            plan_import(&pages, None),
+            RuneImportPlan::CreateElseReplace { page_id: Some(1) }
+        );
+        assert_eq!(
+            plan_import(&[], None),
+            RuneImportPlan::CreateElseReplace { page_id: None }
+        );
+    }
+
+    #[test]
+    fn copies_of_our_page_are_cleared_once_the_new_one_lands() {
+        let pages = vec![
+            page(1, "My Ahri", true),
+            page(2, "TrueMain Ahri vs Zed", true),
+            page(3, "TrueMain: Ahri", true),
+            page(4, "TrueMain Lux", false),
+        ];
+        // The page kept is never deleted, nor the player's, nor one the client forbids deleting.
+        assert_eq!(extra_owned_pages(&pages, 2), vec![3]);
+        assert_eq!(extra_owned_pages(&pages, 9), vec![2, 3]);
+    }
+
+    #[test]
+    fn our_page_is_rewritten_even_when_the_limit_is_unknown() {
+        let pages = vec![page(1, "My Ahri", true), page(2, "TrueMain Ahri", true)];
+        assert_eq!(
+            plan_import(&pages, None),
+            RuneImportPlan::ReplaceOwn { page_id: 2 }
+        );
+    }
+
+    #[test]
+    fn a_free_slot_is_used_before_any_page_of_the_players() {
+        let pages = vec![page(1, "My Ahri", true), page(2, "Jungle", true)];
+        assert_eq!(plan_import(&pages, Some(3)), RuneImportPlan::Create);
+        assert_eq!(
+            plan_import(&pages, Some(2)),
+            RuneImportPlan::ReplaceLeastUsed { page_id: 1 }
+        );
     }
 
     #[test]

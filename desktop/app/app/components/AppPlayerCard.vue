@@ -53,7 +53,7 @@ const title = computed(() => riotIdLabel(identity.value.gameName, identity.value
           </span>
         </template>
         <template #subline>
-          <span class="block truncate text-[11px] leading-tight text-muted">{{ status.label }}</span>
+          <span class="block truncate text-mini leading-tight text-muted">{{ status.label }}</span>
         </template>
       </Account>
     </NuxtLink>

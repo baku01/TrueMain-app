@@ -16,11 +16,20 @@ const props = defineProps<{ note: PatchNote }>()
 
 const { t } = useT()
 const query = ref('')
+// What the cards are filtered by: the term once typing settles (`useDebouncedSearch`).
+const term = useDebouncedSearch(query)
 const section = ref<string | null>(null)
 const kind = ref<ChangeKind | null>(null)
 
-/** Each card's kind and its marked html, read once per note. */
-const read = computed(() => new Map(props.note.sections.flatMap(entry => entry.blocks).map(block => [block.id, { kind: blockChange(block.html), html: markChanges(block.html) }])))
+const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ')
+
+/** Each card's kind, its marked html and the folded text a search reads, worked out once per note. */
+const read = computed(() => new Map(props.note.sections.flatMap(entry => entry.blocks).map(block => [block.id, {
+  kind: blockChange(block.html),
+  html: markChanges(block.html),
+  haystack: fold(`${block.title} ${textOf(block.html)}`),
+}])))
 const kindOf = (block: PatchBlock) => read.value.get(block.id)?.kind ?? null
 const KINDS: ChangeKind[] = ['buff', 'nerf', 'adjust']
 const KIND_STYLE: Record<ChangeKind, { icon: string, text: string, ring: string, bar: string }> = {
@@ -34,9 +43,7 @@ const counts = computed(() => {
   return Object.fromEntries(KINDS.map(entry => [entry, all.filter(value => value === entry).length])) as Record<ChangeKind, number>
 })
 
-const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-const words = computed(() => fold(query.value).split(/\s+/).filter(Boolean))
-const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ')
+const words = computed(() => fold(term.value).split(/\s+/).filter(Boolean))
 
 const visible = computed<PatchSection[]>(() => props.note.sections
   .filter(entry => !section.value || entry.id === section.value)
@@ -44,7 +51,7 @@ const visible = computed<PatchSection[]>(() => props.note.sections
     ...entry,
     blocks: entry.blocks.filter((block) => {
       if (kind.value && kindOf(block) !== kind.value) return false
-      const haystack = fold(`${block.title} ${textOf(block.html)}`)
+      const haystack = read.value.get(block.id)?.haystack ?? ''
       return words.value.every(word => haystack.includes(word))
     }),
   }))
@@ -107,17 +114,17 @@ watch(() => props.note, () => {
       </div>
     </div>
 
-    <blockquote v-if="note.intro && !query && !section && !kind" class="note-html surface rounded-xl p-4 text-sm leading-relaxed text-toned" v-html="note.intro" />
+    <blockquote v-if="note.intro && !term && !section && !kind" class="note-html surface rounded-xl p-4 text-sm leading-relaxed text-toned" v-html="note.intro" />
 
     <section v-for="entry in visible" :key="entry.id" class="space-y-3">
       <h2 v-if="entry.title" class="flex items-center gap-2">
         <span class="stat-label">{{ entry.title }}</span>
-        <span class="rounded-full bg-accented px-1.5 text-[10px] text-muted">{{ entry.blocks.length }}</span>
+        <span class="rounded-full bg-accented px-1.5 text-2xs text-muted">{{ entry.blocks.length }}</span>
       </h2>
       <div v-for="group in groupsOf(entry)" :key="group.kind ?? 'other'" class="space-y-2">
         <h3 v-if="group.kind" class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" :class="KIND_STYLE[group.kind].text">
           <UIcon :name="KIND_STYLE[group.kind].icon" class="size-4" />{{ t(`patchnotes.kind.${group.kind}`) }}
-          <span class="rounded-full bg-accented px-1.5 text-[10px] font-normal text-muted">{{ group.blocks.length }}</span>
+          <span class="rounded-full bg-accented px-1.5 text-2xs font-normal text-muted">{{ group.blocks.length }}</span>
         </h3>
         <h3 v-else-if="groupsOf(entry).length > 1" class="stat-label">{{ t('patchnotes.kind.other') }}</h3>
         <div class="grid grid-cols-[repeat(auto-fill,minmax(22rem,1fr))] gap-3">
@@ -132,7 +139,7 @@ watch(() => props.note, () => {
               <SkeletonImage v-if="block.iconUrl" :src="block.iconUrl" :alt="block.title" :width="64" :height="64" loading="lazy" class="size-16 shrink-0 rounded-xl ring-1" :class="group.kind ? KIND_STYLE[group.kind].ring : 'ring-default'" />
               <div class="min-w-0">
                 <h3 class="text-lg font-semibold tracking-tight text-highlighted">{{ block.title }}</h3>
-                <span v-if="group.kind" class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider" :class="KIND_STYLE[group.kind].text">
+                <span v-if="group.kind" class="mt-0.5 inline-flex items-center gap-1 text-mini font-semibold uppercase tracking-wider" :class="KIND_STYLE[group.kind].text">
                   <UIcon :name="KIND_STYLE[group.kind].icon" class="size-3.5" />{{ t(`patchnotes.kind.${group.kind}`) }}
                 </span>
               </div>
@@ -144,7 +151,7 @@ watch(() => props.note, () => {
     </section>
 
     <p v-if="total === 0" class="py-8 text-center text-sm text-muted">
-      {{ query.trim() ? t('patchnotes.noMatch', { query: query.trim() }) : t('stats.none') }}
+      {{ term.trim() ? t('patchnotes.noMatch', { query: term.trim() }) : t('stats.none') }}
     </p>
   </div>
 </template>

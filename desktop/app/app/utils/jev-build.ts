@@ -7,7 +7,8 @@ import { isBoots } from '~/utils/blitz/builds'
 import { STARTER_LINE, fitsWith } from '~/utils/item-groups'
 import { STANDS_OUT, answerTo } from '~/utils/jev-needs'
 import { buysBoots } from '~/utils/sources/model'
-import { poolMeasure, sameGames } from '~/utils/sources/combined'
+import { poolMeasure } from '~/utils/sources/combined'
+import { sameGames } from '~/utils/sources/combined-scale'
 import { QUEST_LINE, isQuestReward } from '~/utils/support-quest'
 
 /**
@@ -409,7 +410,11 @@ export const standardCore = (cores: ItemOption[]): number[] => {
 /**
  * Every completed item measured for the champion on the lane, whatever core it
  * followed or slot it took, its games added up: where a slot's own options
- * miss what the draft calls for, the answer is looked for here.
+ * miss what the draft calls for, the answer is looked for here. A slot's
+ * follow-ups count once: a source that measures them over the lane, not after
+ * each core (lolalytics, op.gg, the pooled sources for a core none measured),
+ * answers the same ones for every core, and added per core their games would
+ * count five times over.
  */
 export function measuredPool(options: BuildOptions): ItemOption[] {
   const pool = new Map<number, { games: number, wins: number }>()
@@ -418,9 +423,15 @@ export function measuredPool(options: BuildOptions): ItemOption[] {
     const known = pool.get(id) ?? { games: 0, wins: 0 }
     pool.set(id, { games: known.games + option.games, wins: known.wins + option.winRate * option.games })
   }
+  const counted = new Set<string>()
   for (const core of options.cores) {
     for (const id of core.itemIds) add(id, core)
-    for (const group of options.followUps(core)) for (const option of group.options) for (const id of option.itemIds) add(id, option)
+    for (const group of options.followUps(core)) {
+      const key = `${group.slot}|${group.options.map(option => `${option.itemIds.join(',')}:${option.games}:${option.winRate}`).join(';')}`
+      if (counted.has(key)) continue
+      counted.add(key)
+      for (const option of group.options) for (const id of option.itemIds) add(id, option)
+    }
   }
   const total = [...pool.values()].reduce((sum, entry) => sum + entry.games, 0)
   return [...pool].map(([id, entry]) => ({ itemIds: [id], games: entry.games, winRate: entry.games ? entry.wins / entry.games : 0, pickRate: total ? entry.games / total : 0 }))

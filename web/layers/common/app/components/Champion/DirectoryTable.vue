@@ -102,7 +102,28 @@ const toggle = (column: { getIsSorted: () => false | 'asc' | 'desc', toggleSorti
 // Placeholder lines for the cold load: the same columns, a skeleton per cell.
 const placeholders = computed(() => Array.from({ length: props.skeletonRows }, (_, index) =>
   ({ championId: -(index + 1), position: 'PLACEHOLDER' }) as DirectoryRow))
-const data = computed(() => (props.loading ? placeholders.value : props.rows))
+const lines = computed(() => (props.loading ? placeholders.value : props.rows))
+
+// Fifty lines of icons drawn in one task held the main thread for half a second on a
+// navigation (measured in the desktop app, dev build): the first screenful is drawn at
+// once, the rest a screenful a frame. Never on the server nor while hydrating, where
+// the client must draw every line the server sent.
+const LINES_PER_FRAME = 15
+const nuxtApp = useNuxtApp()
+const drawn = ref(import.meta.server || nuxtApp.isHydrating ? Number.POSITIVE_INFINITY : LINES_PER_FRAME)
+let frame = 0
+// Once every line is drawn the cap is lifted, so a later, longer list is drawn whole.
+function drawMore() {
+  frame = 0
+  if (drawn.value + LINES_PER_FRAME < lines.value.length) {
+    drawn.value += LINES_PER_FRAME
+    frame = requestAnimationFrame(drawMore)
+  }
+  else drawn.value = Number.POSITIVE_INFINITY
+}
+onMounted(() => (frame = requestAnimationFrame(drawMore)))
+onBeforeUnmount(() => cancelAnimationFrame(frame))
+const data = computed(() => (lines.value.length > drawn.value ? lines.value.slice(0, drawn.value) : lines.value))
 
 function openChampion(event: Event, row: { original: DirectoryRow }) {
   void navigateTo(props.destination(row.original), wantsNewTab(event) ? { open: { target: '_blank' } } : undefined)

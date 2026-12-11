@@ -36,10 +36,10 @@ const progress = computed(() => (props.total && props.total > 0 ? Math.min(100, 
       />
       <div class="min-w-0 flex-1">
         <!-- One line for the label and the gold, one for the name. -->
-        <p class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed">
+        <p class="flex items-center gap-1 text-2xs font-semibold uppercase tracking-wider text-dimmed">
           <AppMark class="size-2.5" />
           {{ label ?? t('overlay.nextItem.title') }}
-          <span v-if="ready" class="ml-auto flex items-center gap-0.5 rounded-full bg-stat-gold/15 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-stat-gold ring-1 ring-inset ring-stat-gold/35">
+          <span v-if="ready" class="ml-auto flex items-center gap-0.5 rounded-full bg-stat-gold/15 px-1.5 py-0.5 text-2xs font-semibold normal-case tracking-normal text-stat-gold ring-1 ring-inset ring-stat-gold/35">
             <UIcon name="i-lucide-circle-check" class="size-3" />
             {{ t('overlay.nextItem.canBuy') }}
           </span>

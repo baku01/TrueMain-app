@@ -1,5 +1,5 @@
 import type { CounterRow } from '~/utils/counters'
-import { NEUTRAL, shrunkRate } from '~/utils/draft-weights'
+import { NEUTRAL, shrunkRate } from '~/utils/draft-categories'
 
 /**
  * What a pick risks when our lane opponent picks after us — LoLTheory's

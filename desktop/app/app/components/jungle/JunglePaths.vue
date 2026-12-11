@@ -81,7 +81,7 @@ const percent = (share: number) => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)
         <div>
           <div class="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <p class="stat-label">{{ t('jungle.routes') }} · {{ t('jungle.games', { count: formatCount(side.games) }) }}</p>
-            <span class="text-[11px] text-dimmed">{{ t('jungle.source') }}</span>
+            <span class="text-mini text-dimmed">{{ t('jungle.source') }}</span>
             <div class="ml-auto flex shrink-0 rounded-lg bg-accented/40 p-0.5" role="tablist">
               <button
                 v-for="entry in sides"

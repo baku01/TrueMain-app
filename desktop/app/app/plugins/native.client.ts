@@ -34,10 +34,10 @@ export default defineNuxtPlugin(() => {
   const platform = agent.includes('Mac') ? 'macos' : agent.includes('Windows') ? 'windows' : 'other'
   document.documentElement.classList.add(`platform-${platform}`)
 
-  if (!insideTauri()) return
+  // The overlay's panels are left alone, and are not granted the window's commands (`capabilities/overlay.json`).
+  if (!insideTauri() || location.hash.startsWith('#/overlay/')) return
   // The shell kept the last choice; this launch's says the same, or corrects an older build's.
   void syncDataSourceWithShell()
-  if (location.hash.startsWith('#/overlay/')) return
 
   document.documentElement.classList.add('in-tauri')
   void import('@tauri-apps/api/window').then(async ({ getCurrentWindow }) => {
@@ -55,8 +55,7 @@ export default defineNuxtPlugin(() => {
     watch(() => [colorMode.value, choice.value.theme, choice.value.accent] as const, ([value]) =>
       void invoke('set_window_theme', { dark: value !== 'light', caption: captionColor(choice.value) }).catch(() => {}), { immediate: true })
     // The paired phones draw in the same theme (`utils/phone-theme`): read once the page has
-    // painted it. The main window alone speaks for the app; an overlay's page is the same theme.
-    if (location.hash.startsWith('#/overlay/')) return
+    // painted it. The main window alone speaks for the app (the overlay's panels left above).
     watch(() => [colorMode.value, choice.value.theme, choice.value.accent] as const, ([value, theme]) => {
       void nextTick(() => requestAnimationFrame(() => {
         const read = readPhoneTheme(theme, value === 'light')

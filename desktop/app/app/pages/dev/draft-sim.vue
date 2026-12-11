@@ -280,7 +280,7 @@ const mine = computed(() => board.value.allies[board.value.myLane])
               </span>
               <span class="min-w-0 leading-tight">
                 <span class="block truncate text-sm font-semibold text-highlighted">{{ championAt({ kind: 'ally', lane }) ? nameOf(championAt({ kind: 'ally', lane })!) : (lane === board.myLane ? 'Our pick' : 'Ally') }}</span>
-                <span class="text-[11px] text-dimmed">{{ positionLabel(lane, { short: true }) }}{{ lane === board.myLane ? ' · us' : '' }}{{ board.allies[lane].championId && !board.allies[lane].locked ? ' · hovering' : '' }}</span>
+                <span class="text-mini text-dimmed">{{ positionLabel(lane, { short: true }) }}{{ lane === board.myLane ? ' · us' : '' }}{{ board.allies[lane].championId && !board.allies[lane].locked ? ' · hovering' : '' }}</span>
               </span>
             </button>
             <UButton v-if="lane === board.myLane && mine.championId && !mine.locked" label="Lock in" icon="i-lucide-lock" size="xs" @click="lockMine" />

@@ -31,8 +31,8 @@ const percent = (value: number) => `${Math.round(value * 100)}%`
         <!-- The need: how much the draft calls for it, when a rule makes it due, who is behind it. -->
         <div class="flex min-w-0 flex-col gap-1">
           <span class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[10px] font-semibold uppercase tracking-wide text-muted" :title="t(`jev.need.${optional.need}.hint`)">{{ t(`jev.need.${optional.need}`) }}</span>
-            <span class="rounded bg-primary/15 px-1.5 py-px text-[10px] font-semibold tabular-nums text-primary">{{ percent(optional.call) }}</span>
+            <span class="text-2xs font-semibold uppercase tracking-wide text-muted" :title="t(`jev.need.${optional.need}.hint`)">{{ t(`jev.need.${optional.need}`) }}</span>
+            <span class="rounded bg-primary/15 px-1.5 py-px text-2xs font-semibold tabular-nums text-primary">{{ percent(optional.call) }}</span>
             <UBadge v-if="optional.dueBy" :label="t('jev.optional.due', { slot: optional.dueBy })" color="warning" variant="subtle" size="xs" />
           </span>
           <span v-if="optional.enemies.length" class="flex items-center gap-1">
@@ -49,8 +49,8 @@ const percent = (value: number) => `${Math.round(value * 100)}%`
               <GameTooltipItemIcon :item="items[item.id] ?? null" :width="32" :height="32" class="rounded-md" :class="item.inBuild ? 'ring-1 ring-primary/60' : ''" />
               <UIcon v-if="item.inBuild" name="i-tabler-chess-knight" class="absolute -right-1 -top-1 size-3 text-primary" :aria-label="t('jev.optional.inBuild')" />
             </span>
-            <span class="text-[10px] font-semibold tabular-nums" :class="tone(item.winRate)">{{ formatPercentage(item.winRate, 1) }}</span>
-            <span class="text-[10px] tabular-nums text-dimmed">{{ compact.format(item.games) }}</span>
+            <span class="text-2xs font-semibold tabular-nums" :class="tone(item.winRate)">{{ formatPercentage(item.winRate, 1) }}</span>
+            <span class="text-2xs tabular-nums text-dimmed">{{ compact.format(item.games) }}</span>
           </li>
         </ol>
       </li>

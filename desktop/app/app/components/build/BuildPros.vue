@@ -92,8 +92,8 @@ const rows = computed<ProRow[] | null>(() => {
     >
       <PlayerAvatar :src="row.portraitUrl" :name="row.name" :size="32" class="rounded-md" />
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-sm font-semibold text-highlighted">{{ row.name }}<span v-if="row.team" class="ml-1 text-[11px] font-medium text-dimmed">{{ row.team }}</span></span>
-        <span class="block truncate text-[11px] tabular-nums text-muted"><span class="font-semibold" :class="row.last.win ? 'text-primary' : 'text-error'">{{ row.last.win ? t('pro.win') : t('pro.loss') }}</span> · {{ t('pro.record', { wins: row.wins, losses: row.losses }) }} · {{ row.last.kills }}/{{ row.last.deaths }}/{{ row.last.assists }}</span>
+        <span class="block truncate text-sm font-semibold text-highlighted">{{ row.name }}<span v-if="row.team" class="ml-1 text-mini font-medium text-dimmed">{{ row.team }}</span></span>
+        <span class="block truncate text-mini tabular-nums text-muted"><span class="font-semibold" :class="row.last.win ? 'text-primary' : 'text-error'">{{ row.last.win ? t('pro.win') : t('pro.loss') }}</span> · {{ t('pro.record', { wins: row.wins, losses: row.losses }) }} · {{ row.last.kills }}/{{ row.last.deaths }}/{{ row.last.assists }}</span>
       </span>
       <GameTooltipPerkIcon :perk="perk(row.option.keystoneId)" :width="22" :height="22" class="size-[22px] shrink-0 rounded-full" />
       <GameTooltipItemIcon :item="item(row.option.firstItemId || null)" :width="22" :height="22" class="size-[22px] shrink-0 rounded" />

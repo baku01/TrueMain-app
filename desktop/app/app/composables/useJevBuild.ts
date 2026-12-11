@@ -1,31 +1,32 @@
 import type { CompositionBuildRequest } from '~/types/build'
-import type { JevAnswer } from '~/utils/jev'
+import type { JevReply } from '~/utils/jev'
 import type { LaidBuild, Names, Situational } from '~/utils/jev-build'
 import type { DraftOptional } from '~/utils/jev-optionals'
 import type { Resist } from '~/utils/jev-needs'
-import type { FitRead, ItemRead, Request } from '~/utils/jev-read'
+import type { Request } from '~/utils/jev-read'
+import type { EnemyReading } from '~/composables/useJevEnemies'
+import { hasKit, scoreOf } from '~/utils/jev-read'
+import { buildReads, laneFits } from '~/utils/jev-build-reads'
 import type { Needs, RankedSlot } from '~/utils/jev-recommend'
 import type { JevBase, LoadedBase } from '~/utils/jev-bases'
 import type { Outcome } from '~/utils/jev-answers'
-import { jevKeyStatus } from '~/utils/jev'
-import { askBatches, mergeAsked, outcomeOf } from '~/utils/jev-ask'
+import { JEV_MODEL, jevKeyStatus } from '~/utils/jev'
+import { answeredBy, askBatches, mergeAsked, outcomeOf, textsFailure } from '~/utils/jev-ask'
 import type { SlotStats } from '~/utils/jev-item-stats'
 import type { ItemOption } from '~/utils/sources/model'
-import { CORE_ITEMS, INVENTORY, PLACE_SHARE, WORLD_ATLAS, candidateItems, closestCore, coreSlot, damageKind, firstSlots, itemEffect, laidBuild, laterSlot, laterSlotNumbers, placeShare, plainAbility, roomFor, situationalPool, standardCore, statsPool } from '~/utils/jev-build'
+import { CORE_ITEMS, INVENTORY, PLACE_SHARE, WORLD_ATLAS, candidateItems, closestCore, coreSlot, damageKind, firstSlots, laidBuild, laterSlot, laterSlotNumbers, placeShare, roomFor, situationalPool, standardCore, statsPool } from '~/utils/jev-build'
 import { draftOptionals } from '~/utils/jev-optionals'
 import { isBoots } from '~/utils/blitz/builds'
 import { withItemStats } from '~/utils/jev-item-stats'
 import { fitsWith } from '~/utils/item-groups'
-import { batches, itemReadKey, itemRequest, keepItemRead, knownItemRead, laneRequest, readItem, scoreOf } from '~/utils/jev-read'
 import { answersDraft, draftNeeds, fitOf, rankSlot } from '~/utils/jev-recommend'
 import { bootsUrgency, dueAt, healCutFits, supportResists, withDraftBoots } from '~/utils/jev-rules'
-import { CLASS_PROFILES, OWN_SHARE, classBuys, isGuard, itemizationOf, subclassOf } from '~/utils/jev-classes'
+import { CLASS_PROFILES, OWN_SHARE, classBuys, isGuard, subclassOf } from '~/utils/jev-classes'
 import { readItemStats } from '~/utils/blitz/item-stats'
 import { LANE_BASE, laneOptions } from '~/utils/jev-bases'
 import { buysBoots } from '~/utils/sources/model'
 
 export type { JevAnswerStatus as JevStatus } from '~/utils/jev-answers'
-export type { EnemyReading } from '~/composables/useJevEnemies'
 
 /** Jev's answer for one champion on one lane. */
 interface BuildAnswer {
@@ -51,9 +52,11 @@ interface BuildAnswer {
  *    one-tricks'), Blitz's item stats (win probability added, on the lane,
  *    against the lane opponent, at each place of the buying order and after
  *    the items the build holds before it), the enemies' measured damage split;
- * 2. what Jev reads (`utils/jev-read`): every enemy kit, every candidate item,
- *    the lane choices — three requests sent at once, only what this session has
- *    not read yet;
+ * 2. what Jev reads (`utils/jev-read`): every enemy kit (`useJevEnemies`),
+ *    every candidate item, the lane choices (`utils/jev-build-reads`) — sent
+ *    at once, only what this session has not read yet: an item's facts once
+ *    for every champion, the lane choices again only when the board or the
+ *    options moved;
  * 3. the ranking (`utils/jev-recommend`): the team's needs, each option's fit,
  *    its measured signal and how well it suits our champion, slot by slot —
  *    the core item by item, then the items after the measured core closest to
@@ -85,7 +88,7 @@ export function useJevBuild(
   const english = useJevTexts()
   const reader = useJevEnemies()
   const jev = useJevAnswer<BuildAnswer>(() => (subject.value ? { id: `${subject.value.championId}:${subject.value.request.position}`, key: JSON.stringify(subject.value) } : null))
-  const memo = new Map<string, Record<string, JevAnswer>>()
+  const memo = new Map<string, JevReply>()
   const answer = jev.answer
   const ranked = computed(() => answer.value?.ranked ?? [])
   const needs = computed(() => answer.value?.needs ?? null)
@@ -127,6 +130,9 @@ export function useJevBuild(
     }
     const ours = textOf(championId)
     if (!ours) throw new Error('our champion is not known yet')
+    // Jev reads the game's English text (`useJevTexts`): without the items, spells and runes, or our own kit, in English, nothing is asked.
+    if (!english.loaded.value) return { status: 'error', failure: textsFailure('items, summoner spells and runes') }
+    if (!hasKit(ours)) return { status: 'error', failure: textsFailure(ours.name) }
     const riotTags = (id: number) => items.value[id]?.tags ?? []
     const gold = (id: number) => items.value[id]?.totalGold ?? 0
     // How our champion's class builds (`utils/jev-classes`): an enchanter's resistances are a support's items (`supportResists`).
@@ -146,56 +152,27 @@ export function useJevBuild(
     const placed = (id: number) => shares.every(share => !share) || shares.some(share => !!share && share(id) >= PLACE_SHARE)
     // A support's World Atlas, which Blitz records as nothing (`startingSets`).
     const first = withItemStats(firstSlots(options, names, id => tags(id).includes('Consumable'), position === 'UTILITY' ? WORLD_ATLAS : undefined), laneStats, versusStats)
-    const slotOf = (name: string) => first.find(slot => slot.name === name)
 
-    // 2. What Jev reads: the enemy kits, the candidate items, the lane choices — only what is new.
-    const opponent = opponentId ? textOf(opponentId) : null
-    const version = patch.value || 'live'
-    const candidates = candidateItems(options, pool).filter(id => items.value[id])
-    const unreadItems = candidates.filter(id => !knownItemRead(itemReadKey(version, championId, position, id)))
-    // What Jev reads is the game's English text (`useJevTexts`): its questions are English, and so are the game's terms in them.
-    const en = { items: english.items.value, summoners: english.summoners.value, tree: english.runeTree.value }
-    const enItem = (id: number) => en.items[id]?.name ?? names.item(id)
-    const perkText = (id: number) => `${en.tree?.perks[id]?.name ?? names.perk(id)}: ${plainAbility(en.tree?.perks[id]?.shortDesc ?? en.tree?.perks[id]?.longDesc, 220)}`
-    const lane = laneRequest({
-      champion: ours,
-      position,
-      subclass,
-      opponent,
-      runePages: (slotOf('runes')?.options ?? []).map(option => ({
-        key: option.key,
-        text: option.page
-          ? [option.page.primaryKeystoneId, option.page.primaryPerk1Id, option.page.primaryPerk2Id, option.page.primaryPerk3Id, option.page.secondaryPerk1Id, option.page.secondaryPerk2Id].map(perkText).join(' | ')
-          : option.label,
-      })),
-      spells: (slotOf('spells')?.options ?? []).map(option => ({ key: option.key, text: (option.spellIds ?? []).map(id => `${en.summoners[id]?.name ?? names.spell(id)}: ${plainAbility(en.summoners[id]?.description, 200)}`).join(' | ') })),
-      starters: (slotOf('starter')?.options ?? []).map(option => ({ key: option.key, text: option.itemIds.map(id => `${enItem(id)}: ${itemEffect(en.items[id] ?? items.value[id], 240)}`).join(' | ') })),
+    // 2. What Jev reads: the enemy kits, the candidate items, the lane choices — only what is new (`buildReads`).
+    const reads = buildReads({
+      version: patch.value || 'live', championId, position, opponentId, ours, subclass, first, names,
+      opponent: opponentId ? textOf(opponentId) : null,
+      candidates: candidateItems(options, pool).filter(id => items.value[id]),
+      // What Jev reads is the game's English text (`useJevTexts`): its questions are English, and so are the game's terms in them.
+      en: { items: english.items.value, summoners: english.summoners.value, tree: english.runeTree.value, local: items.value },
     })
-    const requests: Request[] = [
-      ...batches(itemRequest(ours, position, unreadItems.map(id => ({ id, name: enItem(id), text: itemEffect(en.items[id] ?? items.value[id], 520) })), itemizationOf(subclass))),
-      ...batches(lane),
-    ]
     // Each batch on its own: what came back is kept, the next ask asks only what failed (`memo`, the reads' caches).
     const askAll = (parts: Request[]) => askBatches(parts, { memo })
-    const asked = mergeAsked(...await Promise.all([reader.read(enemyIds, askAll), askAll(requests)]))
-    const { answers } = asked
+    const asked = mergeAsked(...await Promise.all([reader.read(enemyIds, askAll), askAll(reads.requests)]))
+    const answers = { ...reads.laneKnown, ...asked.answers }
     const { failure, partial } = outcomeOf(asked)
     if (failure && !partial) return { status: 'error', failure }
     if (!partial) memo.clear()
-    for (const id of unreadItems) {
-      const read = readItem(id, answers, position)
-      if (read) keepItemRead(itemReadKey(version, championId, position, id), read)
-    }
-    const itemReads = new Map(candidates.flatMap((id) => {
-      const read = knownItemRead(itemReadKey(version, championId, position, id))
-      return read ? [[id, read] as [number, ItemRead]] : []
-    }))
-    const fits: Record<string, FitRead> = {}
-    for (const [key, answer] of Object.entries(answers)) {
-      if (!/^(?:r|s|st)_o\d+$/.test(key)) continue
-      const read = scoreOf(answer)
-      if (read) fits[key] = { fit: read.value, confidence: read.confidence }
-    }
+    // Kept for the session under the version that answered (`answeredBy`); used for this answer whichever did.
+    const model = answeredBy(asked, JEV_MODEL)
+    reads.keep(answers, model)
+    const itemReads = reads.itemReads(answers, model)
+    const fits = laneFits(answers)
     const urgency = bootsUrgency(scoreOf(answers.bootsTiming)?.value ?? null, subclass)
 
     // 3. The ranking: the team's needs, then every slot.

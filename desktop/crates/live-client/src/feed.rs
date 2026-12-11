@@ -260,7 +260,11 @@ mod tests {
         feed.ingest(&readings[0]);
         let mut later = readings[0].clone();
         later["gameData"]["gameTime"] = serde_json::json!(16.2);
-        later["allPlayers"][2]["scores"]["wardScore"] = serde_json::json!(1.5);
+        // Within the ward point the board shows: the score moves in whole points.
+        let wards = later["allPlayers"][2]["scores"]["wardScore"]
+            .as_f64()
+            .unwrap_or(0.0);
+        later["allPlayers"][2]["scores"]["wardScore"] = serde_json::json!(wards.floor() + 0.5);
         assert_eq!(feed.ingest(&later), Some(Emission::Clock(16.2)));
         assert_eq!(feed.current().unwrap().game_time, 16.2);
     }

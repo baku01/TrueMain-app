@@ -136,7 +136,7 @@ const spellOf = (icon: GuideIcon) => {
             <figure v-for="(spell, at) in spellSet.spells" :key="`${spell.name}-${at}`" class="flex w-16 flex-col items-center gap-1.5 text-center">
               <GameTooltipSummonerSpellIcon v-if="spellOf(spell)" :spell="spellOf(spell)" :width="44" :height="44" class="rounded-lg ring-1 ring-white/10" />
               <GuidesIcon v-else :icon="spell" :size="44" :named="false" />
-              <figcaption class="text-[11px] leading-tight text-toned">{{ spellOf(spell)?.name ?? spell.name }}</figcaption>
+              <figcaption class="text-mini leading-tight text-toned">{{ spellOf(spell)?.name ?? spell.name }}</figcaption>
             </figure>
           </div>
           <GuidesNotes :notes="spellSet.notes" class="min-w-56 flex-1" />
@@ -153,7 +153,7 @@ const spellOf = (icon: GuideIcon) => {
             <figure class="flex w-19 flex-col items-center gap-1.5 text-center">
               <GameTooltipItemIcon v-if="itemOf(item)" :item="itemOf(item)" :width="48" :height="48" class="rounded-lg ring-1 ring-white/10" />
               <GuidesIcon v-else :icon="item" :size="48" :named="false" />
-              <figcaption class="line-clamp-2 text-[11px] leading-tight text-toned">{{ itemOf(item)?.name ?? item.name }}</figcaption>
+              <figcaption class="line-clamp-2 text-mini leading-tight text-toned">{{ itemOf(item)?.name ?? item.name }}</figcaption>
             </figure>
             <UIcon v-if="at < build.recommended.length - 1" name="i-lucide-chevron-right" class="mt-4 size-4 shrink-0 text-dimmed" />
           </li>

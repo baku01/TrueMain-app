@@ -20,7 +20,7 @@ export default {
   },
   'pt-BR': {
     'dataWindow.title': 'Patch dos dados',
-    'dataWindow.description': 'De quais partidas saem as builds, tier lists, matchups e analytics. Mudar recarrega o app.',
+    'dataWindow.description': 'De quais partidas saem as builds, tier lists, confrontos e analytics. Mudar recarrega o app.',
     'dataWindow.option.auto': 'Automático',
     'dataWindow.option.auto.description': 'O patch atual quando já tem partidas suficientes; o anterior enquanto ele é novo.',
     'dataWindow.option.current': 'Patch atual',

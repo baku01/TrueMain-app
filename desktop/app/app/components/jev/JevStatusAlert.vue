@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { JevAnswerStatus } from '~/utils/jev-answers'
 import type { JevCoverage, JevFailure } from '~/utils/jev-ask'
-import { keyFailure } from '~/utils/jev-ask'
+import { keyFailure, retryable } from '~/utils/jev-ask'
 
 /**
  * How a Jev ask ended when that is not only its answer: no key, or one Jev
@@ -27,6 +27,8 @@ const cause = computed(() => {
   if (failure.kind === 'http') return t('jev.error.http', { status: failure.status ?? '' })
   return t(`jev.error.${failure.kind}`)
 })
+// A request Jev refused as malformed or too large (400, 413, 422) fails the same way again: no retry offered.
+const canRetry = computed(() => !props.failure || retryable(props.failure))
 </script>
 
 <template>
@@ -46,7 +48,7 @@ const cause = computed(() => {
     icon="i-lucide-circle-alert"
     :title="t('jev.card.error')"
     :description="cause"
-    :actions="[{ label: t('common.retry'), color: 'error', variant: 'outline', onClick: () => emit('retry') }]"
+    :actions="canRetry ? [{ label: t('common.retry'), color: 'error', variant: 'outline', onClick: () => emit('retry') }] : undefined"
     data-jev-error
   />
   <UAlert
@@ -56,7 +58,7 @@ const cause = computed(() => {
     icon="i-lucide-circle-dashed"
     :title="t('jev.partial.title', { answered: partial.answered, asked: partial.asked })"
     :description="[t('jev.partial.description'), cause].filter(Boolean).join(' ')"
-    :actions="[{ label: t('jev.partial.retry'), color: 'warning', variant: 'outline', onClick: () => emit('retry') }]"
+    :actions="canRetry ? [{ label: t('jev.partial.retry'), color: 'warning', variant: 'outline', onClick: () => emit('retry') }] : undefined"
     data-jev-partial
   />
 </template>

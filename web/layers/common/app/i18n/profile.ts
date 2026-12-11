@@ -149,7 +149,7 @@ export default {
     'pages.profile.truemain': 'Truemain',
     'pages.profile.allAccounts': 'todas as contas',
     'pages.tierlist.eyebrow': 'Meta',
-    'pages.tierlist.title': 'Tier List',
+    'pages.tierlist.title': 'Tier list',
     'pages.tierlist.loadFailed': 'Falha ao carregar a tier list',
     'pages.tierlist.previousTiers': 'os tiers anteriores',
     'pages.tierlist.championsCount': '{count} campeões',

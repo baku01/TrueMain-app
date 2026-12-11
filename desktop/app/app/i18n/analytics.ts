@@ -3,7 +3,7 @@ import type { MessageDictionary } from '#common/utils/i18n'
 /** The Analytics page: one champion on one lane, section by section, from the source Settings picked. */
 export default {
   'en': {
-    'nav.analytics': 'Analytics',
+    'nav.analytics': 'Analysis',
     'analytics.eyebrow': 'Champion analytics',
     'analytics.title': 'Analytics',
     'analytics.description': 'Pick a champion: everything every source measured about it, merged, detail by detail.',
@@ -191,7 +191,7 @@ export default {
     'analytics.line.best': 'Its best players win {rate} over {games} games ({players} players, average {elo}); in expert hands it ranks #{rank}.',
   },
   'pt-BR': {
-    'nav.analytics': 'Analytics',
+    'nav.analytics': 'Análise',
     'analytics.eyebrow': 'Análise do campeão',
     'analytics.title': 'Analytics',
     'analytics.description': 'Escolha um campeão: tudo o que as fontes mediram sobre ele, mesclado, detalhe a detalhe.',
@@ -232,7 +232,7 @@ export default {
     'analytics.section.build': 'Build',
     'analytics.section.items': 'Itens, slot a slot',
     'analytics.section.skills': 'Habilidades, nível a nível',
-    'analytics.section.matchups': 'Matchups',
+    'analytics.section.matchups': 'Confrontos',
     'analytics.section.synergies': 'Melhores aliados',
     'analytics.section.objectives': 'Objetivos',
     'analytics.section.gameLength': 'Vitórias por duração da partida',
@@ -296,7 +296,7 @@ export default {
     'analytics.runes.secondary': 'Como secundária',
     'analytics.runes.shards': 'Fragmentos',
     'analytics.runes.focus.overview': 'Visão geral',
-    'analytics.runes.focus.win': 'Página de maior vitória',
+    'analytics.runes.focus.win': 'Página com maior taxa de vitória',
     'analytics.runes.focus.pick': 'Página mais escolhida',
     'analytics.section.runes': 'Visão geral das runas',
     'analytics.section.playerBase': 'Base de jogadores normalizada',

@@ -43,7 +43,7 @@ const COLORS: Record<string, string> = { Q: 'bg-orange-500/20 text-orange-300', 
               </span>
             </td>
             <td class="text-right font-semibold tabular-nums" :class="path.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ percent(path.winRate) }}</td>
-            <td class="text-right tabular-nums text-muted">{{ percent(path.pickRate) }}<span class="block text-[10px] text-dimmed">{{ path.games.toLocaleString() }}</span></td>
+            <td class="text-right tabular-nums text-muted">{{ percent(path.pickRate) }}<span class="block text-2xs text-dimmed">{{ path.games.toLocaleString() }}</span></td>
           </tr>
         </tbody>
       </table>
@@ -56,7 +56,7 @@ const COLORS: Record<string, string> = { Q: 'bg-orange-500/20 text-orange-300', 
       </thead>
       <tbody class="divide-y divide-default/50">
         <tr v-for="(path, index) in paths[tab]" :key="index" class="h-10">
-          <td><span class="flex gap-0.5"><span v-for="(key, level) in path.order" :key="level" class="flex size-6 items-center justify-center rounded text-[11px] font-bold" :class="COLORS[key]">{{ key }}</span></span></td>
+          <td><span class="flex gap-0.5"><span v-for="(key, level) in path.order" :key="level" class="flex size-6 items-center justify-center rounded text-mini font-bold" :class="COLORS[key]">{{ key }}</span></span></td>
           <td class="text-right font-semibold tabular-nums" :class="path.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ percent(path.winRate) }}</td>
           <td class="text-right tabular-nums text-muted">{{ percent(path.pickRate) }}</td>
           <td class="text-right tabular-nums text-dimmed">{{ path.games.toLocaleString() }}</td>

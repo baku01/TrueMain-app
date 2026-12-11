@@ -54,7 +54,7 @@ const DAMAGE = [
       <div v-for="tile in tiles" :key="tile.key" class="surface rounded-2xl px-4 py-3">
         <p class="stat-label">{{ t(`analytics.header.${tile.key}`) }}</p>
         <p class="mt-1 text-xl font-semibold tabular-nums text-highlighted">{{ tile.value }}</p>
-        <p v-if="tile.delta" class="text-[11px] tabular-nums" :class="tone(tile.delta.value)">{{ tile.delta.text }}</p>
+        <p v-if="tile.delta" class="text-mini tabular-nums" :class="tone(tile.delta.value)">{{ tile.delta.text }}</p>
       </div>
     </div>
     <div v-if="damage" class="surface rounded-2xl px-4 py-3 @3xl:col-span-2">
@@ -62,7 +62,7 @@ const DAMAGE = [
       <div class="flex h-2 overflow-hidden rounded-full bg-accented">
         <span v-for="part in DAMAGE" :key="part.key" :style="{ width: `${damage[part.key] * 100}%`, background: part.color }" />
       </div>
-      <div class="mt-1.5 flex gap-4 text-[11px] text-muted">
+      <div class="mt-1.5 flex gap-4 text-mini text-muted">
         <span v-for="part in DAMAGE" :key="part.key" class="flex items-center gap-1.5"><span class="size-2 rounded-full" :style="{ background: part.color }" />{{ t(`analytics.damage.${part.key}`) }} {{ formatPercentage(damage[part.key], 0) }}</span>
       </div>
     </div>

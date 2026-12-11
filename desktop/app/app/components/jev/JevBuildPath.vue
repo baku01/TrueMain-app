@@ -102,7 +102,7 @@ const levelsOf = (option: JevOption) => {
               @click="opened = { name: step.entry.slot.name, label: step.label }"
             >
               <!-- The step's name, and how it stands to the other build. -->
-              <span class="flex w-full items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+              <span class="flex w-full items-center justify-center gap-1 text-2xs font-semibold uppercase tracking-wide text-muted">
                 {{ step.label }}
                 <UIcon v-if="recommended && step.option.key === step.entry.standard.key" name="i-tabler-database" class="size-3 text-dimmed" :aria-label="t('jev.card.standardPick')" />
                 <UIcon v-else-if="!recommended && step.option.key === step.entry.pick.key" name="i-tabler-chess-knight" class="size-3 text-primary" :aria-label="t('jev.card.jevPick')" />
@@ -112,7 +112,7 @@ const levelsOf = (option: JevOption) => {
               <!-- The option, large, with what decided it. -->
               <span class="flex min-h-10 items-center"><JevOptionVisual :option="step.option" :champion-id="championId" size="lg" class="justify-center" /></span>
               <ol v-if="step.entry.slot.kind === 'skills' && levelsOf(step.option)" class="grid grid-cols-[repeat(18,0.95rem)] gap-px">
-                <li v-for="level in LEVELS" :key="level" class="flex h-4 items-center justify-center rounded-sm text-[9px] font-bold" :class="levelsOf(step.option)![level] === 'R' ? 'bg-primary/30 text-primary' : 'bg-primary/10 text-highlighted'" :title="String(level)">
+                <li v-for="level in LEVELS" :key="level" class="flex h-4 items-center justify-center rounded-sm text-3xs font-bold" :class="levelsOf(step.option)![level] === 'R' ? 'bg-primary/30 text-primary' : 'bg-primary/10 text-highlighted'" :title="String(level)">
                   {{ levelsOf(step.option)![level] }}
                 </li>
               </ol>
@@ -120,8 +120,8 @@ const levelsOf = (option: JevOption) => {
                 <span class="text-lg font-bold leading-none tabular-nums" :class="step.option.key === step.entry.pick.key ? 'text-primary' : 'text-highlighted'" :title="t('jev.card.totalHint')">{{ score(step.entry, step.option) }}</span>
                 <span v-if="step.option.games" class="text-xs font-semibold tabular-nums" :class="tone(step.option.winRate)">{{ formatPercentage(step.option.winRate, 1) }}</span>
               </span>
-              <span v-if="step.option.games" class="text-[10px] tabular-nums text-dimmed">{{ formatPercentage(step.option.pickRate, 1) }} · {{ compact.format(step.option.games) }}</span>
-              <span v-if="has(step.option.wpa) || has(step.option.vsWpa)" class="flex flex-wrap justify-center gap-x-1.5 text-[10px] font-semibold tabular-nums">
+              <span v-if="step.option.games" class="text-2xs tabular-nums text-dimmed">{{ formatPercentage(step.option.pickRate, 1) }} · {{ compact.format(step.option.games) }}</span>
+              <span v-if="has(step.option.wpa) || has(step.option.vsWpa)" class="flex flex-wrap justify-center gap-x-1.5 text-2xs font-semibold tabular-nums">
                 <span v-if="has(step.option.wpa)" :class="wpaTone(step.option.wpa)" :title="t('jev.card.wpaHint')">WPA {{ signed(step.option.wpa) }}</span>
                 <span v-if="has(step.option.slotWpa)" :class="wpaTone(step.option.slotWpa)" :title="t('jev.card.slotWpaHint', { games: step.option.slotGames ?? 0 })">{{ t('jev.card.slot') }} {{ signed(step.option.slotWpa) }}</span>
                 <span v-if="has(step.option.vsWpa)" :class="wpaTone(step.option.vsWpa)" :title="t('jev.card.vsWpaHint', { games: step.option.vsGames ?? 0 })">{{ t('jev.card.vs') }} {{ signed(step.option.vsWpa) }}</span>
@@ -129,13 +129,13 @@ const levelsOf = (option: JevOption) => {
               <UBadge v-if="step.option.situational" :label="t('jev.card.situational')" color="warning" variant="subtle" size="xs" />
               <UBadge v-if="step.entry.scored[step.option.key]?.misfit" :label="t('jev.card.misfit')" color="error" variant="subtle" size="xs" :title="t('jev.card.misfitHint')" />
               <!-- Why Jev parts here from the most played. -->
-              <span v-if="recommended && step.entry.reason && step.option.key === step.entry.pick.key" class="text-[10px] font-medium leading-tight text-primary" :title="t('jev.reason.hint')">{{ why(step.entry.reason) }}</span>
+              <span v-if="recommended && step.entry.reason && step.option.key === step.entry.pick.key" class="text-2xs font-medium leading-tight text-primary" :title="t('jev.reason.hint')">{{ why(step.entry.reason) }}</span>
 
               <!-- The slot's other options, small, each with its score. -->
               <span v-if="stepOthers(step).length" class="mt-auto flex w-full flex-wrap justify-center gap-1.5 border-t border-default/60 pt-1.5">
                 <span v-for="option in stepOthers(step)" :key="option.key" class="flex flex-col items-center gap-0.5" :class="step.entry.scored[option.key]?.misfit ? 'opacity-50' : ''">
                   <JevOptionVisual :option="option" :champion-id="championId" size="sm" class="justify-center" />
-                  <span class="flex items-center gap-0.5 text-[10px] tabular-nums text-muted">
+                  <span class="flex items-center gap-0.5 text-2xs tabular-nums text-muted">
                     <UIcon v-if="option.key === step.entry.pick.key" name="i-tabler-chess-knight" class="size-3 text-primary" :aria-label="t('jev.card.jevPick')" />
                     <UIcon v-else-if="option.key === step.entry.standard.key" name="i-tabler-database" class="size-3 text-dimmed" :aria-label="t('jev.card.standardPick')" />
                     {{ score(step.entry, option) }}

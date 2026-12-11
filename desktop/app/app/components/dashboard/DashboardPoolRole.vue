@@ -61,7 +61,7 @@ const linkOf = (championId: number) => ({ path: `/champions/${championId}`, quer
             <SkeletonImage :src="champions.get(champion.championId)?.iconUrl ?? null" :alt="champions.get(champion.championId)?.name ?? ''" class="size-8 shrink-0 rounded" />
             <span class="min-w-0">
               <span class="block truncate text-sm font-medium text-default">{{ champions.get(champion.championId)?.name ?? `#${champion.championId}` }}</span>
-              <span class="block text-[11px] text-dimmed">{{ gamesLabel(champion.games) }}</span>
+              <span class="block text-mini text-dimmed">{{ gamesLabel(champion.games) }}</span>
             </span>
           </span>
           <span class="text-right font-semibold" :class="winRateTone(rate(champion.wins, champion.games))">{{ formatPercentage(rate(champion.wins, champion.games), 0) }}</span>

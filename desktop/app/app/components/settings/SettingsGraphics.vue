@@ -25,7 +25,7 @@ async function restart() {
   <section class="space-y-4 surface rounded-xl p-5">
     <header class="flex items-center gap-2">
       <UIcon name="i-ph-cpu-light" class="size-5 text-primary" />
-      <h2 class="text-sm font-semibold text-highlighted">{{ t('graphics.title') }}</h2>
+      <h3 class="text-sm font-semibold text-highlighted">{{ t('graphics.title') }}</h3>
     </header>
 
     <USwitch

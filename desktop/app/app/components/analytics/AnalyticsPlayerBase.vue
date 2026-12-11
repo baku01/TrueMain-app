@@ -24,7 +24,7 @@ const y = computed(() => Math.min(100, Math.max(0, ((Math.log2(props.base.depth)
       <span class="absolute left-[75%] top-[75%] -translate-x-1/2 -translate-y-1/2 text-xs text-dimmed">{{ t('analytics.playerBase.broad') }}</span>
       <span class="absolute size-3 -translate-x-1/2 translate-y-1/2 rounded-full bg-primary shadow-[0_0_0_4px_color-mix(in_oklch,var(--ui-primary)_25%,transparent)]" :style="{ left: `${x}%`, bottom: `${y}%` }" />
     </div>
-    <div class="mt-1.5 flex justify-between text-[10px] text-dimmed"><span>{{ t('analytics.playerBase.breadth') }}</span><span class="tabular-nums">{{ base.breadth.toFixed(2) }} · {{ base.depth.toFixed(2) }}</span></div>
-    <p class="text-[10px] text-dimmed">{{ t('analytics.playerBase.depth') }} · {{ t('analytics.playerBase.players', { players: base.players.toLocaleString() }) }}</p>
+    <div class="mt-1.5 flex justify-between text-2xs text-dimmed"><span>{{ t('analytics.playerBase.breadth') }}</span><span class="tabular-nums">{{ base.breadth.toFixed(2) }} · {{ base.depth.toFixed(2) }}</span></div>
+    <p class="text-2xs text-dimmed">{{ t('analytics.playerBase.depth') }} · {{ t('analytics.playerBase.players', { players: base.players.toLocaleString() }) }}</p>
   </div>
 </template>

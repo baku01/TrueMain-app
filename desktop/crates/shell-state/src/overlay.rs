@@ -645,9 +645,8 @@ impl OverlaySettings {
     fn with_new_panels_placed(mut self, known: impl Fn(OverlayPanel) -> bool) -> Self {
         // The lane gold sits on the scoreboard and the tips under the
         // objectives, never on an anchor: they hold no spot.
-        let anchored = |panel: OverlayPanel| {
-            panel != OverlayPanel::LaneGold && panel != OverlayPanel::Tips
-        };
+        let anchored =
+            |panel: OverlayPanel| panel != OverlayPanel::LaneGold && panel != OverlayPanel::Tips;
         let new: Vec<OverlayPanel> = OverlayPanel::ALL
             .into_iter()
             .filter(|panel| {
@@ -1340,9 +1339,11 @@ mod tests {
         assert_eq!(settings.objectives, OverlaySettings::default().objectives);
         assert!(settings.objectives.enabled);
         assert_eq!(settings.objectives.trigger, PanelTrigger::Always);
+        // The lane gold sits on the scoreboard and the tips under the
+        // objectives: neither holds a spot (`with_new_panels_placed`).
         let taken: Vec<_> = OverlayPanel::ALL
             .into_iter()
-            .filter(|panel| *panel != Objectives && *panel != OverlayPanel::LaneGold)
+            .filter(|panel| ![Objectives, OverlayPanel::LaneGold, Tips].contains(panel))
             .filter(|panel| OverlaySettings::default().panel(*panel).custom.is_none())
             .map(|panel| OverlaySettings::default().panel(panel).anchor)
             .collect();

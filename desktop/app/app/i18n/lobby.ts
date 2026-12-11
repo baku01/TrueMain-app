@@ -33,7 +33,7 @@ export default {
     'lobby.page.title': 'Builds do lobby',
     'lobby.page.connected': 'Abre sozinho num lobby que escolhe os campeões nele, como o Swiftplay.',
     'lobby.page.disconnected': 'Abra o League of Legends: um lobby de Swiftplay abre aqui as builds dos seus dois campeões.',
-    'lobby.eyebrow': 'Swiftplay',
+    'lobby.eyebrow': 'Jogo Rápido',
     'lobby.title': 'Seus campeões',
     'lobby.status.lobby': 'No lobby',
     'lobby.status.matchmaking': 'Na fila',

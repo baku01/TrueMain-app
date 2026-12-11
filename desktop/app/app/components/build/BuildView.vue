@@ -262,11 +262,11 @@ const emptyMessage = computed(() => t('build.view.none'))
       <div v-if="shown && !kitShown" class="ml-auto flex gap-6 text-right">
         <div v-if="shown.winRate !== null">
           <p class="text-lg font-bold leading-tight tabular-nums" :class="winRateTone(shown.winRate)">{{ formatPercentage(shown.winRate, 1) }}</p>
-          <p class="text-[11px] text-muted">{{ t('build.compact.gameWinRate') }}</p>
+          <p class="text-mini text-muted">{{ t('build.compact.gameWinRate') }}</p>
         </div>
         <div v-if="draft?.build?.lane?.winRate != null">
           <p class="text-lg font-bold leading-tight tabular-nums" :class="winRateTone(draft.build.lane.winRate)">{{ formatPercentage(draft.build.lane.winRate, 1) }}</p>
-          <p class="text-[11px] text-muted">{{ t('build.compact.laneWinRate') }}</p>
+          <p class="text-mini text-muted">{{ t('build.compact.laneWinRate') }}</p>
         </div>
       </div>
     </header>

@@ -17,8 +17,8 @@ export function useLoadingPlayers() {
       if (insideTauri()) {
         const { invoke } = await import('@tauri-apps/api/core')
         const { listen } = await import('@tauri-apps/api/event')
-        const stop = await listen<LoadingView>('loading://players', event => (view.value = event.payload))
-        onScopeDispose(stop)
+        // Never unlistened: the roster is the window's, followed for its whole life whichever component asked first.
+        await listen<LoadingView>('loading://players', event => (view.value = event.payload))
         view.value = await invoke<LoadingView>('loading_players')
       }
       else if (import.meta.dev) {

@@ -53,7 +53,7 @@ public static class DraftBanScorer
             foreach (var target in targets.Where(target => target.Weight > 0d))
             {
                 var record = records.GetValueOrDefault(target.ChampionId, DraftLaneRecord.Empty);
-                if (!record.Versus.TryGetValue(enemy, out var pairing))
+                if (!record.Threats.TryGetValue(enemy, out var pairing))
                 {
                     continue;
                 }

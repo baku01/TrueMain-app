@@ -33,13 +33,19 @@ export interface LaneSolution {
   occupancy: Occupancy
 }
 
-/** Shares by pick rate, each champion's over its lanes, from the source's tier-list rows. */
-export function sharesOf(rows: { championId: number, position: string, pickRate: number }[]): ShareOf {
+/**
+ * Shares by pick rate, each champion's over its lanes, from the source's
+ * tier-list rows. A pick rate not measured (null, or no number) is no share:
+ * the lane stays reachable at `SHARE_FLOOR` rather than read on a scale the
+ * other lanes' rates are not on.
+ */
+export function sharesOf(rows: { championId: number, position: string, pickRate: number | null }[]): ShareOf {
   const totals = new Map<number, number>()
   const rates = new Map<string, number>()
   for (const row of rows) {
-    totals.set(row.championId, (totals.get(row.championId) ?? 0) + row.pickRate)
-    rates.set(`${row.championId}:${row.position}`, row.pickRate)
+    const rate = typeof row.pickRate === 'number' && Number.isFinite(row.pickRate) && row.pickRate > 0 ? row.pickRate : 0
+    totals.set(row.championId, (totals.get(row.championId) ?? 0) + rate)
+    rates.set(`${row.championId}:${row.position}`, rate)
   }
   return (championId, position) => {
     const total = totals.get(championId) ?? 0

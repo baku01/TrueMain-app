@@ -10,6 +10,7 @@
 use lcu::{Error, ItemSetDraft, LcuClient, NamedBlock};
 
 use crate::record::SharedClient;
+use crate::sync::RwLockExt;
 
 /// What the command answers when the client's list could not be read, so
 /// nothing was written. Matched by the frontend.
@@ -39,8 +40,7 @@ pub async fn import_kit_item_set(
 
 async fn write(client: &SharedClient, draft: &ItemSetDraft) -> Result<(), String> {
     let client = client
-        .read()
-        .expect("client lock poisoned")
+        .read_or_recover()
         .clone()
         .ok_or_else(|| "the League client is not running".to_string())?;
 
@@ -68,18 +68,22 @@ const RECOMMENDED_PREFIX: &str = "!!!truemain-";
 /// of ours. So ours start above Blitz's, still within the game's 32-bit rank.
 const RECOMMENDED_RANK: i64 = 2_000_000_000;
 
-/// The game's `Config/Global/Recommended` folders, where the game is: the
-/// client says where it is installed (a client that does not falls back to
-/// the default install), and Garena's builds keep the config in a sibling
-/// `Game` folder.
-async fn recommended_folders(client: &LcuClient) -> Vec<std::path::PathBuf> {
-    let install = std::path::PathBuf::from(client.install_dir().await.unwrap_or_else(|_| {
+/// Where the game is: the client says where it is installed, and a client
+/// that does not falls back to the default install.
+async fn install_dir(client: &LcuClient) -> std::path::PathBuf {
+    std::path::PathBuf::from(client.install_dir().await.unwrap_or_else(|_| {
         if cfg!(target_os = "macos") {
             "/Applications/League of Legends.app/Contents/LoL".to_string()
         } else {
             r"C:\Riot Games\League of Legends".to_string()
         }
-    }));
+    }))
+}
+
+/// The game's `Config/Global/Recommended` folders under `install`; Garena's
+/// builds keep the config in a sibling `Game` folder. Reads the disk: called
+/// off the async runtime, like every file access here.
+fn recommended_folders(install: &std::path::Path) -> Vec<std::path::PathBuf> {
     [install.join("Config"), install.join("../Game/Config")]
         .into_iter()
         .filter(|root| root.is_dir())
@@ -112,8 +116,15 @@ pub async fn clear_after_game(client: std::sync::Arc<LcuClient>) {
         Ok(removed) => tracing::debug!(removed, "item set cleared after the game"),
         Err(error) => tracing::warn!(%error, "could not clear the item set after the game"),
     }
-    for folder in recommended_folders(&client).await {
-        remove_recommended(&folder);
+    let install = install_dir(&client).await;
+    let removed = tokio::task::spawn_blocking(move || {
+        for folder in recommended_folders(&install) {
+            remove_recommended(&folder);
+        }
+    })
+    .await;
+    if let Err(error) = removed {
+        tracing::warn!(%error, "could not clear the recommended item sets after the game");
     }
 }
 
@@ -130,12 +141,20 @@ pub async fn write_recommended_item_sets(
     sets: Vec<serde_json::Value>,
 ) -> Result<(), String> {
     let client = client
-        .read()
-        .expect("client lock poisoned")
+        .read_or_recover()
         .clone()
         .ok_or_else(|| "the League client is not running".to_string())?;
+    let install = install_dir(&client).await;
+    tokio::task::spawn_blocking(move || write_recommended(&install, &sets))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+/// The files themselves, on a blocking thread: a disk write must not hold one
+/// of the async runtime's.
+fn write_recommended(install: &std::path::Path, sets: &[serde_json::Value]) -> Result<(), String> {
     let mut written = false;
-    for folder in recommended_folders(&client).await {
+    for folder in recommended_folders(install) {
         std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
         remove_recommended(&folder);
         for (index, set) in sets.iter().enumerate() {

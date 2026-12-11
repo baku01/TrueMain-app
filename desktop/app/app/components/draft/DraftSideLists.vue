@@ -59,7 +59,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
       <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-highlighted [&::-webkit-details-marker]:hidden">
         <UIcon name="i-lucide-star" class="size-4 text-primary" />
         <span class="truncate">{{ shownKind === 'ban' ? t('draft.side.favoriteBans') : t('draft.side.favoritePicks') }}</span>
-        <span v-if="favorites.length" class="ml-auto text-[11px] font-normal tabular-nums text-dimmed">{{ favorites.length }}</span>
+        <span v-if="favorites.length" class="ml-auto text-mini font-normal tabular-nums text-dimmed">{{ favorites.length }}</span>
         <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0 text-dimmed transition-transform group-open/sec:rotate-90" :class="!favorites.length && 'ml-auto'" />
       </summary>
       <ul v-if="favorites.length" class="flex flex-col px-1.5 pb-1.5">
@@ -68,15 +68,15 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
             <ChampionPortrait :champion-id="championId" size="sm" class="size-7! rounded-md!" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold text-highlighted">{{ nameOf(championId) }}</span>
-              <span v-if="entry" class="flex items-center gap-1 text-[10px] text-dimmed"><TierBadge :caption="false" :size="14" :tier="entry.tier" />{{ formatPercentage(entry.pickRate) }}</span>
-              <span v-else class="text-[10px] text-dimmed">{{ t('draft.side.offLane') }}</span>
+              <span v-if="entry" class="flex items-center gap-1 text-2xs text-dimmed"><TierBadge :caption="false" :size="14" :tier="entry.tier" />{{ formatPercentage(entry.pickRate) }}</span>
+              <span v-else class="text-2xs text-dimmed">{{ t('draft.side.offLane') }}</span>
             </span>
             <span v-if="entry" class="w-11 text-right text-xs font-semibold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate) }}</span>
           </button>
           <DraftChampionAction :champion-id="championId" compact class="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100" />
         </li>
       </ul>
-      <p v-else class="px-2.5 pb-2.5 text-[11px] text-dimmed">{{ t('draft.side.favoritesEmpty') }}</p>
+      <p v-else class="px-2.5 pb-2.5 text-mini text-dimmed">{{ t('draft.side.favoritesEmpty') }}</p>
     </details>
 
     <!-- Who beats our lane opponent. -->
@@ -84,7 +84,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
       <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-data-good [&::-webkit-details-marker]:hidden">
         <ChampionPortrait :champion-id="opponentId" size="sm" class="size-5! rounded!" />
         <span class="truncate">{{ t('draft.side.counters', { name: nameOf(opponentId) }) }}</span>
-        <span class="ml-auto text-[11px] font-normal tabular-nums text-dimmed">{{ opponentCounters.length }}</span>
+        <span class="ml-auto text-mini font-normal tabular-nums text-dimmed">{{ opponentCounters.length }}</span>
         <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0 text-dimmed transition-transform group-open/sec:rotate-90" />
       </summary>
       <ul class="flex flex-col px-1.5 pb-1.5">
@@ -93,7 +93,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
             <ChampionPortrait :champion-id="counter.championId" size="sm" class="size-7! rounded-md!" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold text-highlighted">{{ nameOf(counter.championId) }}</span>
-              <span class="text-[10px] text-dimmed">{{ t('draft.side.games', { games: formatCount(counter.games) }) }}</span>
+              <span class="text-2xs text-dimmed">{{ t('draft.side.games', { games: formatCount(counter.games) }) }}</span>
             </span>
             <span class="w-11 text-right text-xs font-semibold tabular-nums text-data-good">{{ formatPercentage(counter.winRate) }}</span>
           </button>
@@ -107,7 +107,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
       <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-highlighted [&::-webkit-details-marker]:hidden">
         <img :src="getPositionIconUrl(position)" alt="" class="size-4">
         <span class="truncate">{{ t('draft.side.tierList', { lane: positionLabel(position, { short: true }) ?? '' }) }}</span>
-        <span class="ml-auto text-[11px] font-normal tabular-nums text-dimmed">{{ tierList.length }}</span>
+        <span class="ml-auto text-mini font-normal tabular-nums text-dimmed">{{ tierList.length }}</span>
         <UIcon name="i-lucide-chevron-right" class="size-3.5 shrink-0 text-dimmed transition-transform group-open/sec:rotate-90" />
       </summary>
       <ul class="flex flex-col px-1.5 pb-1.5">
@@ -116,7 +116,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
             <ChampionPortrait :champion-id="entry.championId" size="sm" class="size-7! rounded-md!" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold text-highlighted">{{ nameOf(entry.championId) }}</span>
-              <span class="flex items-center gap-1 text-[10px] text-dimmed"><TierBadge :caption="false" :size="14" :tier="entry.tier" />{{ formatPercentage(entry.pickRate) }}</span>
+              <span class="flex items-center gap-1 text-2xs text-dimmed"><TierBadge :caption="false" :size="14" :tier="entry.tier" />{{ formatPercentage(entry.pickRate) }}</span>
             </span>
             <span class="w-11 text-right text-xs font-semibold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate) }}</span>
           </button>
@@ -126,7 +126,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
       <button
         v-if="tierList.length > TIER_PREVIEW"
         type="button"
-        class="flex w-full items-center justify-center gap-1 border-t border-white/[0.05] py-1.5 text-[11px] font-medium text-muted transition-colors hover:bg-accented/30 hover:text-highlighted"
+        class="flex w-full items-center justify-center gap-1 border-t border-white/[0.05] py-1.5 text-mini font-medium text-muted transition-colors hover:bg-accented/30 hover:text-highlighted"
         @click="tiersExpanded = !tiersExpanded"
       >
         {{ tiersExpanded ? t('draft.side.collapse') : t('draft.side.more') }}
@@ -146,7 +146,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
           <ChampionPortrait :champion-id="reading.id" size="sm" class="size-7! rounded-md! ring-2" :class="reading.opponent ? 'ring-enemy/70' : 'ring-transparent'" />
           <span class="w-16 truncate text-xs font-semibold text-highlighted">{{ reading.name }}</span>
           <span class="flex min-w-0 flex-1 flex-wrap gap-1">
-            <span v-for="fact in standout(reading)" :key="fact" class="rounded px-1 py-px text-[10px] font-semibold" :class="reading.read[fact] >= 0.67 ? 'bg-primary/15 text-primary' : 'bg-accented/60 text-default'" :title="t(`jev.fact.${fact}.hint`)">{{ t(`jev.fact.${fact}`) }}</span>
+            <span v-for="fact in standout(reading)" :key="fact" class="rounded px-1 py-px text-2xs font-semibold" :class="reading.read[fact] >= 0.67 ? 'bg-primary/15 text-primary' : 'bg-accented/60 text-default'" :title="t(`jev.fact.${fact}.hint`)">{{ t(`jev.fact.${fact}`) }}</span>
           </span>
         </li>
       </ul>

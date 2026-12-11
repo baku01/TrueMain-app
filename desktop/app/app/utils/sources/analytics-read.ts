@@ -7,6 +7,7 @@ import { tencentAnalytics } from '~/utils/sources/analytics-tencent'
 import { opggAnalytics } from '~/utils/sources/analytics-opgg'
 import { combineAnalytics } from '~/utils/sources/analytics-combined'
 import { settled } from '~/utils/sources'
+import { readItemStats } from '~/utils/blitz/item-stats'
 
 type Reader = (championId: number, position: string, eloBracket: unknown, region?: string, opponentId?: number | null) => Promise<ChampionAnalytics>
 
@@ -39,13 +40,18 @@ const answered = (analytics: ChampionAnalytics | null): analytics is ChampionAna
  */
 export async function readAnalytics(championId: number, position: string, eloBracket: unknown, region = 'all', opponentId: number | null = null): Promise<AnalyticsRead> {
   if (region !== 'all') return { analytics: await lolalyticsAnalytics(championId, position, eloBracket, region, opponentId), sources: ['lolalytics'] }
-  const reads = await settled(POOLED.map(([, read]) => read(championId, position, eloBracket, region, opponentId)))
+  // Blitz's item WPA, read beside the sources: it orders the "winning" lists
+  // by what an item adds rather than by who buys it (`combineAnalytics`).
+  const [reads, effects] = await Promise.all([
+    settled(POOLED.map(([, read]) => read(championId, position, eloBracket, region, opponentId))),
+    readItemStats(championId, position, opponentId).catch(() => null),
+  ])
   const all = POOLED.flatMap(([source], index) => (answered(reads[index] ?? null) ? [{ source, analytics: reads[index]! }] : []))
   const present = opponentId === null ? all : all.filter(entry => entry.analytics.versus === opponentId)
   if (present.length) {
     const others = present.some(entry => entry.source !== 'blitz' && entry.analytics.options)
     const answers = present.map(entry => (entry.source === 'blitz' && others ? withoutBuilds(entry.analytics) : entry.analytics))
-    return { analytics: combineAnalytics(answers, opponentId), sources: present.map(entry => entry.source) }
+    return { analytics: combineAnalytics(answers, opponentId, effects?.size ? effects : null), sources: present.map(entry => entry.source) }
   }
   // None read the matchup: the first lane's figures, said so by the page (`versus` null).
   const lane = all[0]

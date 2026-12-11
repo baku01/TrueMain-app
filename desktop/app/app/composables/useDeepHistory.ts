@@ -3,13 +3,12 @@ import type { BlitzHistorySource, GameSource } from '~/utils/deep-history'
 import type { MatchAnswer, RiotTimeline } from '~/utils/blitz/player'
 import { HISTORY_DEEP_CEILING } from '~/composables/usePlayerRecord'
 import { blitzGet } from '~/utils/blitz/client'
-import { withMarks } from '~/utils/blitz/marks'
+import { readHistoryGames } from '~/utils/blitz/history'
 import { homeRegionOf, readPlayerAccount, readPlayerMatchIds, regionOfPlatform, splitRiotId } from '~/utils/blitz/player'
-import { gameOf } from '~/utils/blitz/profile'
-import { gameIdOfMatch, idsToRead, mapLimit, mergeHistory, sourceCounts } from '~/utils/deep-history'
+import { idsToRead, mapLimit, mergeHistory, readHistoryGame, sourceCounts } from '~/utils/deep-history'
 import { historyStore } from '~/utils/history-store'
 
-/** Matches read from Blitz at once. */
+/** Matches read from Blitz at once, where the page reads them itself (`npm run dev`); the shell paces its own. */
 const CONCURRENCY = 4
 
 /** Match ids read per step: the page recomputes as each step lands. */
@@ -21,7 +20,6 @@ const SAVE_EVERY = 24
 /** Steps in a row that read no game before Blitz is left for the session: its answers are failing (offline, down), not a few old games. */
 const MISSES_BEFORE_STOP = 2
 
-const SUMMONERS_RIFT = 11
 
 /**
  * The account's reading this session — how Blitz is read for it, its match
@@ -51,6 +49,7 @@ export function useDeepHistory() {
   const own = usePlayerRecord()
   const { state } = useLcuState()
   const owner = useState<string | null>('deep-history-owner', () => null)
+  // Both lists are replaced whole, never edited in place: held raw (`markRaw`) where they are set, no proxy over hundreds of games.
   const saved = useState<PlayerGame[]>('deep-history-saved', () => [])
   const fetched = useState<PlayerGame[]>('deep-history-blitz', () => [])
   const phase = useState<'idle' | 'client' | 'blitz' | 'done'>('deep-history-phase', () => 'idle')
@@ -83,7 +82,7 @@ export function useDeepHistory() {
     let games = stored.games
     if (import.meta.dev && !games.length && !insideTauri()) games = await useDevScenarios().savedHistory()
     if (state.value.riotId !== riotId || session?.riotId !== riotId) return
-    saved.value = games
+    saved.value = markRaw(games)
     session.puuid = stored.puuid
   }
 
@@ -100,24 +99,11 @@ export function useDeepHistory() {
     return {
       puuid,
       matchIds: () => readPlayerMatchIds(region, parts.gameName, parts.tagLine),
+      // Read and reduced by the shell: the page gets each game, never the match and timeline it came from.
+      games: ids => readHistoryGames(puuid, ids),
       // Not `readMatch` nor `readTimeline`: their session caches would keep a hundred heavy answers for a page that reads each once and keeps the game it makes.
       match: id => blitzGet<MatchAnswer>('lol', `lol/match/${id}`),
       timeline: id => blitzGet<RiotTimeline>('lol', `lol/timeline/${id}`),
-    }
-  }
-
-  /** One match as one of the player's games, with its marks on Summoner's Rift (the lane leads); null when it cannot be read. */
-  async function readGame(source: BlitzHistorySource, id: string): Promise<PlayerGame | null> {
-    try {
-      const read = gameOf(await source.match(id), source.puuid)
-      if (!read) return null
-      // The game is the one the id names, even when the answer carries no match id of its own: else it would never count as read.
-      const game = { ...read, gameId: gameIdOfMatch(id) ?? read.gameId }
-      if (game.mapId !== SUMMONERS_RIFT || game.remake) return game
-      return withMarks(game, await source.timeline(id).catch(() => null))
-    }
-    catch {
-      return null
     }
   }
 
@@ -143,13 +129,13 @@ export function useDeepHistory() {
     if (!todo.length) return false
     phase.value = 'blitz'
     const step = todo.slice(0, STEP)
-    const read = await mapLimit(step, CONCURRENCY, id => readGame(source, id))
+    const read = source.games ? await source.games(step) : await mapLimit(step, CONCURRENCY, id => readHistoryGame(source, id))
     if (session?.riotId !== riotId || state.value.riotId !== riotId) return false
     step.forEach((id, index) => {
       if (!read[index]) current.failed.add(id)
     })
     const landed = read.filter((game): game is PlayerGame => game !== null)
-    fetched.value = [...fetched.value, ...landed]
+    fetched.value = markRaw([...fetched.value, ...landed])
     current.misses = landed.length ? 0 : current.misses + 1
     if (current.misses >= MISSES_BEFORE_STOP) {
       // Blitz stopped answering: what it gave stays, the rest waits for the next session.

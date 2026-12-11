@@ -16,12 +16,14 @@ const props = defineProps<{
 
 const { t } = useT()
 const query = ref('')
+// What the list is filtered by: the term once typing settles (`useDebouncedSearch`).
+const term = useDebouncedSearch(query)
 const group = ref<CatalogGroup | 'all'>('all')
 const allModes = ref(false)
 const selectedId = ref<number | null>(null)
 
 const entries = computed(() => buildCatalog(props.items, allModes.value))
-const sections = computed(() => searchCatalog(entries.value, query.value, group.value === 'all' ? null : group.value))
+const sections = computed(() => searchCatalog(entries.value, term.value, group.value === 'all' ? null : group.value))
 const total = computed(() => sections.value.reduce((sum, section) => sum + section.entries.length, 0))
 const selected = computed(() => entries.value.find(entry => entry.item.id === selectedId.value) ?? null)
 
@@ -72,7 +74,7 @@ function select(itemId: number) {
         </div>
         <template v-else>
           <section v-for="section in sections" :key="section.group">
-            <h2 class="sticky top-0 z-10 -mx-3 mb-1.5 flex items-center gap-2 bg-muted/90 px-5 py-1.5 backdrop-blur"><span class="stat-label">{{ section.label }}</span><span class="rounded-full bg-accented px-1.5 text-[10px] text-muted">{{ section.entries.length }}</span></h2>
+            <h2 class="sticky top-0 z-10 -mx-3 mb-1.5 flex items-center gap-2 bg-muted px-5 py-1.5"><span class="stat-label">{{ section.label }}</span><span class="rounded-full bg-accented px-1.5 text-2xs text-muted">{{ section.entries.length }}</span></h2>
             <ul class="space-y-1">
               <li v-for="entry in section.entries" :key="entry.item.id">
                 <button
@@ -103,7 +105,7 @@ function select(itemId: number) {
             </ul>
           </section>
           <p v-if="total === 0" class="py-8 text-center text-sm text-muted">
-            {{ query ? t('items.noMatch', { query }) : t('items.empty') }}
+            {{ term ? t('items.noMatch', { query: term }) : t('items.empty') }}
           </p>
         </template>
       </div>

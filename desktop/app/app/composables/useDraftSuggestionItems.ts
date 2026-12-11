@@ -3,10 +3,11 @@ import type { DraftState } from '~/types/lcu'
 import type { Subclass } from '~/utils/jev-classes'
 import type { RankedPick } from '~/utils/jev-recommend'
 import type { WeightedScore } from '~/utils/draft-weights'
+import { comfortScore } from '~/utils/draft-categories'
+import { clearsMastery, weightedScore } from '~/utils/draft-weights'
 import { COMFORT_GAMES } from '~/utils/draft-comfort'
 import { compBalanceDelta } from '~/utils/draft-damage'
 import { shiftOf } from '~/utils/draft-experience'
-import { clearsMastery, comfortScore, weightedScore } from '~/utils/draft-weights'
 import { SUBCLASSES } from '~/utils/jev-classes'
 
 const FRONTLINE_CLASSES = new Set<Subclass>(['Vanguard', 'Warden', 'Juggernaut'])

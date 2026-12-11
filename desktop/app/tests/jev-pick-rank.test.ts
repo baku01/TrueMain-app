@@ -2,13 +2,13 @@ import type { JevOption, JevSlot } from '~/utils/jev-build'
 import type { Needs } from '~/utils/jev-recommend'
 import type { JevQuestion } from '~/utils/jev'
 import type { Request } from '~/utils/jev-read'
+import { championReadKey, knownChampionRead } from '~/utils/jev-read-cache'
 import { ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PICK_WEIGHTS, rankPicks, rankSlot } from '~/utils/jev-recommend'
 import { askBatches } from '~/utils/jev-ask'
-import { championReadKey, knownChampionRead } from '~/utils/jev-read'
 
-vi.mock('~/utils/jev', () => ({ askJev: vi.fn() }))
+vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test' }))
 
 describe('a part Jev read for the others but not this one', () => {
   it('counts as neutral for a pick, so an unread candidate does not rank on the source alone', () => {
@@ -38,7 +38,7 @@ describe('a part Jev read for the others but not this one', () => {
 describe('the enemy kits the pick and the build ask at once', () => {
   beforeEach(() => {
     vi.stubGlobal('useChampionStatics', () => ({ champions: ref(new Map()), patch: ref('dedupe') }))
-    vi.stubGlobal('useChampionTexts', () => ({ textOf: (id: number) => ({ id, name: `C${id}`, classes: [], kit: [] }) }))
+    vi.stubGlobal('useChampionTexts', () => ({ textOf: (id: number) => ({ id, name: `C${id}`, classes: [], kit: id === 62 ? [] : [{ key: 'Q', name: 'Q', description: 'q' }] }) }))
     vi.stubGlobal('useDamageProfiles', () => ({ profileOf: () => null, load: async () => {} }))
   })
   afterEach(() => vi.unstubAllGlobals())
@@ -49,7 +49,7 @@ describe('the enemy kits the pick and the build ask at once', () => {
     const gate = new Promise<void>(resolve => (release = resolve))
     const jev = vi.fn(async (_state: unknown, questions: Record<string, JevQuestion>) => {
       await gate
-      return Object.fromEntries(Object.keys(questions).map(name => [name, { type: 'score' as const, score: 1, confidence: 1, probabilities: {} }]))
+      return { model: 'jev-test', usage: null, dropped: [], answers: Object.fromEntries(Object.keys(questions).map(name => [name, { type: 'score' as const, score: 1, confidence: 1, probabilities: {} }])) }
     })
     const ask = (parts: Request[]) => askBatches(parts, { ask: jev })
     const pick = useJevEnemies().read([61], ask)
@@ -58,5 +58,25 @@ describe('the enemy kits the pick and the build ask at once', () => {
     await Promise.all([pick, build])
     expect(jev).toHaveBeenCalledTimes(1)
     expect(knownChampionRead(championReadKey('dedupe', 61))).toBeTruthy()
+  })
+
+  it('leave out an enemy whose English kit did not come in, told as not answered and kept for nothing', async () => {
+    const { useJevEnemies } = await import('~/composables/useJevEnemies')
+    const jev = vi.fn(async (_state: unknown, questions: Record<string, JevQuestion>) =>
+      ({ model: 'jev-test', usage: null, dropped: [], answers: Object.fromEntries(Object.keys(questions).map(name => [name, { type: 'score' as const, score: 1, confidence: 1, probabilities: {} }])) }))
+    const asked = await useJevEnemies().read([63, 62], parts => askBatches(parts, { ask: jev }))
+    expect(Object.keys(jev.mock.calls[0]![1]).every(name => name.startsWith('e63_'))).toBe(true)
+    expect(asked.coverage).toEqual({ asked: 14, answered: 7 })
+    expect(asked.failure).toMatchObject({ kind: 'noTexts' })
+    expect(knownChampionRead(championReadKey('dedupe', 62))).toBeUndefined()
+  })
+
+  it('are kept under the version that answered: another than the pinned one is not served for it', async () => {
+    const { useJevEnemies } = await import('~/composables/useJevEnemies')
+    const jev = vi.fn(async (_state: unknown, questions: Record<string, JevQuestion>) =>
+      ({ model: 'jev-other', usage: null, dropped: [], answers: Object.fromEntries(Object.keys(questions).map(name => [name, { type: 'score' as const, score: 1, confidence: 1, probabilities: {} }])) }))
+    await useJevEnemies().read([64], parts => askBatches(parts, { ask: jev }))
+    expect(knownChampionRead(championReadKey('dedupe', 64))).toBeUndefined()
+    expect(knownChampionRead(championReadKey('dedupe', 64, 'jev-other'))).toBeTruthy()
   })
 })

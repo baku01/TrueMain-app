@@ -9,6 +9,7 @@ import type { LoadingPlayer } from '~/types/loading'
 import { laneRows, leftTeam } from '~/utils/item-value'
 import { loadingLineOf } from '~/utils/player-intel'
 import { premades } from '~/utils/premade'
+import { keepIfSame } from '~/utils/stable'
 
 /**
  * The running game, read through its own API (#1748): the ten players, lane
@@ -34,10 +35,16 @@ const props = defineProps<{
 
 // ─── The clock ──────────────────────────────────────────────────────────────
 
-// Set right on every reading (`useGameClock`). Handed to a player only while
-// they are dead, for the respawn countdown: the others' rows do not redraw on
-// every tick.
+// Set right on every reading (`useGameClock`), ticking four times a second. The screen reads it only
+// through whole seconds — the strip's time, each dead player's countdown — so it redraws once a
+// second at most rather than on every tick.
 const clock = useGameClock(() => props.sync)
+const seconds = computed(() => Math.floor(clock.value))
+
+/** Each dead player's seconds before they are back, by Riot ID, counted down from the respawn time the game gave at the death. */
+const respawns = computed<Map<string, number>>(previous => keepIfSame(previous, new Map(props.game.players.flatMap(player =>
+  player.dead && player.respawnAt != null ? [[player.riotId, Math.max(0, Math.ceil(player.respawnAt - clock.value))] as const] : []))))
+const respawnOf = (player: GamePlayer | null) => (player?.dead ? respawns.value.get(player.riotId) ?? null : null)
 
 const { t } = useT()
 const MAPS = computed<Record<number, string>>(() => ({ 11: t('game.map.rift'), 12: t('game.map.abyss'), 30: t('game.map.arena') }))
@@ -62,8 +69,10 @@ const groups = computed(() => premades(props.lines ?? []))
 const masteries = useGameMasteries(() => props.lines ?? [], () => props.platformId ?? '')
 const premadeOf = (line: LoadingPlayer | null) => (line?.riotId ? groups.value.get(line.riotId) ?? null : null)
 const masteryOf = (line: LoadingPlayer | null) => (line?.riotId ? masteries.value.get(line.riotId) ?? null : null)
-/** Each side's picks, for the teams' damage split. */
+/** Each side's picks, for the teams' damage split: kept while they read the same, the game being read anew every two seconds. */
 const picksOf = (team: GameTeam) => props.game.players.filter(player => player.team === team).map(player => ({ championId: idOfAlias.value.get(player.champion.toLowerCase()) ?? 0, position: player.position || null })).filter(pick => pick.championId > 0)
+const leftPicks = computed<ReturnType<typeof picksOf>>(previous => keepIfSame(previous, picksOf(left.value)))
+const rightPicks = computed<ReturnType<typeof picksOf>>(previous => keepIfSame(previous, picksOf(right.value)))
 const me = computed(() => props.game.players.find(player => player.isMe) ?? null)
 
 /** Lane by lane, so each row is a lane's face-off (`utils/item-value.ts`, shared with the overlay). */
@@ -108,13 +117,13 @@ const sideLabel = (team: GameTeam, ours: boolean) => {
       </div>
 
       <div class="flex items-center gap-3 justify-self-end">
-        <span class="stat-value text-xl leading-none tabular-nums" :title="t('game.gameTime')">{{ formatDuration(clock) }}</span>
+        <span class="stat-value text-xl leading-none tabular-nums" :title="t('game.gameTime')">{{ formatDuration(seconds) }}</span>
         <slot name="actions" />
       </div>
     </header>
 
     <!-- Each team's damage split, as Blitz's game page leads with it. -->
-    <DraftTeamDamageMeter :allies="picksOf(left)" :enemies="picksOf(right)" class="surface rounded-xl px-4 py-3" :aria-label="t('game.team.damage')" />
+    <DraftTeamDamageMeter :allies="leftPicks" :enemies="rightPicks" class="surface rounded-xl px-4 py-3" :aria-label="t('game.team.damage')" />
 
     <GameNextItem v-if="game.myTeam" :game="game" />
     <GameSkillOrder v-if="me" :player="me" :champion-id="idOfAlias.get(me.champion.toLowerCase()) ?? null" />
@@ -140,7 +149,7 @@ const sideLabel = (team: GameTeam, ours: boolean) => {
         >
           <GamePlayerSide
             :player="row.ally"
-            :clock="row.ally?.dead ? clock : 0"
+            :respawn-in="respawnOf(row.ally)"
             :line="row.allyLine"
             :reading="reading"
             :premade="premadeOf(row.allyLine)"
@@ -154,7 +163,7 @@ const sideLabel = (team: GameTeam, ours: boolean) => {
           </div>
           <GamePlayerSide
             :player="row.enemy"
-            :clock="row.enemy?.dead ? clock : 0"
+            :respawn-in="respawnOf(row.enemy)"
             :line="row.enemyLine"
             :reading="reading"
             :premade="premadeOf(row.enemyLine)"

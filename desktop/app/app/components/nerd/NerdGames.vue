@@ -18,6 +18,8 @@ const props = defineProps<{
 
 const { t } = useT()
 const f = useNerdFormat()
+// One formatter for every date of the table: `toLocaleString` builds one per call, three hundred rows a render.
+const DATE = new Intl.DateTimeFormat(undefined, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
 const champions = useStaticChampionsById()
 
 interface Column {
@@ -41,7 +43,7 @@ const metricColumn = (key: MetricKey): Column => ({
 })
 
 const columns = computed<Column[]>(() => [
-  { key: 'date', label: t('nerd.col.date'), value: row => row.game.playedAt, show: row => new Date(row.game.playedAt).toLocaleString(undefined, { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }), align: 'left' },
+  { key: 'date', label: t('nerd.col.date'), value: row => row.game.playedAt, show: row => DATE.format(new Date(row.game.playedAt)), align: 'left' },
   { key: 'result', label: t('nerd.col.result'), value: row => (row.win ? 1 : 0), show: row => (row.win ? t('nerd.winShort') : t('nerd.lossShort')) },
   { key: 'champion', label: t('nerd.col.champion'), value: row => champions.value.get(row.game.championId)?.name ?? '', show: row => champions.value.get(row.game.championId)?.name ?? '—', align: 'left' },
   { key: 'position', label: t('nerd.col.position'), value: row => row.game.position ?? '', show: row => (row.game.position ? POSITION_BY_VALUE.get(row.game.position)?.shortLabel ?? row.game.position : '—'), align: 'left' },
@@ -82,12 +84,22 @@ function sortBy(key: string) {
     descending.value = true
   }
 }
+/**
+ * Each game's cells as they read, worked out once per game and column set rather than on every
+ * render; a sort only reorders them, and the rows themselves are memoised on them (`v-memo`).
+ */
+const lines = computed(() => props.rows.map(row => ({
+  row,
+  icon: champions.value.get(row.game.championId)?.iconUrl,
+  texts: columns.value.map(column => column.show(row)),
+})))
+
 const sorted = computed(() => {
   const column = columns.value.find(entry => entry.key === sortKey.value) ?? columns.value[0]!
   const direction = descending.value ? -1 : 1
-  return [...props.rows].sort((a, b) => {
-    const x = column.value(a)
-    const y = column.value(b)
+  return [...lines.value].sort((a, b) => {
+    const x = column.value(a.row)
+    const y = column.value(b.row)
     // Unmeasured last, whichever way.
     if (x === null || y === null) return x === null ? (y === null ? 0 : 1) : -1
     return (x < y ? -1 : x > y ? 1 : 0) * direction
@@ -117,7 +129,7 @@ const sorted = computed(() => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in sorted" :key="row.game.gameId" class="border-t border-default/60 hover:bg-elevated/40" :class="row.win ? 'nerd-row-win' : 'nerd-row-loss'">
+          <tr v-for="{ row, icon, texts } in sorted" :key="row.game.gameId" v-memo="[texts, icon]" class="border-t border-default/60 hover:bg-elevated/40" :class="row.win ? 'nerd-row-win' : 'nerd-row-loss'">
             <td
               v-for="(column, index) in columns"
               :key="column.key"
@@ -125,13 +137,13 @@ const sorted = computed(() => {
               :class="[column.align === 'left' ? 'text-left' : 'text-right', index === 0 ? 'sticky left-0 bg-(--tm-pane) pl-4 text-muted' : '', column.key === 'result' ? 'font-semibold text-highlighted' : '']"
             >
               <span v-if="column.key === 'champion'" class="flex items-center gap-1.5">
-                <SkeletonImage :src="champions.get(row.game.championId)?.iconUrl" alt="" class="size-5 shrink-0 rounded" />
-                {{ column.show(row) }}
+                <SkeletonImage :src="icon" alt="" class="size-5 shrink-0 rounded" />
+                {{ texts[index] }}
               </span>
               <span v-else-if="column.key === 'result'" class="inline-flex items-center gap-1.5">
-                <span class="size-1.5 rounded-full" :class="row.win ? 'bg-(--nerd-win)' : 'bg-(--nerd-loss)'" />{{ column.show(row) }}
+                <span class="size-1.5 rounded-full" :class="row.win ? 'bg-(--nerd-win)' : 'bg-(--nerd-loss)'" />{{ texts[index] }}
               </span>
-              <template v-else>{{ column.show(row) }}</template>
+              <template v-else>{{ texts[index] }}</template>
             </td>
           </tr>
         </tbody>

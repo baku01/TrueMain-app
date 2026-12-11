@@ -99,7 +99,7 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
             <div class="flex gap-1.5">
               <div v-for="candidate in runnersUp" :key="candidate.itemId" class="flex flex-col items-center gap-0.5">
                 <GameTooltipItemIcon :item="statics[candidate.itemId] ?? null" :width="30" :height="30" class="size-[30px] rounded" />
-                <span class="text-[10px] tabular-nums text-dimmed">{{ percent(candidate.share) }}</span>
+                <span class="text-2xs tabular-nums text-dimmed">{{ percent(candidate.share) }}</span>
               </div>
             </div>
           </div>
@@ -131,7 +131,7 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
             class="rounded"
             :class="index === 0 ? 'size-9 ring-1 ring-primary/60' : 'size-7 opacity-70'"
           />
-          <span class="text-[10px] tabular-nums" :class="index === 0 ? 'text-muted' : 'text-dimmed'">{{ percent(candidate.share) }}</span>
+          <span class="text-2xs tabular-nums" :class="index === 0 ? 'text-muted' : 'text-dimmed'">{{ percent(candidate.share) }}</span>
         </div>
       </div>
       <p v-if="reason(boots[0] ?? null)" class="max-w-40 text-xs text-dimmed">

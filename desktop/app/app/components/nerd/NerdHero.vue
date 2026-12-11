@@ -85,7 +85,7 @@ const streak = computed(() => props.report?.sequence.streaks ?? null)
           <div class="absolute inset-y-[-4px] left-1/2 w-0.5 rounded-full bg-(--ui-text-dimmed)" />
           <div class="absolute top-1/2 size-3.5 -translate-1/2 rounded-full bg-(--nerd-win) ring-2 ring-(--tm-pane)" :style="{ left: `${overview.rate * 100}%` }" />
         </div>
-        <div class="mt-1 flex justify-between text-[10px] tabular-nums text-dimmed">
+        <div class="mt-1 flex justify-between text-2xs tabular-nums text-dimmed">
           <span>0%</span><span>{{ t('nerd.ref.coinShort') }}</span><span>100%</span>
         </div>
         <NerdLead
@@ -104,17 +104,17 @@ const streak = computed(() => props.report?.sequence.streaks ?? null)
         <div class="nerd-tile">
           <p class="stat-label">{{ t('nerd.hero.duration') }}</p>
           <p class="nerd-tile-value">{{ f.minutes(overview.duration) }}</p>
-          <p class="text-[11px] tabular-nums text-dimmed">{{ t('nerd.hero.durationSplit', { win: f.minutes(overview.durationWin), loss: f.minutes(overview.durationLoss) }) }}</p>
+          <p class="text-mini tabular-nums text-dimmed">{{ t('nerd.hero.durationSplit', { win: f.minutes(overview.durationWin), loss: f.minutes(overview.durationLoss) }) }}</p>
         </div>
         <div class="nerd-tile">
           <p class="stat-label">{{ t('nerd.hero.kda') }}</p>
           <p class="nerd-tile-value">{{ f.number(overview.kda, 2) }}</p>
-          <p class="text-[11px] text-dimmed">{{ t('nerd.hero.kdaHint') }}</p>
+          <p class="text-mini text-dimmed">{{ t('nerd.hero.kdaHint') }}</p>
         </div>
         <div class="nerd-tile">
           <p class="stat-label">{{ t('nerd.hero.lp') }}</p>
           <p class="nerd-tile-value">{{ lp?.measured ? `${f.signed(lp.net)} LP` : '—' }}</p>
-          <p class="text-[11px] tabular-nums text-dimmed">
+          <p class="text-mini tabular-nums text-dimmed">
             {{ lp?.measured ? t('nerd.hero.lpSplit', { count: lp.measured, win: lp.perWin === null ? '—' : f.signed(lp.perWin, 1), loss: lp.perLoss === null ? '—' : f.signed(lp.perLoss, 1) }) : t('nerd.hero.lpNone') }}
           </p>
         </div>
@@ -123,7 +123,7 @@ const streak = computed(() => props.report?.sequence.streaks ?? null)
           <p class="nerd-tile-value">
             {{ streak ? (streak.current > 0 ? t('nerd.hero.streakWins', { count: streak.current }) : t('nerd.hero.streakLosses', { count: -streak.current })) : '—' }}
           </p>
-          <p class="text-[11px] tabular-nums text-dimmed">{{ streak ? t('nerd.hero.streakLongest', { wins: streak.longestWin, losses: streak.longestLoss }) : '' }}</p>
+          <p class="text-mini tabular-nums text-dimmed">{{ streak ? t('nerd.hero.streakLongest', { wins: streak.longestWin, losses: streak.longestLoss }) : '' }}</p>
         </div>
       </div>
 
@@ -163,7 +163,7 @@ const streak = computed(() => props.report?.sequence.streaks ?? null)
         </div>
         <UButton v-if="reading || paused" size="xs" color="neutral" variant="ghost" :icon="paused ? 'i-lucide-play' : 'i-lucide-pause'" :label="paused ? t('nerd.hero.resume') : t('nerd.hero.pause')" @click="$emit('toggleReading')" />
       </div>
-      <p v-if="sourceParts.length" class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dimmed">
+      <p v-if="sourceParts.length" class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-mini text-dimmed">
         <span>{{ t('nerd.source.title') }}:</span>
         <span v-for="part in sourceParts" :key="part.source" class="flex items-center gap-1">
           <UIcon :name="SOURCE_ICONS[part.source]" class="size-3.5" />{{ t(`nerd.source.${part.source}`, { count: part.count }) }}
@@ -208,7 +208,7 @@ const streak = computed(() => props.report?.sequence.streaks ?? null)
   padding: 0.625rem 0.75rem;
   background: color-mix(in oklch, var(--ui-bg-elevated) 55%, transparent);
   box-shadow: inset 0 0 0 1px var(--ui-border);
-  backdrop-filter: blur(6px);
+  /* No backdrop blur: the glow behind drifts without end, and a blurred backdrop would be filtered again every frame. */
 }
 
 .nerd-tile-value {

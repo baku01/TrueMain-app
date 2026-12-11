@@ -86,13 +86,13 @@ const KEY_TONE: Record<string, string> = { P: 'text-dimmed', Q: 'text-toned', W:
             <UIcon :name="section.icon" class="size-4" />{{ t(`insights.${section.key}`) }}
           </h3>
           <ul class="space-y-2">
-            <li v-for="(line, index) in insights[section.key]" :key="index" class="flex gap-2 leading-relaxed text-default" :class="embedded ? 'text-[13px]' : 'text-sm'">
+            <li v-for="(line, index) in insights[section.key]" :key="index" class="flex gap-2 leading-relaxed text-default" :class="embedded ? 'text-compact' : 'text-sm'">
               <span class="mt-2 size-1.5 shrink-0 rounded-full" :class="section.tone.replace('text-', 'bg-')" />
               <span class="selectable">
                 <template v-for="(token, at) in tokens(line)" :key="at">
                   <span v-if="'spell' in token" class="relative mx-0.5 inline-flex translate-y-1 align-baseline">
                     <GameTooltipChampionSpellIcon :spell="spell(token.spell)" :width="22" :height="22" class="size-[22px] rounded" />
-                    <span class="absolute -right-1.5 -top-1.5 text-[9px] font-bold" :class="KEY_TONE[token.spell]">{{ token.spell }}</span>
+                    <span class="absolute -right-1.5 -top-1.5 text-3xs font-bold" :class="KEY_TONE[token.spell]">{{ token.spell }}</span>
                   </span>
                   <span v-else-if="'item' in token" class="mx-0.5 inline-flex translate-y-1 align-baseline">
                     <GameTooltipItemIcon :item="items[token.item] ?? null" :width="22" :height="22" class="size-[22px] rounded" />
@@ -103,7 +103,7 @@ const KEY_TONE: Record<string, string> = { P: 'text-dimmed', Q: 'text-toned', W:
             </li>
           </ul>
         </section>
-        <p class="text-right text-[10px] text-dimmed">{{ t('insights.source') }}</p>
+        <p class="text-right text-2xs text-dimmed">{{ t('insights.source') }}</p>
       </template>
     </div>
   </div>

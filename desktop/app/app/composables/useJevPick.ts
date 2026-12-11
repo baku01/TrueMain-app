@@ -1,13 +1,15 @@
 import type { EnemyAssessment } from '~/composables/useJevEnemies'
 import type { Outcome } from '~/utils/jev-answers'
-import type { JevAnswer } from '~/utils/jev'
+import type { JevReply } from '~/utils/jev'
+import type { Asked } from '~/utils/jev-ask'
 import type { PickBoard, PickRead } from '~/utils/jev-read-pick'
 import type { Request } from '~/utils/jev-read'
+import { batches } from '~/utils/jev-batches'
+import { hasKit } from '~/utils/jev-read'
 import type { RankedPick } from '~/utils/jev-recommend'
-import { jevKeyStatus } from '~/utils/jev'
-import { askBatches, mergeAsked, outcomeOf } from '~/utils/jev-ask'
-import { batches } from '~/utils/jev-read'
-import { judgeable, keepPickRead, knownPickRead, pickBoardKey, pickReadKey, pickRequest, readPick } from '~/utils/jev-read-pick'
+import { JEV_MODEL, jevKeyStatus } from '~/utils/jev'
+import { answeredBy, askBatches, mergeAsked, outcomeOf, textsFailure } from '~/utils/jev-ask'
+import { judgeable, keepPickRead, knownPickRead, pickBoardKey, pickReadKey, pickRequests, readPick } from '~/utils/jev-read-pick'
 import { rankPicks } from '~/utils/jev-recommend'
 
 /** The draft a pick is chosen for. */
@@ -48,7 +50,7 @@ export const pickKey = (subject: PickSubject) =>
  * Champion select's pick with Jev, on the player's click — its calls are
  * paid. The source's best candidates for our lane are read by Jev against the
  * lane opponent, with our team and against the enemy team
- * (`utils/jev-read`'s `pickRequest`), and ranked with the source's own
+ * (`utils/jev-read-pick`'s `pickRequests`), and ranked with the source's own
  * ranking (`rankPicks`); the enemy kits are read too, for what the enemy team
  * throws at us (`useJevEnemies`). A board that moves leaves the answer
  * `stale` (`useJevAnswer`); a candidate already read on this board is not
@@ -59,7 +61,7 @@ export function useJevPick(subject: Ref<PickSubject | null>) {
   const { textOf, loadAll } = useChampionTexts()
   const reader = useJevEnemies()
   const jev = useJevAnswer<PickAnswer>(() => (subject.value ? { id: `pick:${subject.value.position}`, key: pickKey(subject.value) } : null))
-  const memo = new Map<string, Record<string, JevAnswer>>()
+  const memo = new Map<string, JevReply>()
   /** Whether Jev has anything to judge: an opponent, a locked ally or an enemy. */
   const canAsk = computed(() => !!subject.value && judgeable(boardOf(subject.value)))
   const ranked = computed<RankedPick[]>(() => (jev.answer.value && subject.value ? rankPicks(subject.value.candidates.slice(0, ASKED), jev.answer.value.reads) : []))
@@ -77,25 +79,37 @@ export function useJevPick(subject: Ref<PickSubject | null>) {
     const unread = candidates.map(candidate => candidate.championId).filter(id => !knownPickRead(keyOf(id)))
     await Promise.all([loadAll([...unread, ...current.allies, ...board.enemyIds]), reader.load()])
     const texts = (ids: number[], chars: number) => ids.map(id => textOf(id, chars)).filter(text => !!text)
-    const request = pickRequest({
-      position: current.position,
-      opponent: current.opponentId ? textOf(current.opponentId, 360) : null,
-      allies: texts(current.allies, 260),
-      enemies: texts(board.enemyIds.filter(id => id !== current.opponentId), 260),
-      candidates: texts(unread, 320),
-    })
+    const opponent = current.opponentId ? textOf(current.opponentId, 360) : null
+    const allies = texts(current.allies, 260)
+    const enemies = texts(board.enemyIds.filter(id => id !== current.opponentId), 260)
+    // A candidate whose English kit did not come in is not asked (`hasKit`), its questions told as not answered.
+    const asking = texts(unread, 320)
+    const readable = asking.filter(hasKit)
+    const blank = asking.filter(text => !hasKit(text))
+    const requests = pickRequests({ position: current.position, opponent, allies, enemies, candidates: readable })
+    const perCandidate = readable.length ? requests.reduce((sum, request) => sum + Object.keys(request.questions).length, 0) / readable.length : 0
+    const unreadable: Asked[] = blank.length && perCandidate
+      ? [{ answers: {}, models: [], coverage: { asked: blank.length * perCandidate, answered: 0 }, failure: textsFailure(blank.map(text => text.name).join(', ')) }]
+      : []
     // The enemy kits too, the ones not read this patch: what the team throws at us is half of the screen.
     const askAll = (parts: Request[]) => askBatches(parts, { memo })
-    const asked = mergeAsked(...await Promise.all([askAll(batches(request)), reader.read(board.enemyIds, askAll)]))
-    for (const id of unread) {
-      const read = readPick(id, asked.answers)
-      if (read) keepPickRead(keyOf(id), read)
-    }
+    const asked = mergeAsked(...await Promise.all([askAll(requests.flatMap(request => batches(request))), reader.read(board.enemyIds, askAll)]), ...unreadable)
     const { failure, partial } = outcomeOf(asked)
     if (failure && !partial) return { status: 'error', failure }
-    if (!partial) memo.clear()
+    // Kept for the session only when read against every kit of the board in English, under the version that answered;
+    // read beside a missing kit, the memo keeps the batches for an ask on the same texts.
+    const model = answeredBy(asked, JEV_MODEL)
+    const whole = [opponent, ...allies, ...enemies].every(text => !text || hasKit(text))
+    if (!partial && whole) memo.clear()
+    const fresh = new Map<number, PickRead>()
+    for (const { id } of readable) {
+      const read = readPick(id, asked.answers)
+      if (!read) continue
+      fresh.set(id, read)
+      if (model && whole) keepPickRead(pickReadKey(version, board, id, model), read)
+    }
     const reads = new Map(candidates.flatMap(({ championId }) => {
-      const read = knownPickRead(keyOf(championId))
+      const read = knownPickRead(keyOf(championId)) ?? fresh.get(championId)
       return read ? [[championId, read] as [number, PickRead]] : []
     }))
     return { status: 'ready', partial, failure, answer: { reads, assessment: reader.assess(current.enemies, current.opponentId) } }

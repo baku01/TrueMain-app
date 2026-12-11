@@ -4,7 +4,10 @@ import { plainAbility } from '~/utils/jev-build'
 /**
  * A champion as Jev reads it (`utils/jev-read`): its English name, Riot's
  * classes, its passive and abilities in English (`useJevTexts`), each cut to
- * `chars`. The kits must be loaded first (`loadAll`), or a kit is empty.
+ * `chars`. The kits must be loaded first (`loadAll`), or a kit is empty — and
+ * never the player's language in its place: a kit that did not come in English
+ * reads empty (`hasKit`), and the asks leave it out rather than read it
+ * translated.
  */
 export function useChampionTexts() {
   const { champions } = useChampionStatics()

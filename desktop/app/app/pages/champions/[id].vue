@@ -1,7 +1,4 @@
 <script setup lang="ts">
-import ChampionAbilities from '~/components/Champion/ChampionAbilities.vue'
-import ChampionCounters from '~/components/Champion/ChampionCounters.vue'
-import ChampionSynergies from '~/components/Champion/ChampionSynergies.vue'
 import { POSITIONS, positionLabel } from '#common/utils/positions'
 import type { ChampionTierListResponse, ChampionTrendPoint } from '#shared/types/champions'
 import type { TierEntry } from '~/composables/useTierList'
@@ -14,6 +11,11 @@ import { normalizePatch } from '~/utils/sources/directory'
  * builds on that lane in the same view the draft opens after a pick. The lanes
  * offered are the ones the site tiers it on, most played first.
  */
+// The views behind a tab, loaded when first opened: the page opens on the builds.
+const ChampionAbilities = defineAsyncComponent(() => import('~/components/Champion/ChampionAbilities.vue'))
+const ChampionCounters = defineAsyncComponent(() => import('~/components/Champion/ChampionCounters.vue'))
+const ChampionSynergies = defineAsyncComponent(() => import('~/components/Champion/ChampionSynergies.vue'))
+
 const { t } = useT()
 const route = useRoute()
 const router = useRouter()
@@ -141,7 +143,7 @@ const heroTrend = computed<ChampionTrendPoint[] | null>(() => {
          lane's figures against the patch before; the app's lane picker stands in
          for the lane icon. -->
     <div class="shrink-0 space-y-2 px-4 pt-3">
-      <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-xs text-muted">
+      <nav :aria-label="t('app.breadcrumb')" class="flex items-center gap-1.5 text-xs text-muted">
         <UButton icon="i-lucide-arrow-left" :label="t('app.page.champions')" to="/champions" size="xs" color="neutral" variant="ghost" />
         <span class="text-dimmed">/</span>
         <NuxtLink to="/tierlist" class="rounded px-1.5 py-0.5 transition-colors hover:bg-accented/50 hover:text-highlighted">{{ t('app.page.tierlist') }}</NuxtLink>
@@ -200,11 +202,11 @@ const heroTrend = computed<ChampionTrendPoint[] | null>(() => {
       </nav>
       <ChampionCounters v-if="view === 'counters'" :champion-id="championId" :position="lane" class="min-h-0 flex-1" />
       <ChampionSynergies v-else-if="view === 'synergies'" :champion-id="championId" :position="lane" class="min-h-0 flex-1" />
-      <KitPanel v-else-if="view === 'kits'" :champion-id="championId" :position="lane" class="min-h-0 flex-1" />
+      <LazyKitPanel v-else-if="view === 'kits'" :champion-id="championId" :position="lane" class="min-h-0 flex-1" />
       <ChampionAbilities v-else-if="view === 'abilities'" :champion-id="championId" class="min-h-0 flex-1" />
       <div v-else-if="view === 'jungle'" class="min-h-0 flex-1 overflow-y-auto">
         <!-- The tab names it: the card holds the paths alone. -->
-        <JunglePaths :champion-id="championId" bare class="surface rounded-2xl p-4" />
+        <LazyJunglePaths :champion-id="championId" bare class="surface rounded-2xl p-4" />
       </div>
       <BuildView v-else :champion-id="championId" :position="lane" class="min-h-0 flex-1">
         <template #advice>

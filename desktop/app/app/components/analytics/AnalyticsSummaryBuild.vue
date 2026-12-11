@@ -125,11 +125,11 @@ const line = (measure: { winRate: number, games: number } | null) => (measure ? 
           <h3 class="text-sm font-semibold text-highlighted">{{ t('analytics.slot', { slot: group.slot }) }}</h3>
           <div class="mt-2 flex items-start gap-1.5">
             <template v-for="(option, index) in group.options.slice(0, 3)" :key="option.itemId">
-              <span v-if="index" class="mt-3 text-[10px] font-semibold text-dimmed">{{ t('analytics.summary.or') }}</span>
+              <span v-if="index" class="mt-3 text-2xs font-semibold text-dimmed">{{ t('analytics.summary.or') }}</span>
               <div class="w-16">
                 <GameTooltipItemIcon :item="items[option.itemId] ?? null" :width="40" :height="40" class="mx-auto size-10 rounded" />
                 <p class="mt-0.5 text-xs font-semibold tabular-nums" :class="option.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ rate(option.winRate) }}</p>
-                <p class="text-[10px] tabular-nums text-dimmed">{{ option.games.toLocaleString() }}</p>
+                <p class="text-2xs tabular-nums text-dimmed">{{ option.games.toLocaleString() }}</p>
               </div>
             </template>
           </div>

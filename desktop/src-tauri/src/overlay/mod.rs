@@ -42,6 +42,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::game::SharedGame;
 use crate::record::SharedClient;
+use crate::sync::{MutexExt, RwLockExt};
 
 /// A panel's window, and the route its webview loads.
 pub fn label(panel: OverlayPanel) -> String {
@@ -158,18 +159,18 @@ impl Overlay {
     }
 
     pub fn settings(&self) -> OverlaySettings {
-        *self.settings.lock().expect("overlay settings poisoned")
+        *self.settings.lock_or_recover()
     }
 
     fn replace_settings(&self, settings: OverlaySettings) -> std::io::Result<()> {
         settings.save(&self.settings_path)?;
-        *self.settings.lock().expect("overlay settings poisoned") = settings;
+        *self.settings.lock_or_recover() = settings;
         Ok(())
     }
 
     pub fn view(&self) -> OverlayView {
         let settings = self.settings();
-        let binds = self.binds.lock().expect("overlay binds poisoned");
+        let binds = self.binds.lock_or_recover();
         let chords = OverlayPanel::ALL
             .into_iter()
             .filter_map(|panel| {
@@ -190,18 +191,17 @@ impl Overlay {
     }
 
     pub fn hud(&self) -> HudSettings {
-        *self.hud.lock().expect("overlay hud poisoned")
+        *self.hud.lock_or_recover()
     }
 
     /// How `chord` reads and what it also does in game, from the binds read.
     pub fn chord_view(&self, chord: &shell_state::keys::Chord) -> ChordView {
-        chord_view(&self.binds.lock().expect("overlay binds poisoned"), chord)
+        chord_view(&self.binds.lock_or_recover(), chord)
     }
 
     pub fn size(&self, panel: OverlayPanel) -> (f64, f64) {
         self.sizes
-            .lock()
-            .expect("overlay sizes poisoned")
+            .lock_or_recover()
             .get(&panel)
             .copied()
             .unwrap_or(INITIAL_SIZE)
@@ -211,7 +211,7 @@ impl Overlay {
     pub fn inputs(&self, app: &AppHandle) -> OverlayInputs {
         let (in_game, dead) = {
             let game = app.state::<SharedGame>();
-            let feed = game.lock().expect("game mutex poisoned");
+            let feed = game.lock_or_recover();
             match feed.current() {
                 Some(state) => (
                     true,
@@ -224,7 +224,7 @@ impl Overlay {
             }
         };
         let settings = self.settings();
-        let mut keys = self.keys.lock().expect("overlay keys poisoned");
+        let mut keys = self.keys.lock_or_recover();
         if !in_game {
             // A hide, and each toggle, lasts for the game it was pressed in.
             self.hidden_by_player.store(false, Ordering::SeqCst);
@@ -255,20 +255,13 @@ impl Overlay {
     /// changed what shows.
     pub fn read_keys(&self, keys: &KeysDown) -> bool {
         let settings = self.settings();
-        self.keys
-            .lock()
-            .expect("overlay keys poisoned")
-            .read(&settings, keys)
+        self.keys.lock_or_recover().read(&settings, keys)
     }
 
     /// Where the player dragged a panel in the preview, kept in memory and
     /// saved when the preview ends.
     pub fn place(&self, panel: OverlayPanel, point: OverlayPoint) {
-        self.settings
-            .lock()
-            .expect("overlay settings poisoned")
-            .panel_mut(panel)
-            .custom = Some(point);
+        self.settings.lock_or_recover().panel_mut(panel).custom = Some(point);
     }
 }
 
@@ -334,13 +327,13 @@ pub fn follow(app: &AppHandle, running: bool) {
 /// client, or with an answer this build cannot read, the last read stays —
 /// Riot's defaults before any.
 async fn read_hud(overlay: &Overlay, client: &SharedClient) {
-    let client = client.read().expect("client lock poisoned").clone();
+    let client = client.read_or_recover().clone();
     let Some(client) = client else {
         return;
     };
     match client.game_settings().await {
         Ok(body) => match HudSettings::from_game_settings(&body) {
-            Some(hud) => *overlay.hud.lock().expect("overlay hud poisoned") = hud,
+            Some(hud) => *overlay.hud.lock_or_recover() = hud,
             None => tracing::warn!("the client's game settings are not in a known shape"),
         },
         Err(error) => tracing::debug!(%error, "no game settings from the client"),
@@ -404,11 +397,11 @@ pub async fn overlay_read_binds(
     client: State<'_, SharedClient>,
 ) -> Result<OverlayView, String> {
     read_hud(&overlay, &client).await;
-    let client = client.read().expect("client lock poisoned").clone();
+    let client = client.read_or_recover().clone();
     if let Some(client) = client {
         match client.input_settings().await {
             Ok(body) => match GameBinds::from_input_settings(&body) {
-                Some(binds) => *overlay.binds.lock().expect("overlay binds poisoned") = binds,
+                Some(binds) => *overlay.binds.lock_or_recover() = binds,
                 None => tracing::warn!("the client's input settings are not in a known shape"),
             },
             Err(error) => tracing::debug!(%error, "no input settings from the client"),
@@ -452,8 +445,7 @@ pub fn overlay_fit(
     };
     overlay
         .sizes
-        .lock()
-        .expect("overlay sizes poisoned")
+        .lock_or_recover()
         .insert(panel, (width.ceil(), height.ceil()));
     apply(&app);
 }

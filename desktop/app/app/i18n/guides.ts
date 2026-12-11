@@ -155,7 +155,7 @@ export default {
     'guides.commentsLabel': 'Comentários',
     'guides.builds': 'Builds',
     'guides.partBuild': 'Build',
-    'guides.partMatchups': 'Matchups',
+    'guides.partMatchups': 'Confrontos',
     'guides.partGuide': 'Guia',
     'guides.contents': 'Conteúdo',
     'guides.runePage': 'Página {number}',

@@ -13,6 +13,8 @@ use lcu::record::HistoryGame;
 use lcu::{GameDetail, LcuClient, PlayerGame, PlayerRecord, Scoreboard};
 use tokio::task::JoinSet;
 
+use crate::sync::{MutexExt, RwLockExt};
+
 /// The client the supervisor is attached to, for commands that read it on
 /// demand. `None` whenever no client is — including a tape replay or the
 /// simulator, which stand in for the client's events but not for its API.
@@ -40,8 +42,7 @@ const GAMES_AT_ONCE: usize = 4;
 
 pub(crate) fn attached(client: &SharedClient) -> Result<Arc<LcuClient>, String> {
     client
-        .read()
-        .expect("client lock poisoned")
+        .read_or_recover()
         .clone()
         .ok_or_else(|| "the League client is not running".to_string())
 }
@@ -178,8 +179,8 @@ async fn reads(
     graded: &[i64],
 ) -> Reads {
     let wanted: Vec<(i64, bool, bool)> = {
-        let games = cache.games.lock().expect("cache lock poisoned");
-        let timelines = cache.timelines.lock().expect("cache lock poisoned");
+        let games = cache.games.lock_or_recover();
+        let timelines = cache.timelines.lock_or_recover();
         history
             .iter()
             .map(|game| game.game_id)
@@ -234,8 +235,8 @@ async fn reads(
             remember(&cache.timelines, game_id, timeline);
         }
     }
-    let games = cache.games.lock().expect("cache lock poisoned");
-    let timelines = cache.timelines.lock().expect("cache lock poisoned");
+    let games = cache.games.lock_or_recover();
+    let timelines = cache.timelines.lock_or_recover();
     let ids = history.iter().map(|game| game.game_id);
     (
         ids.clone()
@@ -256,16 +257,9 @@ async fn read_timeline(client: &LcuClient, game_id: i64) -> Option<Arc<GameTimel
 }
 
 fn cached<T>(cache: &Mutex<HashMap<i64, Arc<T>>>, game_id: i64) -> Option<Arc<T>> {
-    cache
-        .lock()
-        .expect("cache lock poisoned")
-        .get(&game_id)
-        .cloned()
+    cache.lock_or_recover().get(&game_id).cloned()
 }
 
 fn remember<T>(cache: &Mutex<HashMap<i64, Arc<T>>>, game_id: i64, value: Arc<T>) {
-    cache
-        .lock()
-        .expect("cache lock poisoned")
-        .insert(game_id, value);
+    cache.lock_or_recover().insert(game_id, value);
 }

@@ -5,8 +5,8 @@ import { readonly, shallowRef } from 'vue'
  * lolalytics, Mobalytics, Blitz, op.gg and Tencent (China) answer the
  * statistics, builds and recommendations, merged without counting a game
  * twice (`utils/sources`, `utils/sources/combined`). TrueMain's own API is
- * not asked — not even to stand in when they all fail: the shell refuses it
- * (`api.rs`), and what only it had is shown as unavailable.
+ * not asked — not even to stand in when they all fail: the shell has no client
+ * for it (`api.rs`), and what only it had is shown as unavailable.
  *
  * Listed most complete first: lolalytics and Mobalytics count nearly every
  * ranked game (Ahri's mid lane on 16.22, Emerald+: 262,160 and 263,049
@@ -41,9 +41,9 @@ export const leadSource = readonly(shallowRef<DataSource>(LEAD_SOURCE))
 export const SOURCE_ELO_BRACKET = 'EMERALD_PLUS'
 
 /**
- * Tell the shell TrueMain's API is never to be asked (`api.rs`): it refuses
- * every request to it, its own included — the choice an older version kept
- * when TrueMain was the picked source is overwritten.
+ * Tell the shell TrueMain's API is never to be asked (`api.rs`, which holds
+ * no client for it any more): the choice an older version kept when TrueMain
+ * was the picked source is overwritten.
  */
 export async function syncDataSourceWithShell() {
   if (!insideTauri()) return

@@ -25,6 +25,7 @@ use tauri::{
 
 use super::platform;
 use super::{label, SharedOverlay, VIEW_EVENT};
+use crate::sync::MutexExt;
 
 const KEYS_EVERY: Duration = Duration::from_millis(30);
 /// Ticks of `KEYS_EVERY` between two looks at the frontmost app (~240 ms):
@@ -101,7 +102,7 @@ pub fn setup(app: &AppHandle) {
 pub fn rebuild(app: &AppHandle) {
     let handle = app.clone();
     std::thread::spawn(move || {
-        let _rebuilding = REBUILDING.lock().expect("overlay rebuild poisoned");
+        let _rebuilding = REBUILDING.lock_or_recover();
         let overlay = handle.state::<SharedOverlay>().inner().clone();
         let settings = overlay.settings();
         let inputs = overlay.inputs(&handle);
@@ -169,7 +170,7 @@ fn build(app: &AppHandle, panel: OverlayPanel, opacity: f64) {
 }
 
 fn forget(slot: Slot) {
-    if let Some(applied) = APPLIED.lock().expect("overlay state poisoned").as_mut() {
+    if let Some(applied) = APPLIED.lock_or_recover().as_mut() {
         applied.remove(&slot);
     }
 }
@@ -179,7 +180,7 @@ fn forget(slot: Slot) {
 /// the settings' preview on a desk that has changed since.
 fn screen(app: &AppHandle) -> Option<Screen> {
     let monitors = app.available_monitors().unwrap_or_default();
-    let seen = *GAME_SCREEN.lock().expect("overlay screen poisoned");
+    let seen = *GAME_SCREEN.lock_or_recover();
     if let Some(seen) = seen.filter(|seen| monitors.iter().any(|monitor| of(monitor) == *seen)) {
         return Some(seen);
     }
@@ -243,7 +244,7 @@ fn locate_game(app: &AppHandle) {
     let Some(held) = screens::holding(&monitors, frame) else {
         return;
     };
-    *GAME_FRAME.lock().expect("overlay frame poisoned") = Some(screens::in_points(&held, frame));
+    *GAME_FRAME.lock_or_recover() = Some(screens::in_points(&held, frame));
     let Some(screen) = available
         .iter()
         .map(of)
@@ -251,10 +252,7 @@ fn locate_game(app: &AppHandle) {
     else {
         return;
     };
-    let previous = GAME_SCREEN
-        .lock()
-        .expect("overlay screen poisoned")
-        .replace(screen);
+    let previous = GAME_SCREEN.lock_or_recover().replace(screen);
     if previous != Some(screen) {
         tracing::info!(x = screen.area.x, y = screen.area.y, "the game's monitor");
     }
@@ -269,8 +267,7 @@ fn game_frame(screen: Screen) -> Rect {
         (area.x..area.x + area.width).contains(&x) && (area.y..area.y + area.height).contains(&y)
     };
     GAME_FRAME
-        .lock()
-        .expect("overlay frame poisoned")
+        .lock_or_recover()
         .filter(on_screen)
         .unwrap_or(area)
 }
@@ -337,7 +334,7 @@ fn apply_now(app: &AppHandle) {
 /// Main thread only.
 fn apply_window(app: &AppHandle, which: Slot, next: Applied) {
     let label = which.label();
-    let mut state = APPLIED.lock().expect("overlay state poisoned");
+    let mut state = APPLIED.lock_or_recover();
     let applied = state.get_or_insert_with(HashMap::new);
     let previous = applied.get(&which).copied();
     if previous == Some(next) {
@@ -393,8 +390,7 @@ fn place(origin: (f64, f64), scale: f64) -> Position {
 fn dragged(app: &AppHandle, which: OverlayPanel, position: tauri::PhysicalPosition<i32>) {
     let overlay = app.state::<SharedOverlay>().inner().clone();
     let applied = APPLIED
-        .lock()
-        .expect("overlay state poisoned")
+        .lock_or_recover()
         .as_ref()
         .and_then(|applied| applied.get(&Slot::Panel(which)).copied());
     let Some(applied) = applied else {

@@ -16,6 +16,8 @@ use tauri::{
     AppHandle, LogicalSize, Manager, PhysicalPosition, Position, Size, WebviewWindow, WindowEvent,
 };
 
+use crate::sync::MutexExt;
+
 const MAIN: &str = "main";
 const FILE: &str = "window-state.json";
 
@@ -53,7 +55,7 @@ pub fn restore(app: &AppHandle, show: bool) {
         if restore.maximized {
             let _ = window.maximize();
         }
-        *LAST.lock().expect("window state poisoned") = Some(saved);
+        *LAST.lock_or_recover() = Some(saved);
     } else {
         // Nothing saved yet: noted as it opens, so a window maximised before
         // it ever moves still has a size and place to un-maximise to.
@@ -103,7 +105,7 @@ fn note(window: &WebviewWindow) {
         return;
     }
     let maximized = window.is_maximized().unwrap_or(false);
-    let mut last = LAST.lock().expect("window state poisoned");
+    let mut last = LAST.lock_or_recover();
     if maximized {
         if let Some(last) = last.as_mut() {
             last.maximized = true;
@@ -130,7 +132,7 @@ fn note(window: &WebviewWindow) {
 /// Write what was last noted. Called when the window closes and when the app
 /// quits (macOS quits from its menu without closing the window first).
 pub fn save(app: &AppHandle) {
-    let last = *LAST.lock().expect("window state poisoned");
+    let last = *LAST.lock_or_recover();
     if let Some(placement) = last {
         if let Err(error) = placement.save(&path(app)) {
             tracing::warn!(%error, "the window's place could not be saved");

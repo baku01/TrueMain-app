@@ -82,7 +82,7 @@ const iconOf = (player: OneTrick) => (player.profileIconId !== null && patch.val
       <div class="min-w-0">
         <h3 class="flex items-center gap-2 text-base font-semibold text-highlighted">
           <UIcon name="i-lucide-crosshair" class="size-4 text-primary" />{{ t('onetricks.title') }}
-          <span v-if="answer" class="rounded bg-primary/15 px-1.5 py-px text-[10px] font-bold text-primary" :title="t('onetricks.from', { source: SOURCE_NAME[answer.source] })">{{ SOURCE_NAME[answer.source] }}</span>
+          <span v-if="answer" class="rounded bg-primary/15 px-1.5 py-px text-2xs font-bold text-primary" :title="t('onetricks.from', { source: SOURCE_NAME[answer.source] })">{{ SOURCE_NAME[answer.source] }}</span>
         </h3>
         <p class="text-xs text-muted">{{ t('onetricks.description', { name: nameOf(championId) }) }}</p>
       </div>

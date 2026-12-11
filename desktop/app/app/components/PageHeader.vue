@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { navSection } from '~/utils/nav'
+
 /**
  * The one page header of the desktop app, on Blitz's pattern: over the title a breadcrumb saying where the page sits
  * (section / page); the title in the display face, with an optional muted
@@ -22,21 +24,11 @@ defineProps<{
 const { t } = useT()
 const route = useRoute()
 
-/** Each page's section, as the side menu files it (`AppNav`). */
-const PAGES: [string, string, string | null][] = [
-  ['/champions', 'i-tabler-swords', 'nav.group.champions'], ['/tierlist', 'i-tabler-chart-bar', 'nav.group.champions'],
-  ['/analytics', 'i-tabler-chart-line', 'nav.group.champions'], ['/classes', 'i-tabler-hierarchy-2', 'nav.group.champions'],
-  ['/stats', 'i-tabler-chart-dots', 'nav.group.champions'],
-  ['/matchup', 'i-tabler-scale', 'nav.group.champions'], ['/jev', 'i-tabler-chess-knight', 'nav.group.champions'], ['/probuild', 'i-tabler-trophy', 'nav.group.builds'],
-  ['/guides', 'i-tabler-book', 'nav.group.builds'],
-  ['/kits', 'i-tabler-backpack', 'nav.group.builds'], ['/items', 'i-tabler-flask', 'nav.group.builds'],
-  ['/patchnotes', 'i-tabler-news', 'nav.group.builds'], ['/draft', 'i-tabler-users-group', 'nav.inGame'],
-  ['/lobby', 'i-tabler-users-group', 'nav.inGame'],
-  ['/game', 'i-tabler-crosshair', 'nav.inGame'], ['/overlay', 'i-tabler-eye', 'nav.inGame'],
-  ['/favorites', 'i-tabler-star', null], ['/settings', 'i-tabler-settings', null], ['/nerd-stats', 'i-tabler-math-function', null],
-]
-const page = computed(() => PAGES.find(([path]) => route.path.startsWith(path)) ?? (route.path === '/' ? ['/', 'i-tabler-home', null] : null))
-const section = computed(() => (page.value?.[2] ? t(page.value[2]) : null))
+/** The page's section, as the side menu files it (`utils/nav.ts`). */
+const section = computed(() => {
+  const key = navSection(route.path)
+  return key ? t(key) : null
+})
 </script>
 
 <template>

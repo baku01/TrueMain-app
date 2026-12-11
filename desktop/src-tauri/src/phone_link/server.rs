@@ -16,19 +16,26 @@ use phone_link::Frame;
 use tauri::AppHandle;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{watch, Semaphore};
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, WebSocketConfig};
 use tokio_tungstenite::tungstenite::Message;
 
-use super::{Inner, Outgoing};
+use super::{Inner, Outbox, Outgoing};
+use crate::sync::MutexExt;
 
 const DISCOVERY_PATH: &str = "/truemain-link";
 /// A phone that has not finished the handshake by then is dropped.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
 /// The phone pings every 20 s; silence this long means it is gone.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(75);
+/// The WebSocket upgrade itself: a peer that opens the port and stalls is dropped.
+const UPGRADE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Connections served at once. A player has a phone or two; the rest of the
+/// port's budget is for a phone looking for this desktop across the network.
+/// Past it a connection is dropped, not queued.
+const MAX_CONNECTIONS: usize = 8;
 
 pub async fn listen(
     app: AppHandle,
@@ -36,6 +43,7 @@ pub async fn listen(
     listener: TcpListener,
     mut stop: watch::Receiver<bool>,
 ) {
+    let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     loop {
         tokio::select! {
             accepted = listener.accept() => {
@@ -43,7 +51,15 @@ pub async fn listen(
                 if !is_local(peer.ip()) {
                     continue;
                 }
-                tokio::spawn(handle(app.clone(), inner.clone(), stream, peer));
+                let Ok(slot) = slots.clone().try_acquire_owned() else {
+                    tracing::debug!(%peer, "phone link at capacity, connection dropped");
+                    continue;
+                };
+                let (app, inner) = (app.clone(), inner.clone());
+                tokio::spawn(async move {
+                    handle(app, inner, stream, peer).await;
+                    drop(slot);
+                });
             }
             _ = stop.changed() => break,
         }
@@ -87,10 +103,9 @@ async fn handle(app: AppHandle, inner: Arc<Inner>, mut stream: TcpStream, peer: 
         max_message_size: Some(phone_link::crypto::MAX_FRAME),
         ..Default::default()
     };
-    let Ok(socket) =
-        tokio_tungstenite::accept_hdr_async_with_config(stream, refuse_browsers, Some(config))
-            .await
-    else {
+    let upgrade =
+        tokio_tungstenite::accept_hdr_async_with_config(stream, refuse_browsers, Some(config));
+    let Ok(Ok(socket)) = tokio::time::timeout(UPGRADE_TIMEOUT, upgrade).await else {
         return;
     };
     tracing::debug!(%peer, "phone connected");
@@ -138,12 +153,22 @@ async fn session(
     socket: tokio_tungstenite::WebSocketStream<TcpStream>,
 ) {
     let (mut sink, mut source) = socket.split();
-    let (outbox, mut queue) = mpsc::unbounded_channel::<Outgoing>();
+    let (outbox, mut queue, overflowed) = Outbox::new();
     let connection = Arc::new(Mutex::new(Connection::new()));
     let id = inner.register(connection.clone(), outbox.clone());
 
+    let mut writer_overflowed = overflowed.clone();
     let writer = tokio::spawn(async move {
-        while let Some(outgoing) = queue.recv().await {
+        loop {
+            // A full queue closes the socket at once, ahead of what it holds.
+            let outgoing = tokio::select! {
+                biased;
+                Ok(_) = writer_overflowed.wait_for(|full| *full) => Outgoing::Close("overflow".into()),
+                outgoing = queue.recv() => match outgoing {
+                    Some(outgoing) => outgoing,
+                    None => break,
+                },
+            };
             let message = match outgoing {
                 Outgoing::Frame(Frame::Text(text)) => Message::Text(text),
                 Outgoing::Frame(Frame::Binary(bytes)) => Message::Binary(bytes),
@@ -167,13 +192,22 @@ async fn session(
     let info = inner.info();
     let started = tokio::time::Instant::now();
     loop {
-        let open = connection.lock().expect("connection poisoned").is_open();
+        let open = connection.lock_or_recover().is_open();
         let wait = if open {
             IDLE_TIMEOUT
         } else {
             HANDSHAKE_TIMEOUT.saturating_sub(started.elapsed())
         };
-        let message = match tokio::time::timeout(wait, source.next()).await {
+        let mut reader_overflowed = overflowed.clone();
+        let next = tokio::select! {
+            biased;
+            Ok(_) = reader_overflowed.wait_for(|full| *full) => {
+                tracing::debug!("phone link closed, the phone stopped reading");
+                break;
+            }
+            next = tokio::time::timeout(wait, source.next()) => next,
+        };
+        let message = match next {
             Ok(Some(Ok(message))) => message,
             _ => break,
         };
@@ -188,8 +222,8 @@ async fn session(
         // they were sealed in is the order they leave in — the counter nonce
         // makes any other order fatal.
         let steps = {
-            let mut connection = connection.lock().expect("connection poisoned");
-            let mut store = inner.store.lock().expect("phone store poisoned");
+            let mut connection = connection.lock_or_recover();
+            let mut store = inner.store.lock_or_recover();
             let keys = store.keys().clone();
             let steps = connection.receive(
                 frame,
@@ -201,7 +235,7 @@ async fn session(
             );
             for step in &steps {
                 if let Step::Send(frame) = step {
-                    let _ = outbox.send(Outgoing::Frame(frame.clone()));
+                    outbox.send(Outgoing::Frame(frame.clone()));
                 }
             }
             steps
@@ -227,9 +261,9 @@ async fn session(
                     tokio::spawn(async move {
                         let (status, body) =
                             super::relay::run(&app, &method, &path, body.as_ref()).await;
-                        let mut connection = connection.lock().expect("connection poisoned");
+                        let mut connection = connection.lock_or_recover();
                         if let Some(frame) = connection.respond(request, status, body) {
-                            let _ = outbox.send(Outgoing::Frame(frame));
+                            outbox.send(Outgoing::Frame(frame));
                         }
                     });
                 }
@@ -240,12 +274,12 @@ async fn session(
             }
         }
         if let Some(code) = closing {
-            let _ = outbox.send(Outgoing::Close(code));
+            outbox.send(Outgoing::Close(code));
             break;
         }
     }
 
-    let _ = outbox.send(Outgoing::Close("closed".into()));
+    outbox.send(Outgoing::Close("closed".into()));
     inner.unregister(id);
     let _ = tokio::time::timeout(Duration::from_secs(2), writer).await;
 }

@@ -10,6 +10,7 @@ use lcu::{Error, RunePageDraft};
 use serde::Deserialize;
 
 use crate::record::SharedClient;
+use crate::sync::RwLockExt;
 
 /// What the command answers when every page is the player's own. Matched by
 /// the frontend, which tells the player to free one.
@@ -73,8 +74,7 @@ pub async fn import_runes(
         .draft(&champion)
         .ok_or_else(|| "this rune page is incomplete".to_string())?;
     let client = client
-        .read()
-        .expect("client lock poisoned")
+        .read_or_recover()
         .clone()
         .ok_or_else(|| "the League client is not running".to_string())?;
 

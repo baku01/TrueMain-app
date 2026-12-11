@@ -46,15 +46,15 @@ const message = computed(() => {
     <USkeleton v-if="!message" class="size-9 shrink-0 rounded-md" />
     <AppMark v-else class="size-4 shrink-0" />
     <div class="min-w-0 flex-1">
-      <p class="text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ t('overlay.nextItem.title') }}</p>
+      <p class="text-2xs font-semibold uppercase tracking-wider text-dimmed">{{ t('overlay.nextItem.title') }}</p>
       <USkeleton v-if="!message" class="mt-1 h-3 w-28" />
-      <p v-else class="text-[11px] text-muted">{{ message }}</p>
+      <p v-else class="text-mini text-muted">{{ message }}</p>
     </div>
   </div>
   <!-- A support's quest reward, to pick when the quest is done: picked, never bought (`useStarter`). -->
   <p v-if="questReward" class="mt-2.5 flex items-center gap-1.5 border-t border-default pt-2">
     <GameTooltipItemIcon :item="statics[questReward.itemIds[0]!] ?? null" :width="20" :height="20" class="size-5 shrink-0 rounded" />
-    <span class="text-[10px] font-semibold uppercase tracking-wider text-dimmed">{{ t('overlay.nextItem.questReward') }}</span>
-    <span class="min-w-0 truncate text-[11px] font-semibold text-highlighted">{{ name(questReward.itemIds[0]!) }}</span>
+    <span class="text-2xs font-semibold uppercase tracking-wider text-dimmed">{{ t('overlay.nextItem.questReward') }}</span>
+    <span class="min-w-0 truncate text-mini font-semibold text-highlighted">{{ name(questReward.itemIds[0]!) }}</span>
   </p>
 </template>

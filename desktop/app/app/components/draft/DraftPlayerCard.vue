@@ -87,7 +87,7 @@ const profile = computed(() => ({ path: '/', query: { riotId: props.riotId, regi
       <div class="min-w-0 flex-1">
         <p class="flex items-center gap-2">
           <span class="min-w-0 flex-1 truncate text-sm font-bold text-highlighted">{{ name.game }}<span class="font-medium text-dimmed"> #{{ name.tag }}</span></span>
-          <span v-if="fit" class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide" :class="FIT_TONE[fit.kind]">{{ t(`draft.player.fit.${fit.kind}`) }}</span>
+          <span v-if="fit" class="shrink-0 rounded px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wide" :class="FIT_TONE[fit.kind]">{{ t(`draft.player.fit.${fit.kind}`) }}</span>
         </p>
         <p v-if="rank" class="flex min-w-0 items-center gap-1 text-xs text-muted">
           <RankIcon :tier="rank.value.tier" :size="16" class="shrink-0" />
@@ -111,7 +111,7 @@ const profile = computed(() => ({ path: '/', query: { riotId: props.riotId, regi
           <span
             v-for="entry in history.value.positions"
             :key="entry.position"
-            class="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ring-1 ring-inset"
+            class="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-mini font-semibold tabular-nums ring-1 ring-inset"
             :class="entry.position === position ? 'text-highlighted ring-primary/50 bg-primary/10' : 'text-muted ring-default'"
             :title="positionLabel(entry.position, { short: true }) ?? entry.position"
           >
@@ -127,7 +127,7 @@ const profile = computed(() => ({ path: '/', query: { riotId: props.riotId, regi
           {{ mastery.value.level !== null ? t('draft.player.masteryLevel', { level: mastery.value.level }) : t('draft.player.mastery') }}
           <span v-if="mastery.value.points !== null" class="text-dimmed">· {{ t('draft.player.points', { points: formatCount(mastery.value.points) }) }}</span>
         </span>
-        <span class="text-[9px] font-semibold uppercase tracking-wide text-dimmed">{{ sourceName(mastery.source) }}</span>
+        <span class="text-3xs font-semibold uppercase tracking-wide text-dimmed">{{ sourceName(mastery.source) }}</span>
       </p>
 
       <!-- Who of the lobby they queued with. -->
@@ -142,7 +142,7 @@ const profile = computed(() => ({ path: '/', query: { riotId: props.riotId, regi
         <div class="flex gap-1.5">
           <span v-for="entry in champions" :key="entry.championId" class="flex flex-col items-center gap-0.5" :title="nameOf(entry.championId)">
             <ChampionPortrait :champion-id="entry.championId" size="sm" class="size-8! rounded-md!" :class="entry.championId === championId ? 'ring-2 ring-primary' : ''" />
-            <span class="text-[10px] font-semibold tabular-nums text-muted">{{ entry.games }}</span>
+            <span class="text-2xs font-semibold tabular-nums text-muted">{{ entry.games }}</span>
           </span>
         </div>
       </section>
@@ -152,7 +152,7 @@ const profile = computed(() => ({ path: '/', query: { riotId: props.riotId, regi
 
     <footer class="flex items-center justify-between gap-2 border-t border-default pt-2">
       <span class="flex flex-wrap gap-1">
-        <span v-for="source in sources" :key="source" class="rounded bg-accented/60 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide text-muted">{{ sourceName(source) }}</span>
+        <span v-for="source in sources" :key="source" class="rounded bg-accented/60 px-1.5 py-px text-3xs font-semibold uppercase tracking-wide text-muted">{{ sourceName(source) }}</span>
       </span>
       <NuxtLink :to="profile" class="flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
         {{ t('draft.player.profile') }}<UIcon name="i-lucide-arrow-right" class="size-3.5" />

@@ -153,14 +153,14 @@ const METHODS = computed(() => [
           </span>
           <div class="min-w-0">
             <h3 class="text-sm font-semibold text-highlighted">{{ t(`nerd.methods.${method.key}.title`) }}</h3>
-            <p class="text-[11px] text-dimmed">{{ t(`nerd.methods.${method.key}.technical`) }}</p>
+            <p class="text-mini text-dimmed">{{ t(`nerd.methods.${method.key}.technical`) }}</p>
           </div>
         </header>
-        <div class="mt-3 space-y-1.5 rounded-md bg-(--tm-pane-2) px-3 py-2.5 text-[13px] leading-relaxed text-highlighted ring-1 ring-default">
+        <div class="mt-3 space-y-1.5 rounded-md bg-(--tm-pane-2) px-3 py-2.5 text-compact leading-relaxed text-highlighted ring-1 ring-default">
           <p v-for="line in method.formula" :key="line"><NerdMath :text="written(line)" /></p>
         </div>
         <p class="mt-3 flex-1 text-xs leading-relaxed text-muted">{{ t(`nerd.methods.${method.key}.body`) }}</p>
-        <p class="mt-2 flex items-start gap-1.5 text-[11px] text-dimmed">
+        <p class="mt-2 flex items-start gap-1.5 text-mini text-dimmed">
           <UIcon name="i-tabler-database" class="mt-px size-3.5 shrink-0" />{{ method.figure }}
         </p>
       </article>

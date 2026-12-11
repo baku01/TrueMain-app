@@ -13,7 +13,7 @@ const PARTS = ['runes', 'items', 'spells'] as const
     <header class="space-y-1">
       <div class="flex items-center gap-2">
         <UIcon name="i-lucide-download" class="size-5 text-primary" />
-        <h2 class="text-sm font-semibold text-highlighted">{{ t('autoImport.title') }}</h2>
+        <h3 class="text-sm font-semibold text-highlighted">{{ t('autoImport.title') }}</h3>
       </div>
       <p class="text-xs text-muted">{{ t('autoImport.description') }}</p>
     </header>

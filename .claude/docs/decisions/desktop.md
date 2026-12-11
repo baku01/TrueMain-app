@@ -820,6 +820,27 @@ only the draft's: a lane build or a true main's page is as much a choice to take
 not imported — the issue asked for them only if as safe, and the client's spell slots are part of champion select's
 own state, not a page the app can own and reuse — #1678.
 
+↳ **Revised: a full list frees a page of the player's, and the app keeps a single page of its own (2026-11-04,
+2026-12-11).** Telling the player to free a slot cost them the import at the one moment they need it, so the app
+does what Blitz does (product owner, 2026-11-04): with every slot taken and no page of ours, it deletes the player's
+least used page — an invalid one first, else the one modified longest ago, never a page the client generates — and
+puts it back from what was read of it if the new page then fails to land. Our own page is rewritten in place
+(`PUT /lol-perks/v1/pages/{id}`) rather than deleted and created. When the client does not say how many pages fit,
+the page is created first and a page freed only if the client refuses it, rather than guessing a limit. After every
+import, any other page carrying our name — copies left by earlier imports, the older `TrueMain: ` naming included —
+is deleted, so the list never holds two TrueMain pages (product owner, 2026-12-11). `crates/lcu/src/runes.rs`
+(`plan_import`, `extra_owned_pages`), `LcuClient::import_rune_page`.
+
+**The pick suggestions are ranked by one fixed balanced score; the player does not tune it (2026-12-11).** The
+weights control Blitz offers in champion select (seven presets, a slider per category — meta, counter, team fit,
+comfort — and a mastery floor against the top champion) asked the player to calibrate a score whose parts they have
+no reason to know; the product owner judged it meaningless to an end user. The picks are now always ranked by the
+Balanced weights with no mastery floor (`useSuggestionWeights`); weights saved under the old control are discarded
+on the first launch, since they would keep reordering the picks with nothing left on screen to see or undo them. The
+breakdown on each card ("A nota, categoria por categoria") still shows what moved a pick. "My pool" stays: it is a
+choice of which champions to show, not a calibration. This revises the 2026-11-06 entry that kept the weights the
+player's.
+
 **The app's window is resizable down to 960 × 640, keeps its place across launches, and folds its sidebar into a
 rail below 1100 px (2026-10-05).** First step of #1914 (compact mode beside the client, second-monitor mode). The
 1180 × 760 default and its layout are unchanged, so the `/download` capture still matches. The minimum is where the

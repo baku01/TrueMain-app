@@ -81,7 +81,7 @@ const tiles = computed(() => {
             <RankIcon v-if="tile.tier" :tier="tile.tier" :size="20" />
             <span class="truncate">{{ tile.text }}</span>
           </p>
-          <p class="text-[10px] tabular-nums text-dimmed">{{ tile.hint }}</p>
+          <p class="text-2xs tabular-nums text-dimmed">{{ tile.hint }}</p>
         </div>
       </div>
       <ProfileRankChart :points="points" :cutoffs="queue === 'RANKED_SOLO_5x5' ? cutoffs : []" :height="360" :tick-count="7" dots :markers="markers" />

@@ -18,8 +18,8 @@ import { regionOfPlatform, splitRiotId } from '~/utils/blitz/player'
 const { t } = useT()
 const props = withDefaults(defineProps<{
   player: GamePlayer | null
-  /** Seconds of game time now, run on the page's clock between readings. */
-  clock: number
+  /** Seconds before a dead player is back (`GameScreen` counts them down in whole seconds, so a tick of the clock redraws no row); null while alive. */
+  respawnIn?: number | null
   /** The loading screen's line for this player (`loadingLineOf`). */
   line?: LoadingPlayer | null
   /** The loading screen is reading the game. */
@@ -29,7 +29,7 @@ const props = withDefaults(defineProps<{
   premade?: Premade | null
   /** Their mastery level on the champion (`useGameMasteries`). */
   mastery?: number | null
-}>(), { mirrored: false, line: null, reading: false, premade: null, mastery: null })
+}>(), { respawnIn: null, mirrored: false, line: null, reading: false, premade: null, mastery: null })
 
 const { champions, portraitOf, patch } = useChampionStatics()
 const { summoners, pending } = useStaticData()
@@ -64,11 +64,6 @@ const profile = computed(() => {
   return { path: '/', query: region ? { riotId, region } : { riotId } }
 })
 
-const respawnIn = computed(() => {
-  const at = props.player?.respawnAt
-  if (!props.player?.dead || at === null || at === undefined) return null
-  return Math.max(0, Math.ceil(at - props.clock))
-})
 </script>
 
 <template>
@@ -85,7 +80,7 @@ const respawnIn = computed(() => {
         <span v-if="respawnIn" class="absolute inset-0 flex items-center justify-center stat-value text-base text-highlighted drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]">{{ respawnIn }}</span>
       </component>
       <span
-        class="absolute -bottom-1 rounded-sm bg-default px-1 text-[10px] font-bold leading-3.5 tabular-nums text-muted ring-1 ring-default"
+        class="absolute -bottom-1 rounded-sm bg-default px-1 text-2xs font-bold leading-3.5 tabular-nums text-muted ring-1 ring-default"
         :class="mirrored ? '-left-1' : '-right-1'"
       >{{ player.level }}</span>
     </div>

@@ -83,7 +83,7 @@ function showBin(event: MouseEvent | FocusEvent, index: number) {
     <header class="flex items-start gap-2">
       <div class="min-w-0 flex-1">
         <h3 class="truncate text-sm font-semibold text-highlighted">{{ t(`nerd.metric.${entry.definition.key}`) }}</h3>
-        <p class="text-[11px] text-dimmed">{{ t(`nerd.timing.${entry.definition.timing}`) }} · {{ t('nerd.distributions.games', { count: entry.games }) }}</p>
+        <p class="text-mini text-dimmed">{{ t(`nerd.timing.${entry.definition.timing}`) }} · {{ t('nerd.distributions.games', { count: entry.games }) }}</p>
       </div>
       <NerdConfidence :level="confidence" :detail="say.metricDetail(entry)" class="shrink-0" />
     </header>
@@ -98,7 +98,7 @@ function showBin(event: MouseEvent | FocusEvent, index: number) {
           <rect :x="x(effect.meanB) - 1.5" y="28" width="3" height="22" rx="1.5" class="fill-[var(--ui-text-highlighted)]" />
         </template>
       </svg>
-      <div class="flex justify-between text-[10px] tabular-nums text-dimmed">
+      <div class="flex justify-between text-2xs tabular-nums text-dimmed">
         <span>{{ f.metric(entry.definition, range[0]) }}</span>
         <span v-if="effect">{{ t('nerd.distributions.means', { win: f.metric(entry.definition, effect.meanA), loss: f.metric(entry.definition, effect.meanB) }) }}</span>
         <span>{{ f.metric(entry.definition, range[1]) }}</span>
@@ -123,11 +123,11 @@ function showBin(event: MouseEvent | FocusEvent, index: number) {
       >
         <span class="nerd-column absolute inset-x-[18%] bottom-0 rounded-t-[4px]" :class="bin.rate >= rate ? 'bg-(--nerd-win)/75' : 'bg-(--nerd-loss)/70'" :style="{ height: `${bin.rate * 100}%`, animationDelay: `${index * 50}ms` }" />
         <span class="absolute left-1/2 w-px -translate-x-1/2 bg-(--ui-text-muted)" :style="{ bottom: `${bin.low * 100}%`, height: `${(bin.high - bin.low) * 100}%` }" />
-        <span class="absolute left-1/2 -translate-x-1/2 text-[10px] font-semibold tabular-nums text-highlighted" :style="{ bottom: `calc(${Math.max(bin.rate, bin.high) * 100}% + 1px)` }">{{ f.percent(bin.rate, 0) }}</span>
+        <span class="absolute left-1/2 -translate-x-1/2 text-2xs font-semibold tabular-nums text-highlighted" :style="{ bottom: `calc(${Math.max(bin.rate, bin.high) * 100}% + 1px)` }">{{ f.percent(bin.rate, 0) }}</span>
       </button>
     </div>
     </div>
-    <div class="mt-1 grid gap-1.5 text-center text-[10px] tabular-nums text-dimmed" :style="{ gridTemplateColumns: `repeat(${entry.bins.length}, minmax(0, 1fr))` }">
+    <div class="mt-1 grid gap-1.5 text-center text-2xs tabular-nums text-dimmed" :style="{ gridTemplateColumns: `repeat(${entry.bins.length}, minmax(0, 1fr))` }">
       <span v-for="(bin, index) in entry.bins" :key="index" class="truncate">{{ binLabel(bin.from, bin.to) }}<br>{{ t('nerd.distributions.games', { count: bin.games }) }}</span>
     </div>
     <NerdDetails class="mt-3" :symbols="symbols" />

@@ -23,7 +23,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`
     <span
       v-for="pill in pills"
       :key="pill.key"
-      class="flex min-w-0 items-center justify-center overflow-hidden rounded-lg px-2 text-[11px] font-semibold tabular-nums whitespace-nowrap"
+      class="flex min-w-0 items-center justify-center overflow-hidden rounded-lg px-2 text-mini font-semibold tabular-nums whitespace-nowrap"
       :style="{
         width: `${pill.value * 100}%`,
         color: pill.color,

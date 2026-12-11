@@ -14,6 +14,8 @@ use lcu::LcuClient;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 
+use crate::sync::MutexExt;
+
 const SETTINGS_FILE: &str = "ready-check.json";
 
 /// The longest wait before accepting: the client gives the players about ten
@@ -58,7 +60,7 @@ impl ReadyCheck {
     }
 
     fn settings(&self) -> ReadyCheckSettings {
-        *self.settings.lock().expect("ready check settings poisoned")
+        *self.settings.lock_or_recover()
     }
 
     fn set(&self, settings: ReadyCheckSettings) -> Result<ReadyCheckSettings, String> {
@@ -67,7 +69,7 @@ impl ReadyCheck {
             ..settings
         };
         save(&self.path, &settings).map_err(|error| error.to_string())?;
-        *self.settings.lock().expect("ready check settings poisoned") = settings;
+        *self.settings.lock_or_recover() = settings;
         Ok(settings)
     }
 }

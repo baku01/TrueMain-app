@@ -1,5 +1,8 @@
 import type { TeamRow } from '~/types/draft'
 import type { DraftState } from '~/types/lcu'
+import { keepIfSame } from '~/utils/stable'
+
+interface DamagePick { championId: number, position: string | null, preview?: boolean }
 
 /** The damage mix's picks (#1907), side by side, and our locked allies a suggested pick is read against. */
 export function useDraftDamagePicks(
@@ -12,16 +15,17 @@ export function useDraftDamagePicks(
   /**
    * Our side's picks for the damage bar: the locked ones, and our own pick being
    * weighed — hovered in the client, or a suggestion opened here — as a preview.
-   * Other allies' hovers are not counted: they are not picks yet.
+   * Other allies' hovers are not counted: they are not picks yet. Kept while it reads the same,
+   * since the lane it falls back to is read from the draft, replaced on every client push.
    */
-  const allyDamagePicks = computed(() => {
-    const picks: { championId: number, position: string | null, preview?: boolean }[] = allyRows.value
+  const allyDamagePicks = computed<DamagePick[]>((previous) => {
+    const picks: DamagePick[] = allyRows.value
       .filter(row => row.championId !== null && row.locked && !(row.me && previewed.value !== null))
       .map(row => ({ championId: row.championId!, position: row.lane }))
     const mine = allyRows.value.find(row => row.me)
     const weighed = previewed.value ?? (mine && !mine.locked ? mine.championId : null)
     if (weighed !== null) picks.push({ championId: weighed, position: mine?.lane ?? (draft.value.myPosition || null), preview: true })
-    return picks
+    return keepIfSame(previous, picks)
   })
 
   /** Theirs, on the lanes the guesser (and the player's corrections) put them. */

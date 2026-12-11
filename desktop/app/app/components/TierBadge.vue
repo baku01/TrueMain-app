@@ -19,19 +19,19 @@ const props = defineProps<{
   caption?: boolean
 }>()
 
-// Per tier: the metal's light and dark stops, its shine and its glow — a Catppuccin theme's own (`--tm-metal-*`), else these.
-const metalOf = (tier: string, light: string, dark: string, shine: string, glow: string) => ({
-  light: `var(--tm-metal-${tier}-light, ${light})`,
-  dark: `var(--tm-metal-${tier}-dark, ${dark})`,
-  shine: `var(--tm-metal-${tier}-shine, ${shine})`,
-  glow: `var(--tm-metal-${tier}-glow, ${glow})`,
+// Per tier: the metal's light and dark stops, its shine and its glow — the `--tm-metal-*` tokens (`main.css`), which a palette theme restates.
+const metalOf = (tier: string) => ({
+  light: `var(--tm-metal-${tier}-light)`,
+  dark: `var(--tm-metal-${tier}-dark)`,
+  shine: `var(--tm-metal-${tier}-shine)`,
+  glow: `var(--tm-metal-${tier}-glow)`,
 })
 const METALS: Record<string, { light: string, dark: string, shine: string, glow: string }> = {
-  S: metalOf('s', '#d6e8ff', '#2f6fe4', '#f2f8ff', 'rgb(96 165 250 / 0.7)'),
-  A: metalOf('a', '#ffe7a0', '#c8921f', '#fff6d6', 'rgb(226 185 92 / 0.55)'),
-  B: metalOf('b', '#f3f6fa', '#97a2b2', '#ffffff', 'rgb(185 194 205 / 0.35)'),
-  C: metalOf('c', '#f3bf8c', '#9b5a27', '#ffe2c6', 'rgb(179 118 63 / 0.35)'),
-  D: metalOf('d', '#a7a2a8', '#56525a', '#cfcbd0', 'transparent'),
+  S: metalOf('s'),
+  A: metalOf('a'),
+  B: metalOf('b'),
+  C: metalOf('c'),
+  D: metalOf('d'),
 }
 
 const { t } = useT()
@@ -62,6 +62,6 @@ const glow = computed(() => (props.stacked && metal.value ? { filter: `drop-shad
       <text x="14" y="13.6" text-anchor="middle" dominant-baseline="central" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="800" fill="#0c0e13">{{ normalized }}</text>
     </svg>
     <span v-else class="inline-flex h-6 min-w-7 items-center justify-center font-mono text-sm font-bold text-muted">–</span>
-    <span v-if="stacked && caption !== false" class="mt-1 text-[9px] font-medium uppercase tracking-[0.14em] text-default/80">{{ t('common.tier') }}</span>
+    <span v-if="stacked && caption !== false" class="mt-1 text-3xs font-medium uppercase tracking-[0.14em] text-default/80">{{ t('common.tier') }}</span>
   </span>
 </template>

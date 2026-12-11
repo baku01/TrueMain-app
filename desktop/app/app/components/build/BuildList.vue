@@ -75,7 +75,7 @@ const groups = computed<Group[]>(() => [
 
 <template>
   <div class="flex flex-col gap-3">
-    <p v-if="thinLane" class="flex items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5 text-[11px] leading-snug text-warning">
+    <p v-if="thinLane" class="flex items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5 text-mini leading-snug text-warning">
       <UIcon name="i-lucide-circle-alert" class="mt-px size-3.5 shrink-0" />
       {{ t('buildx.thin', { games: formatCount(thinLane.games), lane: positionLabel(thinLane.main) ?? thinLane.main }) }}
     </p>
@@ -87,7 +87,7 @@ const groups = computed<Group[]>(() => [
       <h3 v-else class="flex items-center gap-1.5 px-2 pb-1 stat-label">
         <UIcon v-if="group.icon" :name="group.icon" class="size-3.5 shrink-0 text-primary" />
         <span class="truncate">{{ group.label }}</span>
-        <span v-if="group.badge" class="ml-auto shrink-0 rounded bg-primary/15 px-1.5 py-px text-[9px] font-bold normal-case tracking-normal text-primary" :title="t('buildx.badge', { source: group.badge })">{{ group.badge }}</span>
+        <span v-if="group.badge" class="ml-auto shrink-0 rounded bg-primary/15 px-1.5 py-px text-3xs font-bold normal-case tracking-normal text-primary" :title="t('buildx.badge', { source: group.badge })">{{ group.badge }}</span>
       </h3>
 
       <button
@@ -130,13 +130,13 @@ const groups = computed<Group[]>(() => [
           />
         </div>
 
-        <span v-if="option.name" class="min-w-0 flex-1 truncate text-[11px] font-semibold text-highlighted" :title="option.name">{{ option.name }}</span>
+        <span v-if="option.name" class="min-w-0 flex-1 truncate text-mini font-semibold text-highlighted" :title="option.name">{{ option.name }}</span>
         <JevFitMark v-if="fits?.get(option.key)" :fit="fits.get(option.key)!" :best="jevPick === option.key" :class="option.name ? '' : 'ml-auto'" />
         <div class="ml-auto shrink-0 text-right leading-tight">
           <p class="text-xs font-semibold tabular-nums" :class="winRateTone(option.winRate)">
             {{ formatPercentageOrDash(option.winRate, 0) }}
           </p>
-          <p class="text-[10px] tabular-nums text-dimmed">{{ t('build.games', { count: formatCount(option.games) }) }}</p>
+          <p class="text-2xs tabular-nums text-dimmed">{{ t('build.games', { count: formatCount(option.games) }) }}</p>
         </div>
       </button>
     </div>

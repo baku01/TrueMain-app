@@ -59,8 +59,8 @@ const view = computed(() => lanePicksView(laneEntries, status.value))
           >
             <img v-if="portraitOf(entry.championId)" :src="portraitOf(entry.championId)!" alt="" class="img-skeleton size-8 shrink-0 rounded-md">
             <span class="min-w-0 flex-1 leading-tight">
-              <span class="block truncate text-[13px] font-medium text-highlighted">{{ nameOf(entry.championId) }}</span>
-              <span class="text-[11px] font-semibold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate) }}</span>
+              <span class="block truncate text-compact font-medium text-highlighted">{{ nameOf(entry.championId) }}</span>
+              <span class="text-mini font-semibold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate) }}</span>
             </span>
             <TierBadge :tier="entry.tier" />
           </NuxtLink>

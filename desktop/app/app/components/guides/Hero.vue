@@ -75,7 +75,7 @@ const initial = computed(() => props.guide.author.name.trim().charAt(0).toUpperC
                 <img :src="guideRoleIcon(guide.role)" alt="" class="size-4 opacity-80">{{ t(`guides.role.${guide.role}`) }}
               </span>
               <span class="flex items-center gap-2">
-                <span class="relative grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/20 text-[11px] font-bold text-primary ring-1 ring-white/15">
+                <span class="relative grid size-6 shrink-0 place-items-center overflow-hidden rounded-full bg-primary/20 text-mini font-bold text-primary ring-1 ring-white/15">
                   {{ initial }}
                   <GuidesArt :sources="[authorTile, guide.author.avatar]" class="absolute inset-0 size-full object-cover" />
                 </span>
@@ -114,7 +114,7 @@ const initial = computed(() => props.guide.author.name.trim().charAt(0).toUpperC
             variant="solid"
           />
           <p v-if="itemSet && guide.builds.length > 1" class="flex w-full justify-end">
-            <span class="flex items-center gap-1.5 rounded-md bg-ink-950/70 px-2 py-0.5 text-[11px] text-toned ring-1 ring-white/10 backdrop-blur-md">
+            <span class="flex items-center gap-1.5 rounded-md bg-ink-950/70 px-2 py-0.5 text-mini text-toned ring-1 ring-white/10 backdrop-blur-md">
               <UIcon name="i-lucide-layers" class="size-3 text-primary" />{{ t('guides.allBuildsOneSet', { count: guide.builds.length }) }}
             </span>
           </p>

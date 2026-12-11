@@ -361,9 +361,14 @@ allies outweigh the lane, and bet the matchup on the solver's top placement even
   tentative), an unmeasured pairing counting as no effect: four allies weigh what one does;
 - **ranking** — `Lane × [P(occupied) × lane + (1 − P) × blind] + Strength × strength + Synergy × synergy`, each
   delta shrunk towards zero by its games (`delta × n / (n + k)`) instead of the binary 30-game floor as the
-  ordering device; *strength* is the champion's own win rate at the lane minus the lane's average (the matchup and
-  blind terms are deltas against that rate, so without it a champion that wins everywhere scores like one that
-  loses everywhere). The values come from `backend/Tools/DraftEvaluation` (AUC of the score against the result,
+  ordering device; *strength* is the champion's own win rate at the lane minus the lane's average. The matchup and
+  blind terms are deltas against the **expected** matchup rate, `own + lane average − opponent's lane rate`
+  (2026-12-11, `DraftLaneReader.ExpectedVersus`): against the champion's own rate alone, the opponent's strength
+  stayed in every candidate's delta as one offset, which the per-candidate shrink then turned into a ranking by
+  sample size — a 4,000-game pick lost about 2 points to an unmeasured one against a 53 % opponent with no
+  interaction at all. Bans keep the raw delta (`BehindInto`): a strong opponent is a threat whatever the reason.
+  The desktop app's own draft score does the same (`desktop/app/app/utils/draft-scoring.ts`). The weights below
+  were back-tested on the old delta and want a new run. The values come from `backend/Tools/DraftEvaluation` (AUC of the score against the result,
   training on earlier patches, testing on a later one), never from taste. First preprod run (test 16.19, training
   16.18, 39,659 main picks): lane known, old 0.5071 against new 0.5096–0.5110, rising with k up to the grid's edge
   (400), synergy weight 0 to 0.25 indistinguishable at k = 400 and worse beyond; blind, the delta-only blind

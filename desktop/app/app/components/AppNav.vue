@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { NAV_FOOT, NAV_GROUPS, navMatches } from '~/utils/nav'
+import type { NavEntry } from '~/utils/nav'
+
 /**
  * The app's navigation, a rail down the left as the genre's apps have it
- * (OP.GG Desktop, Blitz, Mobalytics): the sections grouped — champions
- * and builds — then, after a divider, the ones that exist only here,
- * champion select and the running game, and at the foot favorites and
- * settings. The gameflow phase still opens the live pages on its own
- * (`app.vue`); the rail is how the player gets everywhere else.
+ * (OP.GG Desktop, Blitz, Mobalytics), its tree in `utils/nav.ts`: the live
+ * tools first — champion select, the running game, the overlay —, then the
+ * player's own pages, the champions, builds and guides, and the reference
+ * pages; at the foot, settings. The gameflow phase still opens the live pages
+ * on its own (`app.vue`); the rail is how the player gets everywhere else.
  *
  * The rail shows each section's icon and name; folded (the button at its
  * foot, kept across launches, or a window under 1280px) it keeps the icons,
@@ -15,8 +18,6 @@
 const route = useRoute()
 const { t } = useLocale()
 const { screen } = useLcuState()
-
-const isActive = (prefix: string) => route.path === prefix || route.path.startsWith(`${prefix}/`)
 
 interface Tab {
   label: string
@@ -29,8 +30,10 @@ interface Tab {
 
 const live = computed(() => ({ dot: 'bg-primary', label: t('badge.live') }))
 
+/** The list pages carry their filters to each other. */
+const LIST_PAGES = new Set(['/champions', '/tierlist'])
 const listQuery = computed(() => {
-  if (!isActive('/champions') && !isActive('/tierlist')) return ''
+  if (![...LIST_PAGES].some(page => navMatches(route.path, page))) return ''
   const keep = ['position', 'elo', 'patch', 'truemainsOnly', 'championId']
   const params = new URLSearchParams()
   for (const key of keep) {
@@ -41,44 +44,29 @@ const listQuery = computed(() => {
   return qs ? `?${qs}` : ''
 })
 
-const groups = computed<{ label: string | null, tabs: Tab[] }[]>(() => [
-  { label: null, tabs: [
-    { label: t('nav.dashboard'), icon: 'i-tabler-home', to: '/', active: route.path === '/' },
-    { label: t('nav.nerdStats'), icon: 'i-tabler-math-function', to: '/nerd-stats', active: isActive('/nerd-stats') },
-  ] },
-  { label: t('nav.group.champions'), tabs: [
-    { label: t('nav.champions'), icon: 'i-tabler-swords', to: `/champions${listQuery.value}`, active: isActive('/champions') },
-    { label: t('nav.tierlist'), icon: 'i-tabler-chart-bar', to: `/tierlist${listQuery.value}`, active: isActive('/tierlist') },
-    { label: t('nav.analytics'), icon: 'i-tabler-chart-line', to: '/analytics', active: isActive('/analytics') },
-    { label: t('nav.classes'), icon: 'i-tabler-hierarchy-2', to: '/classes', active: isActive('/classes') },
-    { label: t('nav.stats'), icon: 'i-tabler-chart-dots', to: '/stats', active: isActive('/stats') },
-    { label: t('nav.matchup'), icon: 'i-tabler-scale', to: '/matchup', active: isActive('/matchup') },
-    { label: t('nav.jev'), icon: 'i-tabler-chess-knight', to: '/jev', active: isActive('/jev') },
-  ] },
-  { label: t('nav.group.builds'), tabs: [
-    { label: t('nav.probuild'), icon: 'i-tabler-trophy', to: '/probuild', active: isActive('/probuild') },
-    { label: t('nav.guides'), icon: 'i-tabler-book', to: '/guides', active: isActive('/guides') },
-    { label: t('nav.kits'), icon: 'i-tabler-backpack', to: '/kits', active: isActive('/kits') },
-    { label: t('nav.items'), icon: 'i-tabler-flask', to: '/items', active: isActive('/items') },
-    { label: t('nav.patchnotes'), icon: 'i-tabler-news', to: '/patchnotes', active: isActive('/patchnotes') },
-  ] },
-  { label: t('nav.inGame'), tabs: [
+function toTab(entry: NavEntry): Tab {
+  const base = { label: t(entry.label), icon: entry.icon }
+  switch (entry.to) {
     // Lit while the client is in champion select, wherever the player is; the
     // rest of the time the page is a draft to play by hand. A queue with no
     // champion select (Swiftplay) picks in its lobby, so there it is the lobby builds.
-    screen.value === 'lobby'
-      ? { label: t('nav.champSelect'), icon: 'i-tabler-users-group', to: '/lobby', active: isActive('/lobby'), lit: live.value }
-      : { label: t('nav.champSelect'), icon: 'i-tabler-users-group', to: '/draft', active: isActive('/draft'), lit: screen.value === 'draft' ? live.value : undefined },
+    case '/draft':
+      return screen.value === 'lobby'
+        ? { ...base, to: '/lobby', active: navMatches(route.path, '/lobby'), lit: live.value }
+        : { ...base, to: '/draft', active: navMatches(route.path, '/draft'), lit: screen.value === 'draft' ? live.value : undefined }
     // Lit while a game runs, wherever the player is.
-    { label: t('nav.game'), icon: 'i-tabler-crosshair', to: '/game', active: isActive('/game'), lit: screen.value === 'in-game' ? live.value : undefined },
-    { label: t('nav.overlay'), icon: 'i-tabler-eye', to: '/overlay', active: route.path === '/overlay' },
-  ] },
-])
+    case '/game':
+      return { ...base, to: '/game', active: navMatches(route.path, '/game'), lit: screen.value === 'in-game' ? live.value : undefined }
+    // The overlay's panels (`/overlay/[panel]`) are windows of their own, not this page.
+    case '/overlay':
+      return { ...base, to: '/overlay', active: route.path === '/overlay' }
+    default:
+      return { ...base, to: LIST_PAGES.has(entry.to) ? `${entry.to}${listQuery.value}` : entry.to, active: navMatches(route.path, entry.to) }
+  }
+}
 
-const foot = computed<Tab[]>(() => [
-  { label: t('nav.favorites'), icon: 'i-tabler-star', to: '/favorites', active: isActive('/favorites') },
-  { label: t('nav.settings'), icon: 'i-tabler-settings', to: '/settings', active: isActive('/settings') },
-])
+const groups = computed(() => NAV_GROUPS.map(group => ({ label: t(group.label), tabs: group.entries.map(toTab) })))
+const foot = computed(() => NAV_FOOT.map(toTab))
 
 // Folded by the player (kept), or by a window too narrow for the names.
 // The app launches at 1180px (`tauri.conf.json`), so auto-collapse only kicks
@@ -103,11 +91,12 @@ function toggleCompact() {
 </script>
 
 <template>
-  <nav class="flex flex-col border-r border-default bg-elevated transition-[width] duration-200" :class="compact ? 'w-14' : 'w-52'" :aria-label="t('nav.truemain')">
+  <!-- The fold snaps: a width transition would lay the page beside it out again on every frame. -->
+  <nav class="flex flex-col border-r border-default bg-elevated" :class="compact ? 'w-14' : 'w-52'" :aria-label="t('nav.truemain')">
     <div class="min-h-0 flex-1 space-y-3 overflow-y-auto px-2 py-3 [scrollbar-width:none] [@media(max-height:800px)]:space-y-1.5 [@media(max-height:800px)]:py-2">
-      <section v-for="(group, index) in groups" :key="index" :aria-label="group.label ?? undefined">
-        <h2 v-if="group.label && !compact" class="truncate px-2.5 pb-1 stat-label">{{ group.label }}</h2>
-        <hr v-else-if="group.label" class="mx-2 mb-2 border-default">
+      <section v-for="(group, index) in groups" :key="index" :aria-label="group.label">
+        <h2 v-if="!compact" class="truncate px-2.5 pb-1 stat-label">{{ group.label }}</h2>
+        <hr v-else-if="index > 0" class="mx-2 mb-2 border-default">
         <ul class="space-y-0.5">
           <li v-for="tab in group.tabs" :key="tab.to">
             <AppNavItem :tab="tab" :compact="compact" />

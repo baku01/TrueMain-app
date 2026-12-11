@@ -50,7 +50,7 @@ const typical = computed(() => sigmoid(typicalLogit(props.model)))
     <div class="mt-2 flex items-center gap-4">
       <div class="w-28 shrink-0">
         <p class="font-display text-4xl font-semibold leading-none" :class="probability >= typical ? 'text-(--nerd-win)' : 'text-(--nerd-loss)'">{{ f.percent(probability, 0) }}</p>
-        <p class="mt-1 text-[10px] text-dimmed">{{ t('nerd.formula.probability') }}</p>
+        <p class="mt-1 text-2xs text-dimmed">{{ t('nerd.formula.probability') }}</p>
       </div>
       <div class="min-w-0 flex-1">
         <div class="relative h-2.5 rounded-full bg-(--nerd-loss)/25">
@@ -58,7 +58,7 @@ const typical = computed(() => sigmoid(typicalLogit(props.model)))
           <span class="absolute inset-y-[-3px] left-1/2 w-px bg-(--ui-text-dimmed)" />
           <span class="absolute inset-y-[-4px] w-0.5 rounded-full bg-(--ui-text-highlighted)" :style="{ left: `${typical * 100}%` }" />
         </div>
-        <div class="relative mt-1 h-3 text-[10px] tabular-nums text-dimmed">
+        <div class="relative mt-1 h-3 text-2xs tabular-nums text-dimmed">
           <span class="absolute left-0">0%</span>
           <span class="absolute -translate-x-1/2" :style="{ left: `${typical * 100}%` }">{{ t('nerd.formula.typical', { rate: f.percent(typical) }) }}</span>
           <span class="absolute right-0">100%</span>

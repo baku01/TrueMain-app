@@ -100,8 +100,8 @@ const symbols = computed(() => [
           <ul class="space-y-2">
             <li v-for="(weight, index) in weights" :key="weight.key" class="nerd-weight">
               <div class="flex items-center gap-2">
-                <span class="w-5 shrink-0 text-right text-[11px] font-semibold tabular-nums text-dimmed">{{ index + 1 }}</span>
-                <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-highlighted">{{ t(`nerd.natural.${weight.key}`) }}</span>
+                <span class="w-5 shrink-0 text-right text-mini font-semibold tabular-nums text-dimmed">{{ index + 1 }}</span>
+                <span class="min-w-0 flex-1 truncate text-compact font-medium text-highlighted">{{ t(`nerd.natural.${weight.key}`) }}</span>
                 <NerdConfidence :level="weight.confidence" />
               </div>
               <div class="mt-1 grid grid-cols-[1.25rem_minmax(0,1fr)_3.5rem] items-center gap-2">
@@ -123,12 +123,12 @@ const symbols = computed(() => [
                 <span class="text-right text-xs font-semibold tabular-nums" :class="weight.change >= 0 ? 'text-(--nerd-win)' : 'text-(--nerd-loss)'">{{ t('nerd.points', { diff: f.points(weight.change) }) }}</span>
               </div>
               <p class="mt-1 pl-7 text-[11.5px] leading-relaxed text-muted"><NerdRich :text="say.step(weight)" /></p>
-              <p v-if="against(weight.key, weight.change)" class="mt-1 flex gap-1.5 pl-7 text-[11px] leading-snug text-dimmed">
+              <p v-if="against(weight.key, weight.change)" class="mt-1 flex gap-1.5 pl-7 text-mini leading-snug text-dimmed">
                 <UIcon name="i-lucide-info" class="mt-px size-3.5 shrink-0 text-warning" />{{ t('nerd.formula.counter') }}
               </p>
             </li>
           </ul>
-          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-dimmed">
+          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-mini text-dimmed">
             <span class="flex items-center gap-1.5"><span class="h-2 w-3 rounded-r-full bg-(--nerd-win)" />{{ t('nerd.formula.helps') }}</span>
             <span class="flex items-center gap-1.5"><span class="h-2 w-3 rounded-l-full bg-(--nerd-loss)" />{{ t('nerd.formula.hurts') }}</span>
           </div>

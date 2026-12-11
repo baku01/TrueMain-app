@@ -76,7 +76,8 @@ export function usePlayerRecord() {
         status.value = 'idle'
         return void refresh()
       }
-      record.value = answer
+      // Held raw, as the pages below: always replaced whole, never edited in place, so no proxy over every game.
+      record.value = answer ? markRaw(answer) : null
       // A new game shifts every older page by one: they are read again from here.
       older.value = []
       nextBegin.value = HISTORY_PAGE
@@ -124,7 +125,7 @@ export function usePlayerRecord() {
       if (state.value.riotId !== riotId) return
       const known = new Set(games.value.map(game => game.gameId))
       const fresh = page.filter(game => !known.has(game.gameId))
-      older.value = [...older.value, ...fresh]
+      older.value = markRaw([...older.value, ...fresh])
       nextBegin.value = begin + HISTORY_PAGE
       ended.value = fresh.length === 0
       hasOlder.value = !ended.value && nextBegin.value < HISTORY_CEILING

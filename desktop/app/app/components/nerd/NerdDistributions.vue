@@ -37,7 +37,7 @@ const shown = computed(() => props.metrics
           <span class="nerd-tech" :title="t('nerd.technicalName')">{{ t('nerd.distributions.technical') }}</span>
         </h2>
         <p class="text-xs text-muted">{{ t('nerd.distributions.subtitle') }}</p>
-        <p v-if="isFew(games)" class="mt-1 flex items-center gap-1 text-[11px] font-medium text-warning">
+        <p v-if="isFew(games)" class="mt-1 flex items-center gap-1 text-mini font-medium text-warning">
           <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0" />{{ t('nerd.few') }}
         </p>
       </div>

@@ -44,8 +44,8 @@ const name = (id: number) => props.items[id]?.name ?? t('items.unknown', { id })
               @click="emit('select', id)"
             >
               <GameTooltipItemIcon :item="items[id] ?? null" :width="40" :height="40" class="size-10 rounded-md" />
-              <span class="line-clamp-2 text-center text-[11px] leading-tight text-default">{{ name(id) }}</span>
-              <span class="flex items-center gap-0.5 text-[11px] text-stat-active"><UIcon name="i-lucide-circle-dollar-sign" class="size-3" />{{ gold(items[id]?.totalGold ?? 0) }}</span>
+              <span class="line-clamp-2 text-center text-mini leading-tight text-default">{{ name(id) }}</span>
+              <span class="flex items-center gap-0.5 text-mini text-stat-active"><UIcon name="i-lucide-circle-dollar-sign" class="size-3" />{{ gold(items[id]?.totalGold ?? 0) }}</span>
             </button>
           </li>
         </ul>

@@ -43,7 +43,8 @@ const improvements = computed(() => (props.stats ? improvementsOf(props.stats) :
 const mains = computed(() => bestChampions(props.games))
 const allies = computed(() => bestAllies(props.games))
 
-const gap = (line: StatLine) => `${line.edge! > 0 ? '+' : ''}${Math.round(line.edge! * 100)}%`
+// A log ratio (`utils/player-stats`), shown as how many percent more or less.
+const gap = (line: StatLine) => `${line.edge! > 0 ? '+' : line.edge! < 0 ? '-' : ''}${Math.round((Math.exp(Math.abs(line.edge!)) - 1) * 100)}%`
 const pick = (entry: ChampionPick) => ({
   ...entry,
   name: championDisplayName(entry.championId, championById.value.get(entry.championId)),
@@ -75,7 +76,7 @@ const pick = (entry: ChampionPick) => ({
           <UIcon :name="PLAYSTYLE_ICON[playstyle.key]" class="size-6" />
         </span>
         <div class="min-w-0">
-          <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('dash.analysis.playstyle') }}</p>
+          <p class="text-mini font-semibold uppercase tracking-wide text-muted">{{ t('dash.analysis.playstyle') }}</p>
           <p class="text-lg font-semibold text-highlighted">
             {{ t(`dash.playstyle.${playstyle.key}`) }}
             <span v-if="playstyle.second" class="text-sm font-normal text-muted">{{ t('dash.analysis.withTraits', { style: t(`dash.playstyle.${playstyle.second}`) }) }}</span>
@@ -116,7 +117,7 @@ const pick = (entry: ChampionPick) => ({
           <p v-else class="text-sm text-muted">{{ t('dash.analysis.noImprovements') }}</p>
         </div>
       </div>
-      <p class="-mt-1 text-[11px] text-dimmed">{{ t('dash.analysis.versus') }}</p>
+      <p class="-mt-1 text-mini text-dimmed">{{ t('dash.analysis.versus') }}</p>
 
       <div class="grid gap-3 md:grid-cols-2">
         <div v-for="block in [{ key: 'mains', title: t('dash.analysis.mains'), hint: t('dash.analysis.mainsHint'), list: mains.map(pick) }, { key: 'allies', title: t('dash.analysis.allies'), hint: t('dash.analysis.alliesHint'), list: allies.map(pick) }]" :key="block.key" class="rounded-lg bg-elevated/30 p-3 ring-1 ring-default">
@@ -127,7 +128,7 @@ const pick = (entry: ChampionPick) => ({
               <img v-if="entry.icon" :src="entry.icon" :alt="entry.name" width="32" height="32" class="img-skeleton size-8 rounded-md">
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-medium text-highlighted">{{ entry.name }}</p>
-                <p class="text-[11px] text-muted">
+                <p class="text-mini text-muted">
                   {{ t('dash.analysis.record', { wins: entry.wins, losses: entry.games - entry.wins }) }}<template v-if="entry.kda !== null"> · {{ entry.kda.toFixed(2) }} KDA</template>
                 </p>
               </div>
