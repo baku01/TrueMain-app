@@ -87,7 +87,7 @@ function warm() {
                 <img :src="spell(key)!.iconUrl" :alt="spell(key)!.name" width="40" height="40" class="size-10 cursor-help rounded-lg">
               </AbilityHover>
               <GameTooltipChampionSpellIcon v-else :spell="spell(key)" :width="40" :height="40" class="size-10 rounded-lg" />
-              <span class="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded bg-default text-[10px] font-extrabold" :class="colorOf(key).text">{{ key }}</span>
+              <span class="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded bg-default text-2xs font-extrabold" :class="colorOf(key).text">{{ key }}</span>
             </div>
             <UIcon v-if="index < skillOrder.sequence.length - 1" name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed" />
           </template>
@@ -97,7 +97,7 @@ function warm() {
 
       <div v-if="grid && !priorityOnly" class="w-full min-w-0 max-w-[60rem] overflow-x-auto @3xl:flex-1">
         <div
-          class="mx-auto grid w-full min-w-[23rem] grid-flow-row gap-1 text-[10px] font-bold @lg:text-[11px] @xl:gap-1.5 @xl:text-xs"
+          class="mx-auto grid w-full min-w-[23rem] grid-flow-row gap-1 text-2xs font-bold @lg:text-mini @xl:gap-1.5 @xl:text-xs"
           style="grid-template-columns: 1.75rem repeat(18, minmax(1rem, 1fr))"
           role="table"
           :aria-label="t('build.skillGrid.label')"
@@ -126,7 +126,7 @@ function warm() {
       </div>
     </div>
     <!-- What the numbers count, centred under the whole block, as the header over it is. -->
-    <p v-if="note && !priorityOnly" class="mx-auto mt-4 max-w-[48rem] text-center text-[11px] leading-relaxed text-dimmed">{{ note }}</p>
-    <p v-else-if="grid && !measured && !priorityOnly" class="mx-auto mt-3 text-center text-[11px] text-dimmed">{{ t('build.skillGrid.derived') }}</p>
+    <p v-if="note && !priorityOnly" class="mx-auto mt-4 max-w-[48rem] text-center text-mini leading-relaxed text-dimmed">{{ note }}</p>
+    <p v-else-if="grid && !measured && !priorityOnly" class="mx-auto mt-3 text-center text-mini text-dimmed">{{ t('build.skillGrid.derived') }}</p>
   </div>
 </template>

@@ -46,7 +46,7 @@ onBeforeUnmount(() => observer?.disconnect())
     >
       <OverlayPanelSample :panel="panel" :lanes="lanes" />
     </div>
-    <span v-if="chord && !plates" class="pointer-events-none absolute right-0.5 bottom-0.5 rounded bg-primary px-1 font-mono text-[9px] leading-tight font-semibold text-inverted">{{ chord }}</span>
+    <span v-if="chord && !plates" class="pointer-events-none absolute right-0.5 bottom-0.5 rounded bg-primary px-1 font-mono text-3xs leading-tight font-semibold text-inverted">{{ chord }}</span>
   </div>
   <button
     v-if="removable"

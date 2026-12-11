@@ -15,7 +15,7 @@ use crate::model::{
     ReadyCheck,
 };
 use crate::record::{HistoryGame, MatchHistory, RankedStats, SummonerProfile};
-use crate::runes::{plan_import, RuneImportPlan, RunePage, RunePageDraft};
+use crate::runes::{extra_owned_pages, plan_import, RuneImportPlan, RunePage, RunePageDraft};
 use crate::tls;
 
 /// An authenticated connection to one running client.
@@ -273,21 +273,21 @@ impl LcuClient {
 
 /// The write path: pushing a rune page or an item set into the client.
 impl LcuClient {
-    /// How many pages the client lets a player keep. Read from the client when
-    /// it answers, since Riot has raised this before and a hard-coded ceiling
-    /// would start refusing imports on a list that still has room.
-    async fn owned_page_limit(&self) -> usize {
+    /// How many pages the client lets a player keep. Read from the client,
+    /// since Riot has raised this before and a hard-coded ceiling would start
+    /// refusing imports on a list that still has room — or, worse, free a
+    /// player's page on one. `None` when the client does not say.
+    async fn owned_page_limit(&self) -> Result<Option<usize>> {
         #[derive(serde::Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Inventory {
             owned_page_count: Option<usize>,
         }
 
-        self.get_json::<Inventory>("/lol-perks/v1/inventory")
-            .await
-            .ok()
-            .and_then(|inventory| inventory.owned_page_count)
-            .unwrap_or(2)
+        Ok(self
+            .get_json::<Inventory>("/lol-perks/v1/inventory")
+            .await?
+            .owned_page_count)
     }
 
     pub async fn rune_pages(&self) -> Result<Vec<RunePage>> {
@@ -301,26 +301,111 @@ impl LcuClient {
     /// doing it on a pick is the distance between a tool and a policy
     /// violation.
     ///
-    /// Reuses the page this app owns when one exists, so a player does not end
-    /// a session with one TrueMain page per game. When the list is full and
+    /// Rewrites the page this app owns when one exists, so a player does not
+    /// end a session with one TrueMain page per game. When the list is full and
     /// none of it is ours, the player's least used page makes room, as Blitz
-    /// does (`plan_import`); [`Error::NoRunePageSlot`] only when no page can go.
+    /// does (`plan_import`); [`Error::NoRunePageSlot`] only when no page can
+    /// go. Any other page of ours, a copy left by an earlier import, is
+    /// deleted once the new one lands.
     pub async fn import_rune_page(&self, draft: &RunePageDraft) -> Result<i64> {
         let pages = self.rune_pages().await?;
-        match plan_import(&pages, self.owned_page_limit().await) {
-            RuneImportPlan::NoSlotAvailable => return Err(Error::NoRunePageSlot),
-            RuneImportPlan::ReplaceOwn { page_id }
-            | RuneImportPlan::ReplaceLeastUsed { page_id } => {
-                self.delete(&format!("/lol-perks/v1/pages/{page_id}"))
-                    .await?;
-            }
-            RuneImportPlan::Create => {}
+        // The limit only matters when no page of ours can be rewritten, so
+        // the inventory is read only then; unread, the page is created first
+        // and a page freed only if the client refuses it (`CreateElseReplace`).
+        let mut plan = plan_import(&pages, None);
+        if matches!(plan, RuneImportPlan::CreateElseReplace { .. }) {
+            let limit = self.owned_page_limit().await.unwrap_or_else(|error| {
+                tracing::warn!(%error, "the rune page limit could not be read");
+                None
+            });
+            plan = plan_import(&pages, limit);
         }
 
+        let page_id = match plan {
+            RuneImportPlan::NoSlotAvailable => return Err(Error::NoRunePageSlot),
+            RuneImportPlan::CreateElseReplace { page_id } => {
+                match (self.create_rune_page(draft).await, page_id) {
+                    // Refused with a page to free: the list was full after all.
+                    (Err(Error::UnexpectedStatus { status, .. }), Some(page_id))
+                        if (400..500).contains(&status) =>
+                    {
+                        tracing::info!(
+                            status,
+                            "the client refused a new rune page: freeing the least used one"
+                        );
+                        let freed = pages.iter().find(|page| page.id == page_id);
+                        self.replace_players_rune_page(page_id, freed, draft)
+                            .await?
+                    }
+                    (created, _) => created?,
+                }
+            }
+            RuneImportPlan::Create => self.create_rune_page(draft).await?,
+            RuneImportPlan::ReplaceOwn { page_id } => {
+                self.rewrite_own_rune_page(page_id, draft).await?
+            }
+            RuneImportPlan::ReplaceLeastUsed { page_id } => {
+                let freed = pages.iter().find(|page| page.id == page_id);
+                self.replace_players_rune_page(page_id, freed, draft)
+                    .await?
+            }
+        };
+        self.put_json("/lol-perks/v1/currentpage", &page_id).await?;
+        // One TrueMain page is enough: copies from earlier imports go, and a
+        // failure to delete one never fails the import that just landed.
+        for extra in extra_owned_pages(&pages, page_id) {
+            if let Err(error) = self.delete(&format!("/lol-perks/v1/pages/{extra}")).await {
+                tracing::warn!(%error, page = extra, "a leftover TrueMain rune page could not be deleted");
+            }
+        }
+        Ok(page_id)
+    }
+
+    async fn create_rune_page(&self, draft: &RunePageDraft) -> Result<i64> {
         let created: RunePage = self.post_json("/lol-perks/v1/pages", draft).await?;
-        self.put_json("/lol-perks/v1/currentpage", &created.id)
-            .await?;
         Ok(created.id)
+    }
+
+    /// Our page, rewritten in place. Should the client refuse the rewrite, the
+    /// page is ours to delete and create again, as imports did before.
+    async fn rewrite_own_rune_page(&self, page_id: i64, draft: &RunePageDraft) -> Result<i64> {
+        let path = format!("/lol-perks/v1/pages/{page_id}");
+        let mut body = serde_json::to_value(draft).map_err(|e| Error::Decode(e.to_string()))?;
+        body["id"] = page_id.into();
+        match self.put_json(&path, &body).await {
+            Ok(()) => Ok(page_id),
+            Err(Error::UnexpectedStatus { status, .. }) if (400..500).contains(&status) => {
+                tracing::warn!(status, "the client refused our rune page's rewrite");
+                self.delete(&path).await?;
+                self.create_rune_page(draft).await
+            }
+            Err(other) => Err(other),
+        }
+    }
+
+    /// A page of the player's, deleted to make room: the list is full, so the
+    /// new page cannot be created first. Should it then fail to land, the
+    /// freed page is created again from what was read of it, so a refused
+    /// import does not cost the player a page.
+    async fn replace_players_rune_page(
+        &self,
+        page_id: i64,
+        freed: Option<&RunePage>,
+        draft: &RunePageDraft,
+    ) -> Result<i64> {
+        self.delete(&format!("/lol-perks/v1/pages/{page_id}"))
+            .await?;
+        match self.create_rune_page(draft).await {
+            Ok(created) => Ok(created),
+            Err(error) => {
+                if let Some(freed) = freed {
+                    if let Err(restore) = self.create_rune_page(&freed.to_draft()).await {
+                        tracing::error!(%error, %restore, page = %freed.name, "a rune page freed for an import could not be put back");
+                    }
+                }
+                Err(error)
+            }
+        }
     }
 }
 

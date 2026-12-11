@@ -116,6 +116,12 @@ describe('one Grievous Wounds item', () => {
     expect(healCutFits(3075, [3157], reads)).toBe(true)
     expect(healCutFits(3157, [3165], reads)).toBe(true)
   })
+
+  it('takes only a yes as TypeSafe reads a Noul (0.7 or more), not an unsure read past even', () => {
+    const unsure = new Map([...reads, [6609, item({ antiHeal: 0.6 })]])
+    expect(healCutFits(6609, [3165], unsure)).toBe(true)
+    expect(healCutFits(3165, [6609], unsure)).toBe(true)
+  })
 })
 
 describe('an enchanter\'s boots (LoLTheory)', () => {

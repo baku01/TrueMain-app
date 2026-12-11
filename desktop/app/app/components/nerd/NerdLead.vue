@@ -26,7 +26,7 @@ const { t } = useT()
     <UIcon :name="icon ?? 'i-tabler-bulb'" class="nerd-lead-icon mt-0.5 size-4 shrink-0" />
     <div class="min-w-0 flex-1">
       <p class="text-[13.5px] leading-relaxed text-toned"><NerdRich :text="text" /></p>
-      <p v-if="few" class="mt-1 flex items-center gap-1 text-[11px] font-medium text-warning">
+      <p v-if="few" class="mt-1 flex items-center gap-1 text-mini font-medium text-warning">
         <UIcon name="i-lucide-triangle-alert" class="size-3.5 shrink-0" />{{ t('nerd.few') }}
       </p>
     </div>

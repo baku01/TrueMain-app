@@ -5,7 +5,7 @@ import type { AllyTable, EnemyTable } from '~/utils/draft-scoring'
 import type { LaneSolution } from '~/utils/draft-lanes'
 import { laneOpponent, sharesOf, solveEnemyLanes } from '~/utils/draft-lanes'
 import { byScore, scoreCandidate } from '~/utils/draft-scoring'
-import { shrinkDelta } from '~/utils/draft-weights'
+import { shrinkDelta } from '~/utils/draft-categories'
 import { readEnemyMatchups } from '~/utils/sources/enemy-team'
 import { readAllySynergies } from '~/utils/sources/synergies'
 
@@ -27,8 +27,12 @@ import { readAllySynergies } from '~/utils/sources/synergies'
  *   nothing to protect, the lane's most banned.
  */
 
-/** A source that counts no games (Tencent's tier list) is taken at a usable sample. */
-const gamesOf = (games: number) => (games > 0 ? games : 1000)
+/**
+ * A source that counts no games (Tencent's tier list) gives a sample of
+ * unknown size, null: scored at a low prior weight (`UNKNOWN_SAMPLE_KEEP`),
+ * never at a count made up for it.
+ */
+const gamesOf = (games: number) => (games > 0 ? games : null)
 
 const reason = (fields: Partial<DraftReason> & Pick<DraftReason, 'kind'>): DraftReason => ({
   championId: null, position: null, delta: null, games: 0, rate: null, probability: null, share: null, count: null, of: null, tentative: false, ...fields,
@@ -134,6 +138,12 @@ export async function draftRecommendationFromSource(provider: Provider, request:
   ])
 
   const patch = list.patchVersion || null
+  // What the matchup expects of the opponent: its lane row, else its rate over the matchups read (the same games).
+  const versusGames = versus?.matchups.reduce((sum, entry) => sum + Math.max(entry.games, 0), 0) ?? 0
+  const opponentWinRate = opponent
+    ? lane.find(row => row.championId === opponent.championId)?.winRate
+    ?? (versusGames > 0 ? versus!.matchups.reduce((sum, entry) => sum + entry.winRate * Math.max(entry.games, 0), 0) / versusGames : null)
+    : null
   const candidates = pool.map((championId) => {
     const own = lane.find(row => row.championId === championId)
     const row = versus?.matchups.find(entry => entry.opponentChampionId === championId)
@@ -143,6 +153,7 @@ export async function draftRecommendationFromSource(provider: Provider, request:
       own: own ? { winRate: own.winRate, games: gamesOf(own.games) } : null,
       average,
       opponent,
+      opponentWinRate,
       matchupsRead: versus !== null,
       versus: row ? { winRate: row.winRate, games: row.games } : null,
       allies,
@@ -227,7 +238,7 @@ export async function draftBansFromSource(provider: Provider, request: BansReque
   if (!candidates.length) {
     candidates = lane
       .filter(row => !taken.has(row.championId) && row.banRate !== null)
-      .map(row => ({ championId: row.championId, score: row.banRate!, reasons: [reason({ kind: 'banRate', position: request.position, rate: row.banRate, games: gamesOf(row.games) })] }))
+      .map(row => ({ championId: row.championId, score: row.banRate!, reasons: [reason({ kind: 'banRate', position: request.position, rate: row.banRate, games: gamesOf(row.games) ?? 0 })] }))
   }
   return {
     position: request.position,

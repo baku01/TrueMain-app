@@ -58,7 +58,7 @@ const situational = computed(() => props.pushes
     <header class="flex items-center gap-2">
       <UIcon name="i-lucide-swords" class="size-4 text-primary" />
       <h3 class="stat-label">{{ t('draft.advice.build') }}</h3>
-      <span class="text-[11px] text-dimmed">{{ t('draft.advice.buildHint', { source: sourceName }) }}</span>
+      <span class="text-mini text-dimmed">{{ t('draft.advice.buildHint', { source: sourceName }) }}</span>
     </header>
 
     <ol v-if="steps.length" class="flex flex-wrap items-center gap-1.5">
@@ -75,7 +75,7 @@ const situational = computed(() => props.pushes
           <span v-if="step.phrase" class="absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-primary">
             <UIcon name="i-lucide-swords" class="size-2.5 text-inverted" />
           </span>
-          <span v-if="step.pros != null" class="mt-0.5 text-[9px] font-semibold leading-none tabular-nums" :class="step.pros >= 0.3 ? 'text-stat-gold' : 'text-dimmed'">PRO {{ percent(step.pros) }}</span>
+          <span v-if="step.pros != null" class="mt-0.5 text-3xs font-semibold leading-none tabular-nums" :class="step.pros >= 0.3 ? 'text-stat-gold' : 'text-dimmed'">PRO {{ percent(step.pros) }}</span>
         </span>
       </li>
       <li v-if="pending" class="ml-1"><UIcon name="i-lucide-loader-circle" class="size-4 animate-spin text-dimmed" /></li>
@@ -89,7 +89,7 @@ const situational = computed(() => props.pushes
         <span class="truncate text-muted">
           <template v-for="(token, index) in step.phrase!" :key="index"><span :class="token.tone && ITEM_CONTEXT_TONE_CLASS[token.tone]">{{ token.text }}</span></template>
         </span>
-        <span class="ml-auto shrink-0 text-[10px] tabular-nums text-dimmed">{{ measureOf(step) }}</span>
+        <span class="ml-auto shrink-0 text-2xs tabular-nums text-dimmed">{{ measureOf(step) }}</span>
       </li>
       <li v-for="push in situational" :key="`alt-${push.itemId}`" class="flex items-center gap-2 text-xs">
         <GameTooltipItemIcon :item="items[push.itemId] ?? null" :width="18" :height="18" class="size-[18px] shrink-0 rounded ring-1 ring-primary/60" />

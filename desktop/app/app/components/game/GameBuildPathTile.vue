@@ -40,7 +40,7 @@ const label = computed(() => {
       </span>
     </div>
     <span
-      class="text-[10px] leading-none tabular-nums"
+      class="text-2xs leading-none tabular-nums"
       :class="tile.state === 'buy' ? 'font-semibold text-primary' : 'text-dimmed'"
     >{{ tile.state === 'owned' ? '\u00A0' : `${tile.approx ? '≈' : ''}${tile.cost}` }}</span>
   </div>

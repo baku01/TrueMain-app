@@ -60,8 +60,9 @@ async function saveEdited(kit: Kit) {
 </script>
 
 <template>
-  <div class="surface grid h-full min-h-0 grid-cols-[18rem_minmax(0,1fr)] overflow-hidden rounded-xl">
-    <aside class="flex min-h-0 flex-col border-r border-default bg-muted/50">
+  <!-- The list beside the kit from `lg`; a narrower window stacks them, the list capped so the kit keeps the height. -->
+  <div class="surface grid h-full min-h-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-xl lg:grid-cols-[18rem_minmax(0,1fr)] lg:grid-rows-1">
+    <aside class="flex max-h-56 min-h-0 flex-col border-b border-default bg-muted/50 lg:max-h-none lg:border-b-0 lg:border-r">
       <div class="flex items-center justify-between gap-2 border-b border-default px-3 py-2.5">
         <span class="text-sm font-semibold text-highlighted">{{ t('kit.list.label') }}{{ lane ? ` · ${lane}` : '' }}</span>
         <UButton :label="t('kit.new.button')" icon="i-lucide-plus" size="xs" color="neutral" variant="soft" :disabled="!canCreate || editing !== null" @click="create" />

@@ -44,7 +44,7 @@ const double OldMinSynergyPlayRate = 0.01;
 
 double OldScore(Sample sample)
 {
-    var record = data.Record(sample.ChampionId, sample.Position);
+    var record = data.RawRecord(sample.ChampionId, sample.Position);
     var matchup = sample.OpponentChampionId is { } opponent
         ? record.GetValueOrDefault(opponent, DraftComponent.None).Delta
         : 0d;
@@ -242,6 +242,7 @@ internal sealed class EvaluationData
     private const int MinBaselineGames = 50;
 
     private readonly Dictionary<(int, string), Dictionary<int, DraftComponent>> _records = [];
+    private readonly Dictionary<(int, string), Dictionary<int, DraftComponent>> _rawRecords = [];
     private readonly Dictionary<(int, string), (int Games, int Wins)> _lane = [];
     private readonly Dictionary<(int, string), (int Games, int Wins)> _self = [];
     private readonly Dictionary<(int, string), (int Games, int Wins)> _ally = [];
@@ -257,16 +258,6 @@ internal sealed class EvaluationData
         var rows = Csv.Rows(matchups)
             .Select(r => (Champion: Csv.Int(r[0]), Position: r[1], Opponent: Csv.Int(r[2]), Games: Csv.Int(r[3]), Wins: Csv.Int(r[4])))
             .ToList();
-        foreach (var group in rows.GroupBy(r => (r.Champion, r.Position)))
-        {
-            var games = group.Sum(r => r.Games);
-            var wins = group.Sum(r => r.Wins);
-            data._lane[group.Key] = (games, wins);
-            var overall = games == 0 ? 0d : (double)wins / games;
-            data._records[group.Key] = group
-                .Where(r => r.Games > 0)
-                .ToDictionary(r => r.Opponent, r => new DraftComponent(((double)r.Wins / r.Games) - overall, r.Games));
-        }
 
         long cohortGames = 0, cohortWins = 0;
         foreach (var r in Csv.Rows(baselines))
@@ -295,6 +286,28 @@ internal sealed class EvaluationData
 
         data._cohortRate = cohortGames == 0 ? 0.5 : (double)cohortWins / cohortGames;
 
+        // As DraftLaneReader: each matchup against what the two lane rates predict —
+        // the pick's own rate less the opponent's edge over the lane's average (SELF).
+        foreach (var group in rows.GroupBy(r => (r.Champion, r.Position)))
+        {
+            var games = group.Sum(r => r.Games);
+            var wins = group.Sum(r => r.Wins);
+            data._lane[group.Key] = (games, wins);
+            var overall = games == 0 ? 0d : (double)wins / games;
+            var average = data.LaneAverage(group.Key.Position);
+            data._rawRecords[group.Key] = group
+                .Where(r => r.Games > 0)
+                .ToDictionary(r => r.Opponent, r => new DraftComponent(((double)r.Wins / r.Games) - overall, r.Games));
+            data._records[group.Key] = group
+                .Where(r => r.Games > 0)
+                .ToDictionary(r => r.Opponent, r =>
+                {
+                    var opponent = data._self.GetValueOrDefault((r.Opponent, group.Key.Position));
+                    var opponentRate = opponent.Games >= MinBaselineGames ? (double)opponent.Wins / opponent.Games : average;
+                    return new DraftComponent(((double)r.Wins / r.Games) - (overall + average - opponentRate), r.Games);
+                });
+        }
+
         foreach (var r in Csv.Rows(synergy))
         {
             data._pairs[(Csv.Int(r[0]), r[1], Csv.Int(r[2]), r[3])] = (Csv.Int(r[4]), Csv.Int(r[5]));
@@ -305,6 +318,10 @@ internal sealed class EvaluationData
 
     public IReadOnlyDictionary<int, DraftComponent> Record(int championId, string position)
         => _records.GetValueOrDefault((championId, position)) ?? [];
+
+    /// <summary>The matchups against the pick's own rate alone, as the old scoring (#1675) read them.</summary>
+    public IReadOnlyDictionary<int, DraftComponent> RawRecord(int championId, string position)
+        => _rawRecords.GetValueOrDefault((championId, position)) ?? [];
 
     public IReadOnlyDictionary<int, double> LaneShares(string position)
         => _laneShares.GetValueOrDefault(position) ?? [];

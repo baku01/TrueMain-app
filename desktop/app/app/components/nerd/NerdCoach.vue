@@ -115,25 +115,25 @@ function posInfo(key: string) {
             <h3 class="text-sm font-semibold text-highlighted">{{ t('nerd.coach.championsTitle') }}</h3>
           </div>
           <div v-if="coach.champions.climb.length" class="space-y-1.5">
-            <p class="text-[11px] font-medium text-(--nerd-win)">{{ t('nerd.coach.championsClimb') }}</p>
+            <p class="text-mini font-medium text-(--nerd-win)">{{ t('nerd.coach.championsClimb') }}</p>
             <div class="flex flex-wrap gap-2">
               <div v-for="champ in coach.champions.climb" :key="champ.key" class="flex items-center gap-2 rounded-md bg-elevated/70 px-2.5 py-1.5 text-xs">
                 <img v-if="champInfo(champ.key).iconUrl" :src="champInfo(champ.key).iconUrl" :alt="champInfo(champ.key).name" class="size-6 rounded-md object-cover">
                 <div>
                   <p class="font-medium text-highlighted">{{ champInfo(champ.key).name }}</p>
-                  <p class="text-[11px] tabular-nums text-muted">{{ f.percent(champ.raw.rate) }} · {{ t('nerd.coach.gamesShort', { count: champ.games }) }}</p>
+                  <p class="text-mini tabular-nums text-muted">{{ f.percent(champ.raw.rate) }} · {{ t('nerd.coach.gamesShort', { count: champ.games }) }}</p>
                 </div>
               </div>
             </div>
           </div>
           <div v-if="coach.champions.avoid.length" class="space-y-1.5">
-            <p class="text-[11px] font-medium text-(--nerd-loss)">{{ t('nerd.coach.championsAvoid') }}</p>
+            <p class="text-mini font-medium text-(--nerd-loss)">{{ t('nerd.coach.championsAvoid') }}</p>
             <div class="flex flex-wrap gap-2">
               <div v-for="champ in coach.champions.avoid" :key="champ.key" class="flex items-center gap-2 rounded-md bg-elevated/70 px-2.5 py-1.5 text-xs">
                 <img v-if="champInfo(champ.key).iconUrl" :src="champInfo(champ.key).iconUrl" :alt="champInfo(champ.key).name" class="size-6 rounded-md object-cover">
                 <div>
                   <p class="font-medium text-highlighted">{{ champInfo(champ.key).name }}</p>
-                  <p class="text-[11px] tabular-nums text-muted">{{ f.percent(champ.raw.rate) }} · {{ t('nerd.coach.gamesShort', { count: champ.games }) }}</p>
+                  <p class="text-mini tabular-nums text-muted">{{ f.percent(champ.raw.rate) }} · {{ t('nerd.coach.gamesShort', { count: champ.games }) }}</p>
                 </div>
               </div>
             </div>
@@ -146,7 +146,7 @@ function posInfo(key: string) {
             <div class="flex items-center gap-2.5">
               <img v-if="posInfo(coach.positions.best.key).iconUrl" :src="posInfo(coach.positions.best.key).iconUrl" :alt="posInfo(coach.positions.best.key).label" class="size-7 shrink-0 object-contain">
               <div class="min-w-0">
-                <p class="text-[11px] font-medium text-dimmed">{{ t('nerd.coach.bestLane') }}</p>
+                <p class="text-mini font-medium text-dimmed">{{ t('nerd.coach.bestLane') }}</p>
                 <p class="text-sm font-semibold text-highlighted">
                   {{ posInfo(coach.positions.best.key).label }}
                   <span class="ml-1 text-xs font-semibold tabular-nums text-(--nerd-win)">{{ f.percent(coach.positions.best.raw.rate) }}</span>

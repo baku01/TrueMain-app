@@ -59,7 +59,7 @@ const columns = computed(() => [
     <h3 class="flex items-center gap-2 text-sm font-semibold text-highlighted">
       <UIcon :name="weak ? 'i-tabler-trending-down' : 'i-tabler-trending-up'" class="size-4" :class="weak ? 'text-error' : 'text-primary'" />
       {{ title }}
-      <span class="text-[11px] font-normal tabular-nums text-dimmed">{{ rows.length }}</span>
+      <span class="text-mini font-normal tabular-nums text-dimmed">{{ rows.length }}</span>
     </h3>
     <table v-if="rows.length" class="w-full text-xs">
       <thead>

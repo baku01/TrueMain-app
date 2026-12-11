@@ -121,6 +121,8 @@ fn dock_icon(png: Option<&[u8]>) {
 #[cfg(windows)]
 fn set_taskbar_icon(window: &WebviewWindow, icon: &Image<'_>) {
     use std::sync::Mutex;
+
+    use crate::sync::MutexExt;
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateIcon, DestroyIcon, SendMessageW, HICON, ICON_BIG, WM_SETICON,
@@ -158,10 +160,7 @@ fn set_taskbar_icon(window: &WebviewWindow, icon: &Image<'_>) {
             Some(WPARAM(ICON_BIG as usize)),
             Some(LPARAM(handle.0 as isize)),
         );
-        let previous = OURS
-            .lock()
-            .expect("taskbar icon poisoned")
-            .replace(handle.0 as isize);
+        let previous = OURS.lock_or_recover().replace(handle.0 as isize);
         if let Some(previous) = previous {
             let _ = DestroyIcon(HICON(previous as *mut core::ffi::c_void));
         }

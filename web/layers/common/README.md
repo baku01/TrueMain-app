@@ -43,7 +43,7 @@ typecheck.
 
 | Name | Site (`web/app`) | App (`desktop/app/app`) |
 | --- | --- | --- |
-| `useApiFetch()` | `composables/useApi.ts` — the Nitro `/api` proxy, visitor forwarded during SSR | `composables/useApi.ts` — TrueMain reads through the shell (`api_get`, and `api_post` for the composition build), each path allow-listed in `desktop/src-tauri/src/lib.rs`; `/static/*` answered from Data Dragon (`utils/static-endpoints.ts`) |
+| `useApiFetch()` | `composables/useApi.ts` — the Nitro `/api` proxy, visitor forwarded during SSR | `composables/useApi.ts` — answered by the other sources (`utils/sources`), TrueMain's API never asked; `/static/*` answered from Data Dragon (`utils/static-endpoints.ts`) |
 | `useChampionSlugs()` | `composables/useChampionSlugs.ts` — slugged `/champions/{slug}` | `composables/useSiteShims.ts` — the app's `/champions/{id}` |
 | `useCanonicalIcon()` | `composables/useCanonicalIcon.ts` — IPX | `composables/useSiteShims.ts` — the CDN URL as given |
 | `useCanonicalLoadingArt()` | `composables/useCanonicalIcon.ts` — IPX, at Data Dragon's own width | `composables/useSiteShims.ts` — the CDN URL as given |

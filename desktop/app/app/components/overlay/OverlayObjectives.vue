@@ -4,6 +4,7 @@ import { useGameClock } from '~/composables/useGameClock'
 import type { GameState, NeutralTimers } from '~/types/game'
 import type { ObjectiveKey, PillStatus } from '~/utils/objective-timers'
 import { SOON_SECONDS, dragonLabel, drakeIcon, drakeName, formatCountdown, objectiveIcon, pillStatus } from '~/utils/objective-timers'
+import { keepIfSame } from '~/utils/stable'
 
 /**
  * The neutral objectives' next spawns as one compact strip (#2078, redrawn by
@@ -40,17 +41,22 @@ const racing = computed(() => blue.value.length + red.value.length > 0)
 const { t } = useT()
 const NAMES = computed<Record<Exclude<ObjectiveKey, 'dragon'>, string>>(() => ({ grubs: t('overlay.objectives.voidgrubs'), herald: t('overlay.objectives.herald'), baron: t('overlay.objectives.baron') }))
 
-const pills = computed(() => {
+interface Pill { key: ObjectiveKey, name: string, icon: string, status: PillStatus }
+/**
+ * Read against the exact clock, four times a second, but kept while it reads the same (`keepIfSame`):
+ * a countdown is in whole seconds, so the strip redraws once a second, not on every tick.
+ */
+const pills = computed((previous?: Pill[]) => {
   const all = timers.value
-  if (!all) return []
-  return (['dragon', 'grubs', 'herald', 'baron'] as const)
+  if (!all) return keepIfSame(previous, [])
+  return keepIfSame(previous, (['dragon', 'grubs', 'herald', 'baron'] as const)
     .map(key => ({
       key,
       name: key === 'dragon' ? dragonLabel(all) : NAMES.value[key],
       icon: objectiveIcon(key, all),
       status: pillStatus(key, all, clock.value),
     }))
-    .filter(pill => pill.status.kind !== 'done')
+    .filter(pill => pill.status.kind !== 'done'))
 })
 
 const PILL: Record<PillStatus['kind'], string> = {
@@ -85,7 +91,7 @@ const soon = (status: PillStatus) => status.kind === 'countdown' && status.secon
         >
         <span
           v-if="pill.status.kind === 'countdown' || pill.status.kind === 'waiting'"
-          class="text-[11px] leading-none tabular-nums"
+          class="text-mini leading-none tabular-nums"
           :class="pill.status.kind === 'waiting' ? 'text-dimmed' : soon(pill.status) ? 'font-bold text-primary' : 'font-medium text-muted'"
           data-countdown
         >
@@ -110,7 +116,7 @@ const soon = (status: PillStatus) => status.kind === 'countdown' && status.secon
       </span>
     </div>
   </div>
-  <p v-else class="flex items-center gap-1.5 text-[11px] leading-snug text-muted">
+  <p v-else class="flex items-center gap-1.5 text-mini leading-snug text-muted">
     <AppMark class="size-3 shrink-0" />
     {{ t('overlay.objectives.standardRules') }}
   </p>

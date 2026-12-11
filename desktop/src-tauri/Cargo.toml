@@ -10,7 +10,7 @@ name = "truemain_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 lcu = { path = "../crates/lcu" }
@@ -22,15 +22,17 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["net", "io-util"] }
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
-tauri-plugin-shell = "2"
+tauri = { version = "2.13", features = ["tray-icon", "macos-private-api"] }
+tauri-plugin-shell = "2.6"
 uuid = { version = "1", features = ["v4"] }
 dirs = "6"
+# championmastery.gg's page read into its rows (`championmastery.rs`); already in the tree through tauri.
+regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-tauri-plugin-updater = "2"
-tauri-plugin-process = "2"
-tauri-plugin-single-instance = "2"
-tauri-plugin-autostart = "2"
+tauri-plugin-updater = "2.14.1"
+tauri-plugin-process = "2.4"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-autostart = "2.7"
 # The phone link's port (`phone_link`): its WebSocket, its QR code, the addresses it shows.
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 tokio-tungstenite = { version = "0.24", default-features = false, features = ["handshake"] }
@@ -39,7 +41,7 @@ if-addrs = "0.13"
 gethostname = "0.5"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-tauri-nspanel = "2.1"
+tauri-nspanel = "2.1.1"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSRunningApplication", "NSApplication", "NSResponder", "NSImage"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSData", "NSString"] }

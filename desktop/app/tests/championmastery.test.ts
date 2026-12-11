@@ -1,3 +1,5 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseMasteryPage } from '~/utils/sources/championmastery'
 
@@ -14,5 +16,15 @@ describe('parseMasteryPage', () => {
 
   it('reads nothing from a page without the table', () => {
     expect(parseMasteryPage('<html>Summoner not found</html>')).toEqual([])
+  })
+
+  // The shell reads the page with the same pattern (`championmastery.rs`): both make these rows of it.
+  // A deliberate change rewrites them: `WRITE_MASTERY_PARITY=1 npx vitest run tests/championmastery.test.ts`.
+  it('makes the rows the shell makes of the same page', () => {
+    const folder = resolve(__dirname, '../../fixtures/championmastery')
+    const rows = JSON.parse(JSON.stringify(parseMasteryPage(readFileSync(resolve(folder, 'page.html'), 'utf8'))))
+    if (process.env.WRITE_MASTERY_PARITY) writeFileSync(resolve(folder, 'expected.json'), `${JSON.stringify(rows, null, 2)}\n`)
+    expect(rows).toEqual(JSON.parse(readFileSync(resolve(folder, 'expected.json'), 'utf8')))
+    expect(rows).toHaveLength(6)
   })
 })

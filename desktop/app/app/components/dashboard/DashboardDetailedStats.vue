@@ -42,14 +42,16 @@ const format = (value: number | null, line: StatLine) => {
 /** Under 5% either way is even: within what twenty games can tell apart. */
 const EVEN = 0.05
 const tone = (edge: number | null) => (edge === null || Math.abs(edge) < EVEN ? 'even' : edge > 0 ? 'good' : 'bad')
-const percent = (edge: number | null) => (edge === null ? '' : `${edge > 0 ? '+' : ''}${Math.round(edge * 100)}%`)
+// The edge is a log ratio (`utils/player-stats`): shown as how many percent more or less, e^|edge| − 1.
+const gapOf = (edge: number) => Math.round((Math.exp(Math.abs(edge)) - 1) * 100)
+const percent = (edge: number | null) => (edge === null ? '' : `${edge > 0 ? '+' : edge < 0 ? '-' : ''}${gapOf(edge)}%`)
 /** Half the bar is ±60%: a gap past it fills the side. */
 const width = (edge: number | null) => `${Math.min(50, (Math.abs(edge ?? 0) / 0.6) * 50)}%`
 
 const verdict = (edge: number | null) => {
   const kind = tone(edge)
   if (kind === 'even') return t('dash.stats.verdict.even')
-  return t(kind === 'good' ? 'dash.stats.verdict.better' : 'dash.stats.verdict.worse', { gap: Math.abs(Math.round((edge ?? 0) * 100)) })
+  return t(kind === 'good' ? 'dash.stats.verdict.better' : 'dash.stats.verdict.worse', { gap: gapOf(edge ?? 0) })
 }
 
 const overall = computed(() => {
@@ -71,10 +73,10 @@ const TONE_BAR = { good: 'bg-data-good', bad: 'bg-error', even: 'bg-(--ui-text-d
       <UIcon name="i-ph-chart-bar-light" class="size-4 text-primary" />
       <h2 class="text-sm font-semibold text-highlighted">{{ t('dash.stats.title') }}</h2>
       <span v-if="stats" class="text-xs text-muted">{{ t('dash.stats.sample', { games: stats.games, wins: stats.wins, losses: stats.games - stats.wins }) }}</span>
-      <span v-if="overall !== null" class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold" :class="[TONE_TEXT[tone(overall)], tone(overall) === 'good' ? 'bg-data-good/10' : tone(overall) === 'bad' ? 'bg-error/10' : 'bg-accented/60']">
+      <span v-if="overall !== null" class="rounded-md px-1.5 py-0.5 text-mini font-semibold" :class="[TONE_TEXT[tone(overall)], tone(overall) === 'good' ? 'bg-data-good/10' : tone(overall) === 'bad' ? 'bg-error/10' : 'bg-accented/60']">
         {{ verdict(overall) }}
       </span>
-      <span class="ml-auto text-[10px] text-dimmed">{{ t('dash.stats.source') }}</span>
+      <span class="ml-auto text-2xs text-dimmed">{{ t('dash.stats.source') }}</span>
       <UIcon name="i-lucide-chevron-down" class="size-4 text-dimmed transition-transform" :class="open && 'rotate-180'" />
     </button>
 
@@ -86,14 +88,14 @@ const TONE_BAR = { good: 'bg-data-good', bad: 'bg-error', even: 'bg-(--ui-text-d
       <template v-else>
         <DashboardAnalysis :stats="stats" :loading="loading" :games="games" :champions="champions" class="mb-3" />
         <DashboardEloLadder :stats="stats" :benchmark="benchmark ?? null" :tier="tier ?? null" class="mb-3" />
-        <p class="mb-3 flex items-center gap-1.5 text-[11px] text-muted">
+        <p class="mb-3 flex items-center gap-1.5 text-mini text-muted">
           <UIcon name="i-lucide-swords" class="size-3.5 text-dimmed" />{{ t('dash.stats.against') }}
         </p>
         <div class="grid gap-3 lg:grid-cols-2">
           <div v-for="group in stats.groups" :key="group.key" class="rounded-xl bg-elevated/50 p-3 ring-1 ring-default">
             <header class="mb-2.5 flex items-center gap-2">
               <h3 class="stat-label">{{ t(`dash.stats.group.${group.key}`) }}</h3>
-              <span class="ml-auto text-[11px] font-semibold" :class="TONE_TEXT[tone(group.edge)]">{{ verdict(group.edge) }}</span>
+              <span class="ml-auto text-mini font-semibold" :class="TONE_TEXT[tone(group.edge)]">{{ verdict(group.edge) }}</span>
             </header>
             <ul class="space-y-2">
               <li
@@ -115,15 +117,15 @@ const TONE_BAR = { good: 'bg-data-good', bad: 'bg-error', even: 'bg-(--ui-text-d
                   />
                 </span>
                 <span class="text-right">
-                  <span class="block text-[11px] font-semibold tabular-nums leading-tight" :class="TONE_TEXT[tone(line.edge)]">{{ percent(line.edge) || '—' }}</span>
-                  <span class="block text-[9px] tabular-nums leading-tight text-dimmed">{{ format(line.opponents, line) }}</span>
+                  <span class="block text-mini font-semibold tabular-nums leading-tight" :class="TONE_TEXT[tone(line.edge)]">{{ percent(line.edge) || '—' }}</span>
+                  <span class="block text-3xs tabular-nums leading-tight text-dimmed">{{ format(line.opponents, line) }}</span>
                 </span>
               </li>
             </ul>
           </div>
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-2">
-          <span class="text-[10px] text-dimmed">{{ t('dash.stats.legend') }}</span>
+          <span class="text-2xs text-dimmed">{{ t('dash.stats.legend') }}</span>
           <span class="ml-auto" />
           <UBadge v-for="entry in multi" :key="entry.key" :label="`${t(`dash.stats.multi.${entry.key}`)} × ${entry.count}`" color="neutral" variant="subtle" size="sm" />
         </div>

@@ -115,7 +115,7 @@ useHead({
       <OverlayLaneGold v-if="playing || preview" :game="playing ?? sample" />
       <!-- In the preview, marked but not draggable: it goes where the scoreboard is. -->
       <span v-if="preview" class="pointer-events-none absolute inset-0 rounded-md ring-2 ring-inset ring-primary/70" />
-      <span v-if="preview" class="pointer-events-none absolute inset-x-0 top-1 mx-auto flex w-fit items-center gap-0.5 rounded bg-primary px-1 py-0.5 text-[10px] font-semibold whitespace-nowrap text-inverted" :title="t('overlay.badge.onScoreboard')">
+      <span v-if="preview" class="pointer-events-none absolute inset-x-0 top-1 mx-auto flex w-fit items-center gap-0.5 rounded bg-primary px-1 py-0.5 text-2xs font-semibold whitespace-nowrap text-inverted" :title="t('overlay.badge.onScoreboard')">
         <UIcon name="i-lucide-rows-3" class="size-2.5" />{{ chord ?? t('overlay.badge.sample') }}
       </span>
     </div>
@@ -137,7 +137,7 @@ useHead({
         <OverlayPanelSample v-else-if="preview" :panel="panel" />
         <div v-else-if="placeholder" class="flex items-center gap-2.5">
           <AppMark class="size-4 shrink-0 motion-safe:animate-tm-pulse" />
-          <p class="text-[11px] leading-snug text-muted">{{ placeholder }}</p>
+          <p class="text-mini leading-snug text-muted">{{ placeholder }}</p>
         </div>
       </div>
 
@@ -147,7 +147,7 @@ useHead({
         it has over the game. The badge steps aside once the panel is grabbed.
       -->
       <div v-if="preview" data-tauri-drag-region class="group absolute inset-0 cursor-grab ring-2 ring-inset ring-primary/70">
-        <span class="pointer-events-none absolute right-1 bottom-1 flex transition-opacity group-hover:opacity-0 items-center gap-1 rounded bg-primary px-1 py-0.5 text-[10px] font-semibold text-inverted">
+        <span class="pointer-events-none absolute right-1 bottom-1 flex transition-opacity group-hover:opacity-0 items-center gap-1 rounded bg-primary px-1 py-0.5 text-2xs font-semibold text-inverted">
           <UIcon name="i-lucide-move" class="size-2.5" />
           {{ isSample ? t('overlay.badge.sampleDrag') : t('overlay.badge.drag') }}<template v-if="chord"> · {{ chord }}</template>
         </span>

@@ -15,8 +15,8 @@ export const COMFORT_GAMES = 20
  * The player's comfort on a champion (#1906), from their own client's match
  * history: the line the card says on hover. Remakes are not games played. Null
  * when the champion is not among them. The order weighs the same games only
- * through the player's own suggestion weights, its comfort category
- * (`utils/draft-weights`, `useDraftSuggestionItems`), which they can set to 0.
+ * through the suggestion weights' comfort category (`utils/draft-categories`,
+ * `useDraftSuggestionItems`).
  */
 export function comfortOf(games: PlayerGame[], championId: number): Comfort | null {
   const recent = games.filter(game => !game.remake).slice(0, COMFORT_GAMES)

@@ -67,8 +67,8 @@ const ring = computed(() => {
       <span class="absolute inset-0" :class="team === 'ally' ? 'bg-gradient-to-r from-ink-950/95 via-ink-950/75 to-ink-950/20' : 'bg-gradient-to-l from-ink-950/95 via-ink-950/75 to-ink-950/20'" />
       <span class="relative min-w-0 flex-1" :class="team === 'enemy' ? 'text-right' : ''">
         <!-- Light in both themes: the band is always dark under its gradient. -->
-        <span class="block truncate font-display text-[13px] font-bold uppercase tracking-[0.08em] text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.6)]">{{ nameOf(championId) }}</span>
-        <span v-if="tentative" class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-widest text-white/70" :class="team === 'enemy' && 'flex-row-reverse'">
+        <span class="block truncate font-display text-compact font-bold uppercase tracking-[0.08em] text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.6)]">{{ nameOf(championId) }}</span>
+        <span v-if="tentative" class="inline-flex items-center gap-1 text-2xs font-semibold uppercase tracking-widest text-white/70" :class="team === 'enemy' && 'flex-row-reverse'">
           <span class="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
           {{ t('draft.card.hovering') }}
         </span>
@@ -79,10 +79,10 @@ const ring = computed(() => {
       <span class="absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgb(255_255_255/0.025)_8px_9px)]" />
       <div class="relative flex items-center gap-1.5" :class="team === 'enemy' && 'flex-row-reverse'">
         <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-4 opacity-35">
-        <span v-if="lane && !suggested.length" class="text-[11px] font-semibold uppercase tracking-wider text-dimmed/70">{{ positionLabel(lane, { short: true }) }}</span>
+        <span v-if="lane && !suggested.length" class="text-mini font-semibold uppercase tracking-wider text-dimmed/70">{{ positionLabel(lane, { short: true }) }}</span>
       </div>
       <div v-if="suggested.length" class="relative flex min-w-0 items-center gap-1.5">
-        <span class="text-[10px] font-semibold uppercase tracking-widest text-dimmed">{{ t('draft.card.suggested') }}</span>
+        <span class="text-2xs font-semibold uppercase tracking-widest text-dimmed">{{ t('draft.card.suggested') }}</span>
         <div class="flex -space-x-1">
           <template v-for="id in suggested.slice(0, 3)" :key="id">
             <img v-if="portraitOf(id)" :src="portraitOf(id)!" :alt="nameOf(id)" class="img-skeleton size-5 rounded-full ring-1 ring-ink-950">
@@ -112,8 +112,8 @@ const ring = computed(() => {
           <img :src="getPositionIconUrl(lane)" alt="" class="size-3">
         </span>
       </span>
-      <span class="relative mt-1 w-full truncate text-center text-[13px] font-semibold text-highlighted">{{ nameOf(championId) }}</span>
-      <span v-if="tentative" class="relative stat-label text-[9px]! text-muted!">{{ t('draft.card.hovering') }}</span>
+      <span class="relative mt-1 w-full truncate text-center text-compact font-semibold text-highlighted">{{ nameOf(championId) }}</span>
+      <span v-if="tentative" class="relative stat-label text-3xs! text-muted!">{{ t('draft.card.hovering') }}</span>
     </template>
 
     <template v-else>
@@ -121,7 +121,7 @@ const ring = computed(() => {
         <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-6 opacity-30">
       </span>
       <div v-if="suggested.length" class="flex flex-col items-center gap-1">
-        <span class="stat-label text-[9px]!">{{ t('draft.card.suggested') }}</span>
+        <span class="stat-label text-3xs!">{{ t('draft.card.suggested') }}</span>
         <div class="flex -space-x-1">
           <template v-for="id in suggested.slice(0, 3)" :key="id">
             <img v-if="portraitOf(id)" :src="portraitOf(id)!" :alt="nameOf(id)" class="img-skeleton size-5 rounded-full ring-1 ring-ink-950">

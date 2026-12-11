@@ -73,7 +73,7 @@ function alsoTitle(id: number, here: SubclassId) {
           >
             <UIcon :name="tab.icon" class="size-4" :class="selected === tab.value ? 'text-primary' : ''" />
             {{ tab.label }}
-            <span class="text-[11px] tabular-nums text-dimmed">{{ tab.count }}</span>
+            <span class="text-mini tabular-nums text-dimmed">{{ tab.count }}</span>
           </button>
         </template>
       </PageHeader>
@@ -92,7 +92,7 @@ function alsoTitle(id: number, here: SubclassId) {
             </h2>
             <span class="text-xs tabular-nums text-dimmed">{{ count(group.total) }}</span>
             <p class="text-xs leading-relaxed text-muted">{{ t(`class.${group.class.id}.desc`) }}</p>
-            <p v-if="group.class.id === 'marksman'" class="flex items-start gap-1.5 text-[11px] leading-relaxed text-dimmed">
+            <p v-if="group.class.id === 'marksman'" class="flex items-start gap-1.5 text-mini leading-relaxed text-dimmed">
               <UIcon name="i-lucide-info" class="mt-0.5 size-3.5 shrink-0" />{{ t('classes.community') }}
             </p>
           </header>
@@ -103,7 +103,7 @@ function alsoTitle(id: number, here: SubclassId) {
               <div v-if="group.class.subclasses.length > 1" class="mb-2.5">
                 <h3 class="flex items-center gap-2 text-sm font-semibold text-highlighted">
                   {{ t(`sub.${sub.subclass}.name`) }}
-                  <span class="text-[11px] font-normal tabular-nums text-dimmed">{{ sub.champions.length }}</span>
+                  <span class="text-mini font-normal tabular-nums text-dimmed">{{ sub.champions.length }}</span>
                 </h3>
                 <p class="mt-0.5 text-xs leading-snug text-muted">{{ t(`sub.${sub.subclass}.desc`) }}</p>
               </div>

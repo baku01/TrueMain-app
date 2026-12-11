@@ -77,11 +77,22 @@ export function buildCatalog(items: Record<number, StaticItemData>, allModes = f
   return entries
 }
 
+/** Each entry's name and one-liner, folded once: a catalog is searched again on every term, its entries rebuilt only with the items. */
+const haystacks = new WeakMap<CatalogEntry, string>()
+function haystackOf(entry: CatalogEntry): string {
+  let haystack = haystacks.get(entry)
+  if (haystack === undefined) {
+    haystack = fold(`${entry.item.name} ${entry.item.plaintext ?? ''}`)
+    haystacks.set(entry, haystack)
+  }
+  return haystack
+}
+
 /** The entries of `group` (all when null) whose name or one-liner holds every word of `query`. */
 export function searchCatalog(entries: CatalogEntry[], query: string, group: CatalogGroup | null): { group: CatalogGroup, label: string, entries: CatalogEntry[] }[] {
   const words = fold(query).split(/\s+/).filter(Boolean)
   const matches = (entry: CatalogEntry) => {
-    const haystack = fold(`${entry.item.name} ${entry.item.plaintext ?? ''}`)
+    const haystack = haystackOf(entry)
     return words.every(word => haystack.includes(word))
   }
   return CATALOG_GROUPS

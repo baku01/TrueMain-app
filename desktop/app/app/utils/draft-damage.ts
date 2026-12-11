@@ -83,6 +83,9 @@ export function damageNote(allies: (DamageProfile | null)[], candidate: DamagePr
  * locked allies are one-sided (mostly physical or mostly magic): rewards filling
  * the missing damage type and gently penalizes piling onto a single damage type,
  * amplified when the enemy team has 2+ tanks/frontliners who stack resistances.
+ * A rule of thumb, not a measure: +1.5 / −1 point (×1.5 into two frontliners)
+ * were set by hand, no source's games say them, so the team fit it moves is
+ * flagged heuristic, never measured (`weightedScore`).
  */
 export function compBalanceDelta(allies: (DamageProfile | null)[], candidate: DamageProfile | null, enemyFrontliners = 0): number {
   if (candidate?.source !== 'measured' || candidate.flexDamage || candidate.magicShare === null) return 0

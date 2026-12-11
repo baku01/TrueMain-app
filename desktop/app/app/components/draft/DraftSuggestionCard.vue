@@ -40,7 +40,6 @@ const props = defineProps<{
   /** Our lane, for the reasons' wording. */
   position: string
   entry: TierEntry | null
-  focused: boolean
   /** Its place among the suggestions, from 1. */
   rank: number
   /** Jev's score of the pick, when Jev ranked it. */
@@ -92,15 +91,19 @@ const breakdown = computed(() => {
       ? WEIGHT_KEYS.map(key => ({
           key,
           label: t(`draft.weights.part.${key}`),
-          hint: weighted[key].measured ? t(`draft.weights.part.${key}.hint`) : `${t(`draft.weights.part.${key}.hint`)} ${t('draft.weights.notMeasured')}`,
+          hint: weighted[key].measured
+            ? t(`draft.weights.part.${key}.hint`)
+            : `${t(`draft.weights.part.${key}.hint`)} ${t(weighted[key].heuristic ? 'draft.weights.heuristic' : 'draft.weights.notMeasured')}`,
           ...weighted[key],
+          // A part only a rule of thumb moved (the team's damage mix) shows its value, dimmed and said to be estimated.
+          shown: weighted[key].measured || weighted[key].heuristic,
           points: weighted[key].points * 100,
         }))
       : []
   }
   const present = (['stats', 'lane', 'team', 'enemy'] as const).filter(part => parts[part] !== undefined)
   const weight = present.reduce((sum, part) => sum + PICK_WEIGHTS[part], 0)
-  return present.map(part => ({ key: part, label: t(`jev.pick.part.${part}`), hint: t(`jev.pick.part.${part}.hint`), value: parts[part]!, weight: PICK_WEIGHTS[part] / weight, points: (PICK_WEIGHTS[part] / weight) * parts[part]! * 100, measured: true }))
+  return present.map(part => ({ key: part, label: t(`jev.pick.part.${part}`), hint: t(`jev.pick.part.${part}.hint`), value: parts[part]!, weight: PICK_WEIGHTS[part] / weight, points: (PICK_WEIGHTS[part] / weight) * parts[part]! * 100, measured: true, shown: true }))
 })
 
 const RISK_TONE = { medium: 'text-warning bg-warning/10', high: 'text-error bg-error/10', extreme: 'text-inverted bg-error' } as const
@@ -115,12 +118,12 @@ const risk = computed(() => {
 
 <template>
   <div
-    class="group relative h-52 overflow-hidden rounded-lg @5xl:h-64 bg-elevated transition-[box-shadow,transform] duration-300 [animation:tm-rise_420ms_var(--tm-ease)_backwards] hover:-translate-y-0.5"
-    :class="focused ? 'ring-2 ring-primary shadow-[0_12px_40px_-16px_var(--ui-primary)]' : 'ring-1 ring-white/8'"
+    class="group relative h-52 overflow-hidden rounded-lg @5xl:h-64 bg-elevated ring-1 ring-white/8 transition-[box-shadow,transform] duration-300 [animation:tm-rise_420ms_var(--tm-ease)_backwards] hover:-translate-y-0.5"
     :style="{ animationDelay: `${(rank - 1) * 55}ms` }"
     :title="why"
   >
-    <ChampionArt :champion-id="championId" kind="splash" fade="none" position="50% 18%" class="absolute inset-0 transition duration-500 group-hover:scale-[1.04]" :class="thin && 'opacity-70'" />
+    <!-- The loading art, a portrait like the card and a fraction of a splash's weight; lazy, the grid scrolling past the fold. -->
+    <ChampionArt :champion-id="championId" kind="loading" loading="lazy" fade="none" position="50% 18%" class="absolute inset-0 transition duration-500 group-hover:scale-[1.04]" :class="thin && 'opacity-70'" />
     <div class="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/55 via-40% to-transparent to-75%" />
 
     <!-- The score: Jev's in its ring, its breakdown on hover; else the leading reason's figure. -->
@@ -137,28 +140,28 @@ const risk = computed(() => {
         <template #content>
           <div class="flex w-64 flex-col gap-1.5 rounded-md bg-default p-2 ring-1 ring-default">
             <p class="text-xs font-semibold text-highlighted">{{ jev ? t('jev.pick.breakdown') : t('draft.weights.breakdown') }}</p>
-            <div class="grid grid-cols-[minmax(0,1fr)_2.75rem_3rem] gap-x-2 gap-y-1 text-[11px] tabular-nums">
+            <div class="grid grid-cols-[minmax(0,1fr)_2.75rem_3rem] gap-x-2 gap-y-1 text-mini tabular-nums">
               <span class="text-dimmed">{{ t('jev.pick.signal') }}</span>
               <span class="text-right text-dimmed">{{ t('jev.pick.weight') }}</span>
               <span class="text-right text-dimmed">{{ t('jev.pick.points') }}</span>
               <template v-for="row in breakdown" :key="row.key">
-                <span class="truncate text-muted" :class="!row.measured && 'opacity-50'" :title="row.hint">{{ row.label }} · {{ row.measured ? Math.round(row.value * 100) : '—' }}</span>
+                <span class="truncate text-muted" :class="!row.measured && 'opacity-50'" :title="row.hint">{{ row.label }} · {{ row.shown ? Math.round(row.value * 100) : '—' }}</span>
                 <span class="text-right text-muted" :class="!row.measured && 'opacity-50'">{{ Math.round(row.weight * 100) }}%</span>
                 <span class="text-right font-semibold text-highlighted" :class="!row.measured && 'opacity-50'">{{ Math.round(row.points) }}</span>
               </template>
               <template v-if="risk">
                 <span class="col-span-2 flex min-w-0 items-center gap-1.5 text-muted" :title="t('draft.weights.risk.hint')">
                   <span class="truncate">{{ t('draft.weights.risk') }} · {{ risk.rate }}</span>
-                  <span class="shrink-0 rounded px-1 text-[9px] font-bold uppercase leading-4 tracking-wide" :class="risk.tone">{{ risk.label }}</span>
+                  <span class="shrink-0 rounded px-1 text-3xs font-bold uppercase leading-4 tracking-wide" :class="risk.tone">{{ risk.label }}</span>
                 </span>
                 <span class="text-right font-semibold text-highlighted">−{{ Math.round(risk.points) }}</span>
               </template>
             </div>
-            <p v-if="jev && jev.confidence !== null" class="text-[10px] text-dimmed">{{ t('jev.card.confidence', { value: `${Math.round(jev.confidence * 100)}%` }) }}</p>
+            <p v-if="jev && jev.confidence !== null" class="text-2xs text-dimmed">{{ t('jev.card.confidence', { value: `${Math.round(jev.confidence * 100)}%` }) }}</p>
           </div>
         </template>
       </UTooltip>
-      <span v-else-if="lead" class="block rounded-md bg-ink-950/70 px-1.5 py-1 font-display text-xs font-bold tabular-nums ring-1 ring-white/10 backdrop-blur" :class="tone">{{ lead.headline }}<span class="text-[9px]"> {{ lead.unit }}</span></span>
+      <span v-else-if="lead" class="block rounded-md bg-ink-950/70 px-1.5 py-1 font-display text-xs font-bold tabular-nums ring-1 ring-white/10 backdrop-blur" :class="tone">{{ lead.headline }}<span class="text-3xs"> {{ lead.unit }}</span></span>
       <span v-else-if="entry" class="block rounded-md bg-ink-950/70 px-1.5 py-1 font-display text-xs font-bold tabular-nums ring-1 ring-white/10 backdrop-blur" :class="tone">{{ formatPercentage(entry.winRate) }}</span>
     </div>
     <div v-if="$slots.action" class="absolute left-2 top-2 z-10">
@@ -171,24 +174,24 @@ const risk = computed(() => {
     <div class="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-3">
       <div class="flex items-center gap-1.5">
         <TierBadge v-if="entry" :caption="false" :size="18" :tier="entry.tier" />
-        <p class="min-w-0 flex-1 truncate font-display text-[13px] font-bold uppercase tracking-[0.06em] text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.6)]">{{ nameOf(championId) }}</p>
-        <span v-if="entry && score !== null" class="shrink-0 text-[11px] font-semibold tabular-nums" :class="winRateTone(entry.winRate)" :title="t('draft.card.winRate')">{{ formatPercentage(entry.winRate) }}</span>
+        <p class="min-w-0 flex-1 truncate font-display text-compact font-bold uppercase tracking-[0.06em] text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.6)]">{{ nameOf(championId) }}</p>
+        <span v-if="entry && score !== null" class="shrink-0 text-mini font-semibold tabular-nums" :class="winRateTone(entry.winRate)" :title="t('draft.card.winRate')">{{ formatPercentage(entry.winRate) }}</span>
       </div>
-      <p v-if="lead" class="truncate text-[11px] leading-tight text-white/80">{{ lead.short }}</p>
+      <p v-if="lead" class="truncate text-mini leading-tight text-white/80">{{ lead.short }}</p>
       <div v-if="(lead && thin) || note || (risk && (risk.level === 'high' || risk.level === 'extreme'))" class="flex flex-wrap gap-1">
         <UBadge v-if="lead && thin" color="neutral" variant="soft" size="sm">{{ t('draft.card.fewGames') }}</UBadge>
-        <span v-if="note" class="flex items-center gap-1 whitespace-nowrap rounded bg-ink-950/75 px-1.5 py-0.5 text-[10px] font-medium leading-none ring-1 ring-white/10" :class="note.adds === 'magic' ? 'text-stat-mr' : 'text-stat-ad'">
+        <span v-if="note" class="flex items-center gap-1 whitespace-nowrap rounded bg-ink-950/75 px-1.5 py-0.5 text-2xs font-medium leading-none ring-1 ring-white/10" :class="note.adds === 'magic' ? 'text-stat-mr' : 'text-stat-ad'">
           <UIcon name="i-lucide-plus" class="size-2.5" />{{ note.adds === 'magic' ? t('draft.card.addsMagic') : t('draft.card.addsPhysical') }}
         </span>
         <span
           v-if="risk && (risk.level === 'high' || risk.level === 'extreme')"
-          class="flex items-center gap-1 whitespace-nowrap rounded bg-ink-950/80 px-1.5 py-0.5 text-[10px] font-semibold leading-none ring-1 ring-error/40 text-error"
+          class="flex items-center gap-1 whitespace-nowrap rounded bg-ink-950/80 px-1.5 py-0.5 text-2xs font-semibold leading-none ring-1 ring-error/40 text-error"
           :title="t('draft.weights.risk.hint')"
         >
           <UIcon name="i-lucide-shield-alert" class="size-2.5" />{{ risk.label }}
         </span>
       </div>
-      <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/0 transition-colors duration-200 group-hover:text-primary group-focus-within:text-primary">{{ t('draft.card.cta') }}</p>
+      <p class="text-2xs font-semibold uppercase tracking-[0.14em] text-white/0 transition-colors duration-200 group-hover:text-primary group-focus-within:text-primary">{{ t('draft.card.cta') }}</p>
     </div>
     <slot />
   </div>

@@ -13,6 +13,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+use crate::sync::MutexExt;
+
 /// The whole game state, replacing the frontend's — `null` once no game runs.
 pub const SNAPSHOT_EVENT: &str = "game://snapshot";
 /// The changes one reading brought (`live_client::GameUpdate`).
@@ -27,7 +29,7 @@ pub type SharedGame = Arc<Mutex<GameFeed>>;
 fn step(app: &AppHandle, run: impl FnOnce(&mut GameFeed) -> Option<Emission>) {
     let emission = {
         let game = app.state::<SharedGame>();
-        let mut feed = game.lock().expect("game mutex poisoned");
+        let mut feed = game.lock_or_recover();
         run(&mut feed)
     };
     match emission {
@@ -60,7 +62,7 @@ pub fn ingest(app: &AppHandle, payload: &serde_json::Value) {
 /// then follows carry the revisions after this one.
 #[tauri::command]
 pub fn current_game(game: tauri::State<'_, SharedGame>) -> Option<GameState> {
-    game.lock().expect("game mutex poisoned").current().cloned()
+    game.lock_or_recover().current().cloned()
 }
 
 /// The poll of the game's API, running exactly while a game does.

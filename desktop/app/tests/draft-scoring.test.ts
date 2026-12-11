@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AllyTable, CandidateInput, EnemyTable } from '~/utils/draft-scoring'
 import { laneOpponent, sharesOf, solveEnemyLanes } from '~/utils/draft-lanes'
-import { ENEMY_TEAM_WEIGHT, SYNERGY_WEIGHT, THIN_MATCHUP_GAMES, enemyTeamOf, scoreCandidate, synergyOf } from '~/utils/draft-scoring'
-import { DELTA_SHRINK_GAMES, shrinkDelta, weightedScore, BALANCED } from '~/utils/draft-weights'
+import { SYNERGY_WEIGHT, THIN_MATCHUP_GAMES, enemyTeamOf, scoreCandidate, synergyOf } from '~/utils/draft-scoring'
+import { DELTA_SHRINK_GAMES, shrinkDelta } from '~/utils/draft-categories'
+import { ENEMY_TEAM_WEIGHT, weightedScore, BALANCED } from '~/utils/draft-weights'
 import { medianRisk } from '~/utils/draft-risk'
 
 const share = (rows: [number, string, number][]) => sharesOf(rows.map(([championId, position, pickRate]) => ({ championId, position, pickRate })))

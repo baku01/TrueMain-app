@@ -118,8 +118,8 @@ describe('a tip on screen', () => {
     const farm = makeTip('farm.great', { csPerMin: 7.5, minute: 10 })
     expect(tipText(farm)).toBe('7.5 CS/min at 10 min — excellent farm, keep it up.')
     setActiveLocale('pt-BR')
-    expect(tipText(farm)).toBe('7,5 CS/min aos 10 min — farm excelente, continua assim.')
-    expect(tipText(makeTip('recall.cannon', { gold: 1450 }))).toBe('Wave de canhão — empurra na torre e volta: 1.450 de ouro.')
+    expect(tipText(farm)).toBe('7,5 CS/min aos 10 min — farm excelente, continue assim.')
+    expect(tipText(makeTip('recall.cannon', { gold: 1450 }))).toBe('Wave de canhão — empurre na torre e volte: 1.450 de ouro.')
   })
 
   it('shows an objective\'s minimap icon, the drake\'s element included, and no picture for the others', () => {

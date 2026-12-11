@@ -28,7 +28,7 @@ const flavor = computed(() => (isPaletteTheme(choice.value.theme) ? choice.value
     <header class="space-y-1">
       <div class="flex items-center gap-2">
         <UIcon name="i-lucide-palette" class="size-5 text-primary" />
-        <h2 class="text-sm font-semibold text-highlighted">{{ t('appearance.title') }}</h2>
+        <h3 class="text-sm font-semibold text-highlighted">{{ t('appearance.title') }}</h3>
       </div>
       <p class="text-xs text-muted">{{ t('appearance.description') }}</p>
     </header>
@@ -54,7 +54,7 @@ const flavor = computed(() => (isPaletteTheme(choice.value.theme) ? choice.value
         </span>
         <span class="px-0.5">
           <span class="block truncate text-xs font-semibold text-highlighted">{{ t(`appearance.theme.${theme}`) }}</span>
-          <span class="block text-[11px] text-muted">{{ t(`appearance.mode.${modeOf(theme)}`) }}</span>
+          <span class="block text-mini text-muted">{{ t(`appearance.mode.${modeOf(theme)}`) }}</span>
         </span>
       </button>
     </div>

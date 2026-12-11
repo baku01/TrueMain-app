@@ -98,11 +98,12 @@ export function useLiveGame() {
       if (at === epoch) set(read)
     }
 
-    const stopSnapshot = await listen<GameState | null>('game://snapshot', (event) => {
+    // Never unlistened: the game is the window's, followed for its whole life whichever component asked first.
+    await listen<GameState | null>('game://snapshot', (event) => {
       epoch++
       set(event.payload)
     })
-    const stopUpdate = await listen<GameUpdate>('game://update', (event) => {
+    await listen<GameUpdate>('game://update', (event) => {
       const update = event.payload
       const current = game.value
       if (current && update.revision <= current.revision) return
@@ -114,13 +115,8 @@ export function useLiveGame() {
       set({ ...applyGameChanges(current, update.changes), revision: update.revision, gameTime: update.gameTime })
     })
     // A reading that moved nothing else still sets the clock right: minutes can pass without a change.
-    const stopClock = await listen<number>('game://clock', (event) => {
+    await listen<number>('game://clock', (event) => {
       if (game.value) sync.value = { gameTime: event.payload, at: Date.now() }
-    })
-    onScopeDispose(() => {
-      stopSnapshot()
-      stopUpdate()
-      stopClock()
     })
 
     // After subscribing, so nothing lands between the read and the listeners.

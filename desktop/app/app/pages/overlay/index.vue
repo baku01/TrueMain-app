@@ -136,10 +136,10 @@ onBeforeUnmount(() => void preview(false))
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center gap-2">
                 <h2 class="text-sm font-semibold text-highlighted">{{ t('overlay.layout.title') }}</h2>
-                <span class="rounded-full bg-accented/70 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-muted">{{ shownPanels.length }}/{{ OVERLAY_PANELS.length }}</span>
+                <span class="rounded-full bg-accented/70 px-2 py-0.5 text-2xs font-semibold tabular-nums text-muted">{{ shownPanels.length }}/{{ OVERLAY_PANELS.length }}</span>
               </div>
               <p class="text-xs text-muted">{{ view?.preview ? t('overlay.settings.onScreenPreviewing') : t('overlay.layout.description') }}</p>
-              <p class="text-[11px] text-dimmed">{{ t('overlay.layout.clickThrough') }}</p>
+              <p class="text-mini text-dimmed">{{ t('overlay.layout.clickThrough') }}</p>
             </div>
             <div class="flex shrink-0 flex-wrap gap-2">
               <UButton v-if="shownPanels.length < OVERLAY_PANELS.length" :label="t('overlay.settings.showAll')" icon="i-lucide-eye" size="sm" color="neutral" variant="ghost" @click="showAllPanels" />
@@ -206,7 +206,7 @@ onBeforeUnmount(() => void preview(false))
                       <button
                         v-if="Math.round(sizeOf(panel) * 100) !== 100"
                         type="button"
-                        class="rounded px-1 text-[10px] font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                        class="rounded px-1 text-2xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                         :title="t('overlay.settings.resetSize')"
                         @click="resize(panel, 1)"
                       >
@@ -247,7 +247,7 @@ onBeforeUnmount(() => void preview(false))
                     <button
                       v-if="Math.round(opacity * 100) !== 95"
                       type="button"
-                      class="rounded px-1 text-[10px] font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                      class="rounded px-1 text-2xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                       @click="opacity = 0.95; settle({ opacity: 0.95 })"
                     >
                       95%
@@ -272,7 +272,7 @@ onBeforeUnmount(() => void preview(false))
                     <button
                       v-if="nudge !== 0"
                       type="button"
-                      class="rounded px-1 text-[10px] font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                      class="rounded px-1 text-2xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                       @click="nudge = 0; settle({ scoreboardNudge: 0 })"
                     >
                       0 px

@@ -6,11 +6,18 @@ import { answerMemory } from '~/utils/jev-answers'
 import { judgeable, pickBoardKey } from '~/utils/jev-read-pick'
 
 const jevMock = vi.hoisted(() => ({
-  askJev: vi.fn(async (_state: unknown, questions: Record<string, JevQuestion>) =>
-    Object.fromEntries(Object.keys(questions).map(name => [name, { type: 'score', score: 2, confidence: 1, probabilities: {} }]))),
+  askJev: vi.fn(async (_state: unknown, questions: Record<string, JevQuestion>) => ({
+    model: 'jev-test',
+    answers: Object.fromEntries(Object.keys(questions).map(name => [name, { type: 'score', score: 2, confidence: 1, probabilities: {} }])),
+    usage: null,
+    dropped: [],
+  })),
   jevKeyStatus: vi.fn(async () => ({ set: true, hint: '1234' })),
+  JEV_MODEL: 'jev-test',
 }))
 vi.mock('~/utils/jev', () => jevMock)
+/** The champions whose English kit did not come in. */
+const missingKits = new Set<number>()
 
 beforeEach(async () => {
   vi.stubGlobal('computed', computed)
@@ -19,14 +26,15 @@ beforeEach(async () => {
   vi.stubGlobal('watch', watch)
   vi.stubGlobal('useJevAnswer', (await import('~/composables/useJevAnswer')).useJevAnswer)
   vi.stubGlobal('useChampionStatics', () => ({ patch: ref('16.22') }))
-  vi.stubGlobal('useChampionTexts', () => ({ textOf: (id: number) => ({ id, name: `C${id}`, classes: [], kit: [] }), loadAll: async () => {} }))
+  vi.stubGlobal('useChampionTexts', () => ({ textOf: (id: number) => (missingKits.has(id) ? { id, name: `C${id}`, classes: [], kit: [] } : { id, name: `C${id}`, classes: [], kit: [{ key: 'Q', name: 'Q', description: 'q' }] }), loadAll: async () => {} }))
   vi.stubGlobal('useJevEnemies', () => ({
     load: async () => {},
-    read: async () => ({ answers: {}, coverage: { asked: 0, answered: 0 }, failure: null }),
+    read: async () => ({ answers: {}, models: [], coverage: { asked: 0, answered: 0 }, failure: null }),
     assess: () => ({ team: {}, lane: {}, readings: [], dues: [] }),
   }))
   jevMock.askJev.mockClear()
   jevMock.jevKeyStatus.mockClear()
+  missingKits.clear()
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -148,5 +156,28 @@ describe('useJevPick', () => {
     await pick.ask()
     expect(jevMock.askJev).toHaveBeenCalledTimes(1)
     expect(pick.stale.value).toBe(false)
+  })
+})
+
+describe('useJevPick without every English kit', () => {
+  it('does not ask a candidate whose kit did not come in, tells it as not answered, and keeps nothing read beside a missing ally kit', async () => {
+    const { useJevPick } = await import('~/composables/useJevPick')
+    missingKits.add(22)
+    missingKits.add(5)
+    const pick = useJevPick(ref(pickOn({ allies: [5], candidates: [{ championId: 21, score: 2 }, { championId: 22, score: 1 }] })))
+    await pick.ask()
+    expect(pick.status.value).toBe('ready')
+    // One request a part (the lane, our team), neither asking the blank candidate.
+    expect(jevMock.askJev).toHaveBeenCalledTimes(2)
+    const asked = jevMock.askJev.mock.calls.flatMap(call => Object.keys(call[1] as Record<string, unknown>))
+    expect(asked.some(name => name.startsWith('p22_'))).toBe(false)
+    // Seven questions each (three of the lane, four of our team): the blank candidate's seven not answered.
+    expect(pick.partial.value).toEqual({ asked: 14, answered: 7 })
+    expect(pick.failure.value).toMatchObject({ kind: 'noTexts', retryable: true })
+    // Read beside an ally's missing kit: shown, not kept — once the kits come in, it is read again.
+    expect(pick.ranked.value.find(entry => entry.championId === 21)!.parts.lane).toBe(1)
+    missingKits.clear()
+    await pick.ask()
+    expect(jevMock.askJev).toHaveBeenCalledTimes(4)
   })
 })

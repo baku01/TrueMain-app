@@ -95,7 +95,7 @@ watch(sections, (list) => {
               <SkeletonImage v-if="section.iconUrl" :src="section.iconUrl" transparent :alt="section.name" :width="26" :height="26" class="size-6.5" />
               <span class="min-w-0">
                 <span class="tree-title block text-sm font-semibold uppercase tracking-wider">{{ section.name }}</span>
-                <span v-if="section.tagline" class="block truncate text-[11px] text-muted">{{ section.tagline }}</span>
+                <span v-if="section.tagline" class="block truncate text-mini text-muted">{{ section.tagline }}</span>
               </span>
             </h2>
             <div class="divide-y divide-default/60">

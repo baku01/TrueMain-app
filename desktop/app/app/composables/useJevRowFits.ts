@@ -1,6 +1,6 @@
 import type { BuildOption } from '~/types/build'
 import type { Needs } from '~/utils/jev-recommend'
-import { itemReadKey, knownItemRead } from '~/utils/jev-read'
+import { itemReadKey, knownItemRead } from '~/utils/jev-read-cache'
 import type { RowFit } from '~/utils/jev-row-fit'
 import { rowFits } from '~/utils/jev-row-fit'
 import { supportResists } from '~/utils/jev-rules'

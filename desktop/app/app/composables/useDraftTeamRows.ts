@@ -2,6 +2,7 @@ import type { DraftRecommendation, Lane, TeamRow } from '~/types/draft'
 import type { DraftState } from '~/types/lcu'
 import type { LaneSlot } from '~/composables/useLaneAssignment'
 import { POSITIONS } from '#common/utils/positions'
+import { keepIfSame } from '~/utils/stable'
 
 /** The two teams of the draft board, one row per card. */
 export function useDraftTeamRows(
@@ -14,19 +15,22 @@ export function useDraftTeamRows(
   /** Rows follow the lanes when the queue assigns them, so row n is a matchup. */
   const byLane = computed(() => draft.value.myPosition !== '')
 
-  const allyRows = computed<TeamRow[]>(() => {
+  // Both lists keep their previous array while their rows read the same: the draft is
+  // replaced on every client push, the timer's included, and a new array each second would
+  // re-render both columns and re-run everything derived from them (`keepIfSame`).
+  const allyRows = computed<TeamRow[]>((previous) => {
     const team = draft.value.myTeam
     const cells = byLane.value
       ? POSITIONS.map(lane => team.find(slot => slot.position === lane) ?? null)
       : Array.from({ length: 5 }, (_, index) => team[index] ?? null)
-    return cells.map((slot, index) => ({
+    return keepIfSame(previous, cells.map((slot, index) => ({
       championId: slot?.championId ?? null,
       lane: (slot?.position || (byLane.value ? POSITIONS[index] : null)) as Lane | null,
       locked: slot?.locked ?? false,
       me: slot?.isMe ?? false,
       // Our own Riot ID is the client's; an ally's, when the session names them.
       riotId: slot?.isMe ? lcu.value.riotId : (slot?.riotId ?? null),
-    }))
+    })))
   })
 
   /**
@@ -34,7 +38,8 @@ export function useDraftTeamRows(
    * drag; without one — early draft, or a queue with no lanes — they are listed
    * in the order they picked, and only an empty board carries the lanes.
    */
-  const enemyRows = computed<TeamRow[]>(() => {
+  const enemyRows = computed<TeamRow[]>(previous => keepIfSame(previous, readEnemyRows()))
+  function readEnemyRows(): TeamRow[] {
     if (recommendation.value) {
       const enemies = draft.value.enemyChampions
       const rows = slots.value.map(slot => ({
@@ -56,7 +61,7 @@ export function useDraftTeamRows(
       lane: (open ? POSITIONS[index] ?? null : null) as Lane | null,
       locked: true,
     }))
-  })
+  }
 
   return { byLane, allyRows, enemyRows }
 }

@@ -1,5 +1,6 @@
 import type { DraftCandidate, DraftReason } from '~/types/draft'
-import { shrinkDelta } from '~/utils/draft-weights'
+import { shrinkDelta } from '~/utils/draft-categories'
+import { ENEMY_TEAM_WEIGHT, LANE_WEIGHT } from '~/utils/draft-weights'
 
 /**
  * A pick scored from what every source measures, the API's ranking restated
@@ -10,10 +11,15 @@ import { shrinkDelta } from '~/utils/draft-weights'
  * (`utils/draft-lanes`); the blind part for the rest of that chance is the
  * counter-pick risk, added where the player's weights rank the picks
  * (`weightedScore`), not here. The score is a ranking key, never displayed.
+ *
+ * The matchup is read as lolalytics reads its `delta2` (`sources/enemy-team`):
+ * the pick's win rate against the opponent less what both champions' own lane
+ * rates predict, `own + (lane average − opponent's)`. Less only its own rate,
+ * a strong opponent's edge would be in every pick's delta alike — and, shrunk
+ * by each pick's games, would favour the picks with the fewest.
  */
 
-export const LANE_WEIGHT = 1
-export const ENEMY_TEAM_WEIGHT = 0.5
+// `LANE_WEIGHT` and `ENEMY_TEAM_WEIGHT` live with the weighted order (`utils/draft-weights`), which blends them alike.
 export const STRENGTH_WEIGHT = 0.5
 export const SYNERGY_WEIGHT = 0.25
 
@@ -43,7 +49,9 @@ const reason = (fields: Partial<DraftReason> & Pick<DraftReason, 'kind'>): Draft
  * a locked ally at weight 1 and a hovered one at 0.5, so four allies weigh what
  * one does. An ally whose table was read without the pick counts as no effect;
  * an ally whose table could not be read does not count at all. The games are
- * summed — zero means nothing was measured, and the category reads even.
+ * summed over other pairs, so they are no sample size — each pair was shrunk
+ * by its own —: they only say whether anything was measured (zero: the
+ * category reads even).
  */
 export function synergyOf(championId: number, allies: AllyTable[]): { delta: number, games: number, parts: { reason: DraftReason, contribution: number }[] } {
   const total = allies.reduce((sum, ally) => sum + (ally.tentative ? HOVERED_WEIGHT : LOCKED_WEIGHT), 0)
@@ -75,7 +83,8 @@ export interface EnemyTable {
  * How a candidate fares against the rest of the enemy team outside our lane:
  * the weighted mean of each enemy's shrunk cross-lane delta (`delta2` flipped
  * to our side), weighted by `1 − P(enemy is our lane opponent)` so flex picks
- * are never counted twice.
+ * are never counted twice. The games, as the synergy's, only say whether
+ * anything was measured.
  */
 export function enemyTeamOf(championId: number, enemies: EnemyTable[]): { delta: number, games: number, parts: { reason: DraftReason, contribution: number }[] } {
   const total = enemies.reduce((sum, enemy) => sum + Math.max(enemy.weight, 0), 0)
@@ -101,12 +110,14 @@ export function enemyTeamOf(championId: number, enemies: EnemyTable[]): { delta:
 export interface CandidateInput {
   championId: number
   position: string
-  /** The pick on our lane in the source's tier list, null when it is not tiered there. */
-  own: { winRate: number, games: number } | null
+  /** The pick on our lane in the source's tier list, null when it is not tiered there; games null when the source counts none (Tencent). */
+  own: { winRate: number, games: number | null } | null
   /** The lane's average win rate. */
   average: number
   /** Our lane opponent and the chance it is ours; null when nobody is placed there. */
   opponent: { championId: number, confidence: number } | null
+  /** The opponent's own win rate on our lane, what the matchup expects of it; absent or null reads it as the lane's average. */
+  opponentWinRate?: number | null
   /** The opponent's matchups were read: a pick missing from them is a sample of zero, not an unknown. */
   matchupsRead: boolean
   /** The opponent's row against the pick — its own win rate there — when measured. */
@@ -120,9 +131,13 @@ export interface CandidateInput {
 export function scoreCandidate(input: CandidateInput): DraftCandidate {
   const { own, opponent, versus } = input
   const strengthDelta = own ? own.winRate - input.average : 0
-  const strengthGames = own ? own.games : 0
-  // The opponent's matchups are its win rate against each champion: the pick's is the other side of it.
-  const matchupDelta = versus && opponent ? (1 - versus.winRate) - (own?.winRate ?? 0.5) : 0
+  // A sample of unknown size is shrunk as such (`UNKNOWN_SAMPLE_KEEP`); the card then states no games for it.
+  const strengthGames = own?.games ?? 0
+  // The opponent's matchups are its win rate against each champion: the pick's is the other side of it, set against
+  // what the two lane rates predict (additive, as lolalytics' `delta2`), so the opponent's own strength is not in it.
+  const opponentRate = typeof input.opponentWinRate === 'number' && Number.isFinite(input.opponentWinRate) ? input.opponentWinRate : input.average
+  const expected = (own?.winRate ?? input.average) + input.average - opponentRate
+  const matchupDelta = versus && opponent ? (1 - versus.winRate) - expected : 0
   const matchupGames = versus && opponent ? versus.games : 0
   const confidence = opponent?.confidence ?? 0
   const synergy = synergyOf(input.championId, input.allies)
@@ -138,7 +153,7 @@ export function scoreCandidate(input: CandidateInput): DraftCandidate {
   if (own) {
     parts.push({
       reason: reason({ kind: 'laneStrength', position: input.position, delta: strengthDelta, games: strengthGames }),
-      contribution: STRENGTH_WEIGHT * shrinkDelta(strengthDelta, strengthGames),
+      contribution: STRENGTH_WEIGHT * shrinkDelta(strengthDelta, own.games),
     })
   }
   // Strongest first by what each moves the score, so the card's leading reason is the one the order rests on.

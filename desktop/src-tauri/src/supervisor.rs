@@ -28,6 +28,7 @@ use shell_state::{AppState, Screen};
 
 use crate::game::Poller;
 use crate::record::SharedClient;
+use crate::sync::{MutexExt, RwLockExt};
 
 /// The event the frontend listens on.
 pub const STATE_EVENT: &str = "lcu://state";
@@ -62,7 +63,7 @@ pub(crate) fn publish(app: &AppHandle, shared: &SharedState, next: AppState) {
     // Hold the lock only to swap; emitting under it would let a slow listener
     // block the LCU stream.
     {
-        let mut guard = shared.lock().expect("state mutex poisoned");
+        let mut guard = shared.lock_or_recover();
         *guard = next.clone();
     };
     // The loading screen's roster is read off the phase (#1753).
@@ -89,6 +90,29 @@ fn builds_expired(before: GameflowPhase, after: GameflowPhase) -> bool {
         InProgress => matches!(after, WaitingForStats | PreEndOfGame | EndOfGame),
         ChampSelect => matches!(after, None | Lobby | Matchmaking | ReadyCheck),
         _ => false,
+    }
+}
+
+/// How long a supervisor that panicked waits before it starts again.
+const RESTART_DELAY: Duration = Duration::from_secs(2);
+
+/// [`run`], started again whenever it panics: one bad reading must not leave
+/// the app detached from the client until it is restarted. A run that ends
+/// on its own (a tape played out) is not restarted.
+pub async fn keep_running(app: AppHandle, shared: SharedState, client: SharedClient) {
+    loop {
+        let run = tokio::spawn(run(app.clone(), shared.clone(), client.clone()));
+        match run.await {
+            Ok(()) => return,
+            Err(error) if error.is_panic() => {
+                tracing::error!(%error, "the supervisor panicked, restarting it");
+                tokio::time::sleep(RESTART_DELAY).await;
+            }
+            Err(error) => {
+                tracing::error!(%error, "the supervisor was cancelled");
+                return;
+            }
+        }
     }
 }
 
@@ -129,7 +153,7 @@ pub async fn run(app: AppHandle, shared: SharedState, client: SharedClient) {
             }
         }
 
-        let current = serde_json::to_value(&*shared.lock().expect("state mutex poisoned")).ok();
+        let current = serde_json::to_value(&*shared.lock_or_recover()).ok();
         if first || current != idle {
             publish(&app, &shared, AppState::default());
         }
@@ -280,14 +304,14 @@ struct Lent<'a>(&'a SharedClient);
 
 impl<'a> Lent<'a> {
     fn new(slot: &'a SharedClient, client: Arc<LcuClient>) -> Self {
-        *slot.write().expect("client lock poisoned") = Some(client);
+        *slot.write_or_recover() = Some(client);
         Self(slot)
     }
 }
 
 impl Drop for Lent<'_> {
     fn drop(&mut self) {
-        *self.0.write().expect("client lock poisoned") = None;
+        *self.0.write_or_recover() = None;
     }
 }
 

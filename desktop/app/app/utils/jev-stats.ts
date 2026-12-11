@@ -38,6 +38,16 @@ const pull = (games: number) => games / (games + PRIOR_GAMES)
  */
 const CONTEXT_GAMES = { slot: 26000, path: 52000 }
 
+/**
+ * How far a residual WPA — a level's games beyond the narrower level's — may
+ * read: ten points, past any item's WPA on a lane (items spread 1.9 points).
+ * Two snapshots of nearly the same games (`inner.games ≈ level.games`) leave a
+ * residual of a few games whose rate is the two figures' drift magnified: at
+ * ±1 such a residual over 10 games still moved a belief of a thousand by a
+ * point; at ±0.1, a tenth of one.
+ */
+const RESIDUAL_WPA = 0.1
+
 /** What is known of an effect: its estimate and the games of evidence behind it (`0.25 / variance`). */
 interface Belief { mean: number, games: number }
 
@@ -58,8 +68,8 @@ function nested(levels: { wpa: number, games: number, spread: number }[], root: 
     const games = level.games - (inner?.games ?? 0)
     if (games <= 0) return
     const raw = inner ? (level.wpa * level.games - inner.wpa * inner.games) / games : level.wpa
-    // Separate CDN snapshots can drift slightly when `inner.games ≈ level.games`; keep residual WPA within valid bounds.
-    const wpa = Math.max(-1, Math.min(1, raw))
+    // Separate CDN snapshots can drift slightly when `inner.games ≈ level.games`: a residual is bounded (`RESIDUAL_WPA`).
+    const wpa = Math.max(-RESIDUAL_WPA, Math.min(RESIDUAL_WPA, raw))
     belief = { mean: belief.mean + (wpa - belief.mean) * games / (games + belief.games), games: belief.games + games }
   })
   return belief
@@ -96,14 +106,16 @@ function rawAddedWinProbability(option: JevOption): number | null {
  * build (`wpaOf`), then moved by what the lane opponent changes, as far as the
  * matchup's games go. Blitz's own estimate is barely shrunk (Eclipse on
  * Aatrox into Akali: −9.6 points over 87 games read −8.3), and taken whole
- * such a matchup outweighed thousands of lane games. Null where Blitz did not
- * measure the option on the lane.
+ * such a matchup outweighed thousands of lane games. The matchup's change is
+ * its WPA less the lane's as measured, as `rawAddedWinProbability` reads it:
+ * its games are a part of the lane's, so set against the lane's shrunk WPA
+ * a matchup that changes nothing would add the lane's games a second time.
+ * Null where Blitz did not measure the option on the lane.
  */
 export function addedWinProbability(option: JevOption): number | null {
   const own = wpaOf(option)
   if (!own || !known(option.wpa)) return null
-  const lane = option.wpa * pull(option.wpaGames ?? 0)
-  return known(option.vsWpa) ? own.mean + (option.vsWpa - lane) * pull(option.vsGames ?? 0) : own.mean
+  return known(option.vsWpa) ? own.mean + (option.vsWpa - option.wpa) * pull(option.vsGames ?? 0) : own.mean
 }
 
 /**

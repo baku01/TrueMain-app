@@ -28,9 +28,9 @@ const hint = computed(() => [
 
 <template>
   <span class="flex shrink-0 items-center gap-1" :title="hint">
-    <span v-if="best" class="flex items-center gap-0.5 rounded bg-primary/15 px-1 py-px text-[10px] font-bold text-primary">
+    <span v-if="best" class="flex items-center gap-0.5 rounded bg-primary/15 px-1 py-px text-2xs font-bold text-primary">
       <UIcon name="i-tabler-chess-knight" class="size-3" /><span v-if="!compact">{{ t('jevfit.pick') }}</span>
     </span>
-    <span class="rounded bg-accented/60 px-1 py-px text-[10px] font-semibold tabular-nums" :class="tone" :aria-label="t('jevfit.score', { value })">{{ value }}</span>
+    <span class="rounded bg-accented/60 px-1 py-px text-2xs font-semibold tabular-nums" :class="tone" :aria-label="t('jevfit.score', { value })">{{ value }}</span>
   </span>
 </template>

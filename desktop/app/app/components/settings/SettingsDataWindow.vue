@@ -28,7 +28,7 @@ const patchItems = computed(() => patches.value.map(value => ({ value, label: t(
     <header class="space-y-1">
       <div class="flex items-center gap-2">
         <UIcon name="i-lucide-calendar-range" class="size-5 text-primary" />
-        <h2 class="text-sm font-semibold text-highlighted">{{ t('dataWindow.title') }}</h2>
+        <h3 class="text-sm font-semibold text-highlighted">{{ t('dataWindow.title') }}</h3>
       </div>
       <p class="text-xs text-muted">{{ t('dataWindow.description') }}</p>
     </header>

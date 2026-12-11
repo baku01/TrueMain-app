@@ -53,7 +53,7 @@ const urgent = computed(() => !props.ago && props.tip.priority >= URGENT_PRIORIT
       <UIcon v-else :name="CATEGORY_ICONS[tip.category]" class="size-4" :class="tone" data-tip-icon />
     </span>
     <div class="min-w-0 flex-1">
-      <span class="block text-[10px] leading-none font-semibold tracking-wider uppercase" :class="tone" data-tip-label>
+      <span class="block text-2xs leading-none font-semibold tracking-wider uppercase" :class="tone" data-tip-label>
         {{ label }}<span v-if="ago" class="text-dimmed"> · {{ ago }}</span>
       </span>
       <p class="mt-1 text-xs leading-snug font-medium text-highlighted">{{ text }}</p>

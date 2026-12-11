@@ -116,7 +116,7 @@ const recentRate = computed(() => (form.value ? recentWinRate(form.value) : null
   <div class="flex min-w-0 flex-1 items-center gap-3" :class="mirrored && 'flex-row-reverse'">
     <!-- Who: name, standing, role and streak. -->
     <div class="flex min-w-0 flex-1 flex-col gap-1 leading-tight" :class="mirrored && 'items-end text-right'">
-      <p class="flex max-w-full items-baseline gap-1.5 truncate text-[13px]" :class="mirrored && 'flex-row-reverse'" :title="riotId">
+      <p class="flex max-w-full items-baseline gap-1.5 truncate text-compact" :class="mirrored && 'flex-row-reverse'" :title="riotId">
         <template v-if="line?.anonymous">
           <UIcon name="i-lucide-eye-off" class="size-3 shrink-0 self-center text-dimmed" />
           <span class="text-muted">{{ t('game.intel.anonymous') }}</span>
@@ -133,18 +133,18 @@ const recentRate = computed(() => (form.value ? recentWinRate(form.value) : null
           <span class="text-xs font-semibold" :class="tierColor(ranked.tier)" :title="rankTitle">
             {{ formatRank(ranked.tier, ranked.division) }}
           </span>
-          <span class="text-[11px] tabular-nums text-dimmed">{{ formatLeaguePoints(ranked.leaguePoints) }}</span>
-          <span v-if="ranked.queueType === 'RANKED_FLEX_SR'" class="rounded-sm px-1 text-[9px] font-semibold uppercase tracking-wide text-dimmed ring-1 ring-default" :title="t('game.intel.flexTitle')">{{ t('game.intel.flexBadge') }}</span>
+          <span class="text-mini tabular-nums text-dimmed">{{ formatLeaguePoints(ranked.leaguePoints) }}</span>
+          <span v-if="ranked.queueType === 'RANKED_FLEX_SR'" class="rounded-sm px-1 text-3xs font-semibold uppercase tracking-wide text-dimmed ring-1 ring-default" :title="t('game.intel.flexTitle')">{{ t('game.intel.flexBadge') }}</span>
         </template>
-        <span v-else-if="rank" class="text-[11px] text-muted" :title="rankTitle">{{ t('game.intel.placements', { played: rank.wins + rank.losses }) }}</span>
+        <span v-else-if="rank" class="text-mini text-muted" :title="rankTitle">{{ t('game.intel.placements', { played: rank.wins + rank.losses }) }}</span>
         <USkeleton v-else-if="rankPending" class="h-3 w-20" />
-        <span v-else-if="line?.rankRead" class="text-[11px] text-dimmed">{{ t('game.intel.unranked') }}</span>
+        <span v-else-if="line?.rankRead" class="text-mini text-dimmed">{{ t('game.intel.unranked') }}</span>
       </div>
 
       <div v-if="fit || streak || premade || mastery" class="flex flex-wrap items-center gap-1" :class="mirrored && 'flex-row-reverse'">
         <span
           v-if="premade"
-          class="inline-flex items-center gap-1 rounded-md bg-elevated/60 px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-default"
+          class="inline-flex items-center gap-1 rounded-md bg-elevated/60 px-1.5 py-0.5 text-2xs font-semibold ring-1 ring-default"
           :class="PREMADE_TONES[premade.group % PREMADE_TONES.length]"
           :title="t('game.intel.premadeTitle')"
         >
@@ -153,12 +153,12 @@ const recentRate = computed(() => (form.value ? recentWinRate(form.value) : null
         </span>
         <span
           v-if="mastery"
-          class="rounded-md bg-elevated/60 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-muted ring-1 ring-default"
+          class="rounded-md bg-elevated/60 px-1.5 py-0.5 text-2xs font-semibold tabular-nums text-muted ring-1 ring-default"
           :title="t('game.intel.masteryTitle', { level: mastery, champion: championName })"
         >{{ t('game.intel.mastery', { level: mastery }) }}</span>
         <span
           v-if="fit"
-          class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ring-1"
+          class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold ring-1"
           :class="fit.kind === 'autofill' ? 'bg-data-bad/10 text-data-bad ring-data-bad/30' : 'bg-elevated/60 text-muted ring-default'"
           :title="fitTitle"
         >
@@ -171,7 +171,7 @@ const recentRate = computed(() => (form.value ? recentWinRate(form.value) : null
         </span>
         <span
           v-if="streak"
-          class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ring-1"
+          class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold tabular-nums ring-1"
           :class="streak.wins ? 'bg-data-good/10 text-data-good ring-data-good/30' : 'bg-elevated/60 text-muted ring-default'"
           :title="t(streak.wins ? 'game.intel.wonTitle' : 'game.intel.lostTitle', { games: streak.games })"
         >
@@ -197,22 +197,22 @@ const recentRate = computed(() => (form.value ? recentWinRate(form.value) : null
     <div class="flex w-32 shrink-0 flex-col gap-1.5" :class="mirrored ? 'items-start' : 'items-end'">
       <template v-if="form">
         <div v-if="champion" class="flex items-baseline gap-1.5 tabular-nums" :class="mirrored && 'flex-row-reverse'" :title="championTitle">
-          <span class="text-[13px] font-semibold" :class="champion.winRate >= 0.5 ? 'text-data-good' : 'text-data-bad'">{{ formatPercentage(champion.winRate, 0) }}</span>
-          <span class="text-[11px] text-muted">{{ champion.games === 1 ? t('game.intel.games.one', { count: champion.games }) : t('game.intel.games.other', { count: champion.games }) }}</span>
+          <span class="text-compact font-semibold" :class="champion.winRate >= 0.5 ? 'text-data-good' : 'text-data-bad'">{{ formatPercentage(champion.winRate, 0) }}</span>
+          <span class="text-mini text-muted">{{ champion.games === 1 ? t('game.intel.games.one', { count: champion.games }) : t('game.intel.games.other', { count: champion.games }) }}</span>
         </div>
         <span
           v-else
-          class="inline-flex items-center gap-1 rounded-md bg-elevated/60 px-1.5 py-0.5 text-[10px] font-semibold text-muted ring-1 ring-default"
+          class="inline-flex items-center gap-1 rounded-md bg-elevated/60 px-1.5 py-0.5 text-2xs font-semibold text-muted ring-1 ring-default"
           :title="championTitle"
         >
           <UIcon name="i-lucide-sparkles" class="size-3" />{{ t('game.intel.firstTime') }}
         </span>
-        <p v-if="champion" class="text-[11px] tabular-nums text-dimmed" :title="championTitle">
+        <p v-if="champion" class="text-mini tabular-nums text-dimmed" :title="championTitle">
           <span :class="champion.kda >= GOOD_KDA ? 'text-data-good' : 'text-muted'">{{ formatKdaRatio(champion.kda) }}</span> {{ t('game.intel.kda') }}
         </p>
         <div v-if="form.recent.length" class="flex items-center gap-1.5" :class="mirrored && 'flex-row-reverse'">
           <LoadingRecent :games="form.recent" />
-          <span v-if="recentRate !== null" class="text-[10px] tabular-nums text-dimmed" :title="t('game.intel.recentWon', { rate: formatPercentage(recentRate, 0), games: form.recent.length })">{{ formatPercentage(recentRate, 0) }}</span>
+          <span v-if="recentRate !== null" class="text-2xs tabular-nums text-dimmed" :title="t('game.intel.recentWon', { rate: formatPercentage(recentRate, 0), games: form.recent.length })">{{ formatPercentage(recentRate, 0) }}</span>
         </div>
       </template>
       <template v-else-if="pending">
@@ -220,11 +220,11 @@ const recentRate = computed(() => (form.value ? recentWinRate(form.value) : null
         <USkeleton class="h-2.5 w-10" />
         <USkeleton class="h-4 w-20" />
       </template>
-      <span v-else-if="line?.failed" class="text-[11px] text-dimmed">{{ t('game.intel.historyUnavailable') }}</span>
+      <span v-else-if="line?.failed" class="text-mini text-dimmed">{{ t('game.intel.historyUnavailable') }}</span>
       <!-- The champion's damage, as the team meters read it: physical, magic, true. -->
       <div
         v-if="damage?.physicalShare != null"
-        class="flex h-1 w-20 overflow-hidden rounded-full bg-accented/40 [--dmg-ad:oklch(0.8_0.07_70)] [--dmg-ap:color-mix(in_oklch,var(--ui-primary)_65%,oklch(0.8_0.09_290))] [--dmg-true:oklch(0.88_0_0/0.55)]"
+        class="flex h-1 w-20 overflow-hidden rounded-full bg-accented/40 [--dmg-ad:var(--color-stat-ad)] [--dmg-ap:var(--color-stat-mr)] [--dmg-true:var(--color-stat-true)]"
         :class="mirrored && 'flex-row-reverse'"
         :title="t('game.intel.damage', { physical: share(damage.physicalShare), magic: share(damage.magicShare), true: share(damage.trueShare), champion: championName })"
       >

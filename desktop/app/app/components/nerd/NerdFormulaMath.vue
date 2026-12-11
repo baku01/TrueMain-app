@@ -56,7 +56,7 @@ const rocPath = computed(() => props.model.validation.roc.map(point => `${point.
           class="nerd-term"
           :style="{ '--term': feature.beta >= 0 ? 'var(--nerd-win)' : 'var(--nerd-loss)' }"
         >
-          {{ feature.beta >= 0 ? '+' : '−' }} {{ f.number(Math.abs(feature.beta), 2) }} · z<sub class="font-sans text-[10px] text-muted">{{ label(feature.key) }}</sub>
+          {{ feature.beta >= 0 ? '+' : '−' }} {{ f.number(Math.abs(feature.beta), 2) }} · z<sub class="font-sans text-2xs text-muted">{{ label(feature.key) }}</sub>
         </span>
         <span class="font-semibold">)</span>
       </div>
@@ -119,7 +119,7 @@ const rocPath = computed(() => props.model.validation.roc.map(point => `${point.
             </tr>
           </tbody>
         </table>
-        <p class="mt-2 text-[11px] leading-relaxed text-dimmed">{{ t('nerd.formula.oddsHint') }}</p>
+        <p class="mt-2 text-mini leading-relaxed text-dimmed">{{ t('nerd.formula.oddsHint') }}</p>
         <NerdTip :tip="forestTip.tip.value" />
       </div>
 
@@ -146,7 +146,7 @@ const rocPath = computed(() => props.model.validation.roc.map(point => `${point.
             <span class="text-right tabular-nums text-highlighted">{{ f.signed(feature.gap, 2) }}</span>
           </li>
         </ul>
-        <p class="mt-3 text-[11px] leading-relaxed text-dimmed">
+        <p class="mt-3 text-mini leading-relaxed text-dimmed">
           {{ t('nerd.formula.gapHint', { total: f.signed(gapTotal, 2), times: f.number(Math.exp(gapTotal), 1) }) }}
         </p>
       </div>
@@ -160,22 +160,22 @@ const rocPath = computed(() => props.model.validation.roc.map(point => `${point.
           <div class="nerd-mini">
             <p class="stat-label">{{ t('nerd.formula.auc') }}</p>
             <p class="nerd-mini-value">{{ f.number(model.validation.auc, 2) }}</p>
-            <p class="text-[10px] tabular-nums text-dimmed">[{{ f.number(model.aucLow, 2) }}; {{ f.number(model.aucHigh, 2) }}] · {{ t('nerd.formula.aucCoin') }}</p>
+            <p class="text-2xs tabular-nums text-dimmed">[{{ f.number(model.aucLow, 2) }}; {{ f.number(model.aucHigh, 2) }}] · {{ t('nerd.formula.aucCoin') }}</p>
           </div>
           <div class="nerd-mini">
             <p class="stat-label">{{ t('nerd.formula.accuracy') }}</p>
             <p class="nerd-mini-value">{{ f.percent(model.validation.accuracy, 1) }}</p>
-            <p class="text-[10px] tabular-nums text-dimmed">{{ t('nerd.formula.baseline', { rate: f.percent(model.validation.baseline, 1) }) }}</p>
+            <p class="text-2xs tabular-nums text-dimmed">{{ t('nerd.formula.baseline', { rate: f.percent(model.validation.baseline, 1) }) }}</p>
           </div>
           <div class="nerd-mini">
             <p class="stat-label">{{ t('nerd.formula.brier') }}</p>
             <p class="nerd-mini-value">{{ f.number(model.validation.brier, 3) }}</p>
-            <p class="text-[10px] tabular-nums text-dimmed">{{ t('nerd.formula.brierHint') }}</p>
+            <p class="text-2xs tabular-nums text-dimmed">{{ t('nerd.formula.brierHint') }}</p>
           </div>
           <div class="nerd-mini">
             <p class="stat-label">{{ t('nerd.formula.epv') }}</p>
             <p class="nerd-mini-value">{{ f.number(model.eventsPerVariable, 1) }}</p>
-            <p class="text-[10px] tabular-nums text-dimmed">{{ t('nerd.formula.epvHint') }}</p>
+            <p class="text-2xs tabular-nums text-dimmed">{{ t('nerd.formula.epvHint') }}</p>
           </div>
         </div>
         <figure class="w-40 shrink-0">
@@ -186,13 +186,13 @@ const rocPath = computed(() => props.model.validation.roc.map(point => `${point.
               <polyline :points="rocPath" fill="none" class="stroke-(--nerd-win)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
             </svg>
           </div>
-          <figcaption class="mt-1 text-center text-[10px] text-dimmed">{{ t('nerd.formula.roc') }}</figcaption>
+          <figcaption class="mt-1 text-center text-2xs text-dimmed">{{ t('nerd.formula.roc') }}</figcaption>
         </figure>
       </div>
       <div class="mt-2">
         <NerdHowTo :text="t('nerd.formula.rocHow')" />
       </div>
-      <p v-if="model.held.length" class="mt-2 text-[11px] text-dimmed">
+      <p v-if="model.held.length" class="mt-2 text-mini text-dimmed">
         {{ t('nerd.formula.held', { metrics: model.held.map(label).join(', ') }) }}
       </p>
     </div>

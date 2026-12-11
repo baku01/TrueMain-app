@@ -15,7 +15,7 @@ const { t } = useT()
     <header class="space-y-1">
       <div class="flex items-center gap-2">
         <UIcon name="i-ph-database-light" class="size-5 text-primary" />
-        <h2 class="text-sm font-semibold text-highlighted">{{ t('source.title') }}</h2>
+        <h3 class="text-sm font-semibold text-highlighted">{{ t('source.title') }}</h3>
       </div>
       <p class="text-xs text-muted">{{ t('source.description') }}</p>
     </header>

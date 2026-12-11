@@ -55,11 +55,11 @@ export function useGameOverlay() {
     onMounted(async () => {
       if (insideTauri()) {
         const { listen } = await import('@tauri-apps/api/event')
-        const stop = await listen<OverlayView>('overlay://view', (event) => {
+        // Never unlistened: the view is the window's, followed for its whole life whichever component asked first.
+        await listen<OverlayView>('overlay://view', (event) => {
           view.value = event.payload
           error.value = null
         })
-        onScopeDispose(stop)
       }
       await reload()
     })

@@ -42,6 +42,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::Semaphore;
 
 use crate::record::SharedClient;
+use crate::sync::{MutexExt, RwLockExt};
 
 /// The players changed: the payload is the new `LoadingView`.
 pub const EVENT: &str = "loading://players";
@@ -101,13 +102,13 @@ pub type SharedLoading = Arc<Loading>;
 /// them when it is not. Called with every state the app publishes.
 pub fn follow(app: &AppHandle, state: &AppState) {
     let loading = app.state::<SharedLoading>().inner().clone();
-    let mut task = loading.task.lock().expect("loading task poisoned");
+    let mut task = loading.task.lock_or_recover();
     if state.phase != GameflowPhase::InProgress {
         if let Some(running) = task.take() {
             running.abort();
         }
         let cleared = {
-            let mut view = loading.view.lock().expect("loading view poisoned");
+            let mut view = loading.view.lock_or_recover();
             !std::mem::take(&mut *view).players.is_empty()
         };
         if cleared {
@@ -118,11 +119,7 @@ pub fn follow(app: &AppHandle, state: &AppState) {
     if task.is_some() {
         return;
     }
-    let client = app
-        .state::<SharedClient>()
-        .read()
-        .expect("client lock poisoned")
-        .clone();
+    let client = app.state::<SharedClient>().read_or_recover().clone();
     let Some(client) = client else {
         return;
     };
@@ -145,12 +142,12 @@ pub fn follow(app: &AppHandle, state: &AppState) {
 
 #[tauri::command]
 pub fn loading_players(loading: tauri::State<'_, SharedLoading>) -> LoadingView {
-    loading.view.lock().expect("loading view poisoned").clone()
+    loading.view.lock_or_recover().clone()
 }
 
 fn publish(app: &AppHandle, loading: &Loading, change: impl FnOnce(&mut LoadingView)) {
     let view = {
-        let mut view = loading.view.lock().expect("loading view poisoned");
+        let mut view = loading.view.lock_or_recover();
         change(&mut view);
         view.clone()
     };

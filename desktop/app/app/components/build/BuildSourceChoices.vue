@@ -75,20 +75,20 @@ const lit = (index: number, option: { note?: string }) => !!option.note || (prop
           <!-- A row reads like Blitz's: the win rate in a chip, then the games and the share — under the chip, never past the card, where a narrow pane (a zoomed one) leaves no room beside it. -->
           <span v-if="layout === 'rows'" class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
             <span class="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold tabular-nums" :class="chip(option.winRate)">{{ percent(option.winRate) }}</span>
-            <span class="min-w-[4.75rem] whitespace-nowrap text-right text-[11px] leading-tight tabular-nums text-muted">
+            <span class="min-w-[4.75rem] whitespace-nowrap text-right text-mini leading-tight tabular-nums text-muted">
               {{ t('panel.games', { games: compact.format(option.games) }) }}
-              <span class="block text-[10px] text-dimmed">{{ percent(option.pickRate, 0) }}</span>
+              <span class="block text-2xs text-dimmed">{{ percent(option.pickRate, 0) }}</span>
             </span>
           </span>
           <span v-else class="whitespace-nowrap text-center leading-tight">
-            <span class="block text-[13px] font-semibold tabular-nums" :class="tone(option.winRate)">{{ percent(option.winRate) }}</span>
-            <span class="block text-[10px] tabular-nums text-dimmed">{{ percent(option.pickRate, 0) }} · {{ compact.format(option.games) }}</span>
+            <span class="block text-compact font-semibold tabular-nums" :class="tone(option.winRate)">{{ percent(option.winRate) }}</span>
+            <span class="block text-2xs tabular-nums text-dimmed">{{ percent(option.pickRate, 0) }} · {{ compact.format(option.games) }}</span>
           </span>
         </component>
       </li>
     </ul>
 
-    <p v-if="note" class="mt-2 flex items-start gap-1 text-[11px] leading-snug text-primary">
+    <p v-if="note" class="mt-2 flex items-start gap-1 text-mini leading-snug text-primary">
       <UIcon name="i-lucide-sparkles" class="mt-px size-3.5 shrink-0" />{{ t('panel.recommended') }} · {{ note }}
     </p>
   </section>

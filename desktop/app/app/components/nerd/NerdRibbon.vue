@@ -42,7 +42,7 @@ function showGame(event: MouseEvent | FocusEvent, row: GameRow) {
 
 <template>
   <div :ref="el => (tip.box.value = el as HTMLElement)" class="relative border-t border-default px-5 pb-3 pt-3">
-    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-dimmed">
+    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-mini text-dimmed">
       <span>{{ t('nerd.hero.ribbon', { count: rows.length }) }}</span>
       <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="flex items-center gap-1.5"><span class="h-0.5 w-3 rounded-full bg-(--ui-text-highlighted)" />{{ t('nerd.hero.rolling', { count: WINDOW }) }}</span>

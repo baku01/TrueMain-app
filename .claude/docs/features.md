@@ -310,10 +310,11 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   other; a click opens its page.
 - **Confronto · Jev** (`/jev`, `pages/jev.vue`, key in `/settings` → `SettingsJev.vue`, kept by the shell in
   `src-tauri/src/jev.rs`, file mode 0600, never returned to the webview) — the matchup board with a build ranked by
-  TypeSafe's Jev (`POST api.typesafe.ai/v1/systemone`, `jev-latest`) and statistics. Jev only reads texts, never
+  TypeSafe's Jev (`POST api.typesafe.ai/v1/systemone`, pinned to `jev-1.14.0`, the version its constants were measured on — `desktop/tools/jev-calibrate.mjs` re-measures them) and statistics. Jev only reads texts, never
   numbers, and always in English — the game's own `en_US` texts (`useJevTexts`), whatever the app's language, since
   its questions name the game's English terms (Grievous Wounds, Tenacity); Noul facts are asked as questions and a
-  Score spread over its levels is pulled toward the middle as far as Jev was unsure: `utils/jev-read.ts` sends three requests at once, each a small object state — the enemy kits (five Score
+  Score is read as its expected level over the levels' span, Jev's confidence used only as a filter (2026-12-11);
+  each question carries only its own subject in its instructions: `utils/jev-read.ts` sends three requests at once, each a small object state — the enemy kits (five Score
   scales each: crowd control, healing, burst, basic attacks, tankiness), the candidate items (five Noul facts each:
   Grievous Wounds, Tenacity, anti-burst, anti-autoattack, anti-tank, plus a Score of how it suits our kit and how our
   champion's class itemizes, sent with it — `itemizationOf`: what the class builds, what it never builds, its defensive
@@ -425,9 +426,12 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   the others' reads — "Ask for the rest" pays only for what is missing; a first pick with nothing to judge asks nothing.
   A missing or refused key shows the Settings link, not a retry. The draft screen keeps one damage split, the thin bars
   under each team.
-- **Shell** — sidebar (Dashboard, Champions, Classes, Tier list, Matchup, Truemains, Favorites; Champ select, Game — each
-  badged "Live" during its phase; Overlay; Recordings, badged "Rec" while a game is recorded, listed once the shell answers for
-  recording), player card (Riot ID, level, client status), top bar with a ⌘K champion search (no
+- **Shell** — sidebar in five sections, one tree (`utils/nav.ts`) shared with the page breadcrumbs and the native Go
+  menu (⌘1–9 on its first nine, a test fails on drift, 2026-12-11): **Ao vivo** (Champion select — the lobby in
+  Swiftplay —, Game, each badged "Live" during its phase; Overlay), **Você** (Dashboard, My stats, Favorites, My kits),
+  **Campeões** (Champion list, Tier list, Matchup, Matchup · Jev, Analysis, Champion stats, Classes), **Builds e guias**
+  (Pro builds, Guides), **Biblioteca** (Items & runes, Patch notes); the tray offers Open, Champion select, Settings,
+  Check for updates and Quit. Settings are grouped as General, Data, Champion select, Overlay and Integrations. Player card (Riot ID, level, client status), top bar with a ⌘K champion search (no
   back/forward, no patch label). Hash routing; the gameflow phase opens `/draft` on its own, and `/game` from home or
   the draft (never from a page opened by hand); leaving either phase goes home only from its page.
 - **Window** (#1914) — resizable down to 960 × 640 and maximisable, 1180 × 760 by default. Below 1100 px wide the

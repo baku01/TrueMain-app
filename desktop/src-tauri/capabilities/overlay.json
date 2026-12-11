@@ -1,12 +1,21 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "The in-game overlay's panels: read the game and the overlay settings the shell publishes, and be dragged into place while the settings page previews it (`src/overlay`).",
+  "description": "The in-game overlay's panels (`overlay-<panel>`, `src/overlay`), which load the app's bundle on `#/overlay/<panel>`: follow the shell's events (state, game, overlay view, kits), read the state, the game, the overlay view, the graphics settings and the kits, read the sources the next item and the pace ask (`source_get`, `opgg_call`), size the window to the panel, and be dragged into place while the settings page previews it. Nothing that writes to the client, the kits, the settings or the keys.",
   "windows": [
     "overlay-*"
   ],
   "permissions": [
-    "core:default",
-    "core:window:allow-start-dragging"
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "allow-current-state",
+    "allow-current-game",
+    "allow-overlay-view",
+    "allow-overlay-fit",
+    "allow-graphics-settings",
+    "allow-kits-get",
+    "allow-source-get",
+    "allow-opgg-call"
   ]
 }

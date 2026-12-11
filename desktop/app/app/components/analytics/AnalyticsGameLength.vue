@@ -23,13 +23,13 @@ const height = (value: number) => `${Math.max(6, ((value - range.value.min) / (r
   <div>
     <div class="flex h-36 items-end gap-2">
       <div v-for="(band, index) in bands" :key="index" class="flex h-full flex-1 flex-col justify-end text-center">
-        <span class="mb-1 text-[11px] font-semibold tabular-nums" :class="band.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ formatPercentage(band.winRate, 1) }}</span>
+        <span class="mb-1 text-mini font-semibold tabular-nums" :class="band.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ formatPercentage(band.winRate, 1) }}</span>
         <div class="rounded-t-md" :class="band.winRate >= 0.5 ? 'bg-primary/60' : 'bg-error/50'" :style="{ height: height(band.winRate) }" />
-        <span v-if="timed" class="mt-1 text-[11px] font-medium tabular-nums text-muted">{{ minutes(band) }}</span>
-        <span v-if="band.pickRate" class="text-[10px] tabular-nums text-dimmed" :title="t('analytics.gameLength.share')">{{ formatPercentage(band.pickRate, 1) }}</span>
+        <span v-if="timed" class="mt-1 text-mini font-medium tabular-nums text-muted">{{ minutes(band) }}</span>
+        <span v-if="band.pickRate" class="text-2xs tabular-nums text-dimmed" :title="t('analytics.gameLength.share')">{{ formatPercentage(band.pickRate, 1) }}</span>
       </div>
     </div>
-    <p v-if="timed" class="mt-1.5 text-center text-[10px] text-dimmed">{{ t('analytics.gameLength.axis') }}</p>
-    <div v-else class="mt-1 flex justify-between text-[10px] text-dimmed"><span>{{ t('analytics.gameLength.shortest') }}</span><span>{{ t('analytics.gameLength.longest') }}</span></div>
+    <p v-if="timed" class="mt-1.5 text-center text-2xs text-dimmed">{{ t('analytics.gameLength.axis') }}</p>
+    <div v-else class="mt-1 flex justify-between text-2xs text-dimmed"><span>{{ t('analytics.gameLength.shortest') }}</span><span>{{ t('analytics.gameLength.longest') }}</span></div>
   </div>
 </template>

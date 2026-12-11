@@ -17,7 +17,7 @@ onMounted(load)
     <header class="space-y-1">
       <div class="flex items-center gap-2">
         <UIcon name="i-lucide-circle-check" class="size-5 text-primary" />
-        <h2 class="text-sm font-semibold text-highlighted">{{ t('readyCheck.title') }}</h2>
+        <h3 class="text-sm font-semibold text-highlighted">{{ t('readyCheck.title') }}</h3>
       </div>
       <p class="text-xs text-muted">{{ t('readyCheck.description') }}</p>
     </header>

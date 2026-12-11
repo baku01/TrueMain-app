@@ -22,6 +22,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
+use crate::sync::MutexExt;
+
 const SETTINGS_FILE: &str = "graphics.json";
 
 /// wry's own WebView2 switches. The environment variable replaces the ones the
@@ -102,11 +104,7 @@ impl Graphics {
     }
 
     fn view(&self) -> GraphicsView {
-        let saved = self
-            .settings
-            .lock()
-            .expect("graphics settings poisoned")
-            .hardware_acceleration;
+        let saved = self.settings.lock_or_recover().hardware_acceleration;
         GraphicsView {
             hardware_acceleration: saved,
             gpu_switchable: cfg!(windows),
@@ -119,7 +117,7 @@ impl Graphics {
             hardware_acceleration,
         };
         save(&self.path, &settings).map_err(|error| error.to_string())?;
-        *self.settings.lock().expect("graphics settings poisoned") = settings;
+        *self.settings.lock_or_recover() = settings;
         Ok(self.view())
     }
 }

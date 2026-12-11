@@ -134,7 +134,10 @@ impl NeutralTimers {
     /// Rift's standard game and its Practice Tool, the modes whose rules
     /// [`RIFT`] describes.
     pub fn from_payload(data: &AllGameData) -> Option<Self> {
-        let rift_rules = matches!(data.game_data.game_mode.as_str(), "CLASSIC" | "PRACTICETOOL");
+        let rift_rules = matches!(
+            data.game_data.game_mode.as_str(),
+            "CLASSIC" | "PRACTICETOOL"
+        );
         if data.game_data.map_number != 11 || !rift_rules {
             return None;
         }

@@ -180,7 +180,13 @@ const RESIST_BURST = { share: 0.8, burst: 0.5 }
  *   Tenacity into heavy crowd control get there; armor boots a marksman half
  *   uses, into a physical lane without burst, do not;
  * - `lane` (runes, spells, starters): Jev read it suits the lane opponent by
- *   0.3 more than the most played, with a confidence of 0.7 or more;
+ *   0.35 more than the most played, with a confidence of 0.7 or more. The
+ *   margin was 0.3 through the old `scoreOf`, which pulled each fit toward the
+ *   middle by its confidence; at the bar that pull shrank a difference to 0.837
+ *   of itself, so 0.3 / 0.837 ≈ 0.35 now (2026-12-11, jev-1.14.0,
+ *   `tools/jev-calibrate.mjs` lane phase: 60 matchups of patch 16.24.1, 576
+ *   rune-page and spell-pair reads, 36 pairs at the bar). It rarely fires:
+ *   9 of those 576 reads reached the bar, none of their pairs 0.06 apart;
  * - `due` (items): it holds a resistance a rule makes due at this place
  *   (`utils/jev-rules`) that the most played does not — the rule is the
  *   reason, no margin to clear, and a shortfall is read against twice the bar
@@ -204,7 +210,7 @@ export const DEVIATE = {
   due: -0.02,
   draft: 0.25,
   answer: 0.25,
-  lane: { margin: 0.3, confidence: 0.7 },
+  lane: { margin: 0.35, confidence: 0.7 },
 } as const
 
 /**
@@ -411,9 +417,12 @@ function placesOf(ranked: RankedSlot[], build: LaidBuild): PlaceItemBlock[] {
 /**
  * A build as the client's item set, laid out as Blitz's: its starter, its
  * boots where the build buys them, every item in buying order (the final
- * build), then as situational every other item its slots offered, best score
- * first — what also suits this draft when the game asks for it —, and each
- * place with the items to choose from there (`placesOf`).
+ * build), then as situational every other item its slots offered, best first
+ * — what also suits this draft when the game asks for it —, and each place
+ * with the items to choose from there (`placesOf`). Best is by how far an
+ * item's total sits above its own slot's most played one: a total's stats part
+ * is centred on its slot's reference, so totals of two slots are not on one
+ * scale, their gaps to their references are.
  */
 export function itemSetOf(ranked: RankedSlot[], build: LaidBuild): ItemSetBuild {
   const boots = build.boots?.itemIds ?? []
@@ -423,7 +432,7 @@ export function itemSetOf(ranked: RankedSlot[], build: LaidBuild): ItemSetBuild 
     .filter(entry => entry.slot.kind === 'item')
     .flatMap(entry => entry.slot.options
       .filter(option => !entry.scored[option.key]?.misfit)
-      .map(option => ({ id: option.itemIds[0]!, score: entry.scored[option.key]?.total ?? 0 })))
+      .map(option => ({ id: option.itemIds[0]!, score: (entry.scored[option.key]?.total ?? 0) - (entry.scored[entry.standard.key]?.total ?? 0) })))
     .filter(option => !core.includes(option.id) && fitsWith(option.id, core))
     .sort((a, b) => b.score - a.score)
   return { starter: build.starterItems?.itemIds ?? [], boots, core, situational: [...new Set(offered.map(option => option.id))], bootsAt: at >= 0 ? at : undefined, places: placesOf(ranked, build), questReward: build.questReward?.itemIds }

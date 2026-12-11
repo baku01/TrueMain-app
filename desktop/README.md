@@ -26,17 +26,17 @@ As capturas foram feitas no navegador (`npm run dev`) com dados reais das fontes
 
 ## Novidades deste fork
 
-- **Idioma:** português do Brasil e inglês, escolhidos na barra superior. Os textos de itens, campeões, runas e feitiços vêm do Data Dragon e do Community Dragon no idioma escolhido, e a troca recarrega a janela. O menu nativo e a bandeja seguem o idioma. As mensagens ficam em dicionários por área (`app/i18n/` aqui e `web/layers/common/app/i18n/` na camada compartilhada; `app/i18n-sources/` troca alguns textos quando outra fonte está escolhida), e o teste `tests/i18n-messages.test.ts` falha se faltar uma chave em um idioma.
-- **Visual e navegação:** azul-marinho, tema escuro e claro, ícones Phosphor, medalhas de tier, menu lateral agrupado e recolhível (`AppNav`), busca única de campeão e jogador (⌘K, `ChampionSearch`).
+- **Idioma:** português do Brasil e inglês, escolhidos na barra superior ou em Configurações › Geral. Os textos de itens, campeões, runas e feitiços vêm do Data Dragon e do Community Dragon no idioma escolhido, e a troca recarrega a janela. O menu nativo e a bandeja seguem o idioma. As mensagens ficam em dicionários por área (`app/i18n/` aqui e `web/layers/common/app/i18n/` na camada compartilhada; `app/i18n-sources/` troca alguns textos quando outra fonte está escolhida), e o teste `tests/i18n-messages.test.ts` falha se faltar uma chave em um idioma.
+- **Visual e navegação:** azul-marinho, tema escuro e claro, ícones Lucide na interface, Tabler no menu e nas seções e uns poucos Phosphor, medalhas de tier, menu lateral em seções com título — **Ao vivo** (Seleção de campeões, Partida, Overlay) primeiro, depois **Você** (Painel, Minhas estatísticas, Favoritos, Meus kits), **Campeões** (Lista de campeões, Tier list, Confronto, Confronto · Jev, Análise, Estatísticas de campeões, Classes), **Builds e guias** (Builds de pros, Guias) e **Biblioteca** (Itens e runas, Notas da atualização), Configurações no pé —, que recolhe inteiro para uma coluna de ícones — as seções não recolhem uma a uma (`AppNav`, a árvore em `app/utils/nav.ts`), busca única de campeão e jogador (⌘K, `ChampionSearch`).
 - **Fontes de dados** (`app/utils/data-source.ts`, `app/utils/sources/`): TrueMain, Blitz, op.gg, lolalytics e Tencent. Cada fonte responde as mesmas leituras nos formatos do TrueMain (`Provider` em `utils/sources/index.ts`): `apiGet`/`apiPost` e `readChampionBuild` perguntam primeiro à fonte escolhida. No Tauri as leituras externas passam pelo Rust (`src-tauri/src/sources.rs`: bases fixas, caminhos validados, cache de 2 h limitado a 32 MB); no `npm run dev`, pelos proxies `/__blitz/*`, `/__opgg`, `/__lolalytics` e `/__tencent` (`nuxt.config.ts`).
 - **Painel de qualquer jogador** (`pages/index.vue`): `?riotId=Nome%23TAG&region=br` mostra outro jogador lido do Blitz (`useViewedPlayer`), no mesmo layout do perfil próprio; os links de jogador da camada compartilhada (`/truemains/…`) e o antigo `/player` caem nele (`middleware/player-links.global.ts`). Estatísticas detalhadas contra os oponentes de rota e por elo (`utils/player-stats.ts`, `DashboardDetailedStats`, `DashboardEloLadder`) e ranking/temporadas do op.gg (`utils/sources/opgg-profile.ts`, `DashboardSeasons`).
-- **Abas:** Analytics, Itens e runas, Classes, Notas da atualização (lidas de leagueoflegends.com pelo Rust), ProBuild (por fonte).
+- **Abas:** Análise, Itens e runas, Classes, Notas da atualização (lidas de leagueoflegends.com pelo Rust), Builds de pros (por fonte).
 - **Overlay:** próximo item com a receita e a ordem da build (`OverlayNextItemPath`), o mesmo componente no exemplo das configurações.
-- **Nativo:** barra de título no tema do app (`chrome.rs`; no macOS `titleBarStyle: Overlay` em `tauri.macos.conf.json`, com regiões de arraste na barra superior), instância única (`tauri-plugin-single-instance`), ⌘, para Configurações, fechar esconde no macOS, e `plugins/native.client.ts` tira o menu de clique direito e os atalhos de navegador na versão final.
+- **Nativo:** barra de título no tema do app (`chrome.rs`; no macOS `titleBarStyle: Overlay` em `tauri.macos.conf.json`, com regiões de arraste na barra superior), instância única (`tauri-plugin-single-instance`), ⌘, para Configurações, o menu Ir do macOS com todas as páginas do menu lateral na mesma ordem (⌘1…⌘9 nas nove primeiras), a bandeja com Abrir o TrueMain, Seleção de campeões, Configurações…, Verificar atualizações… e Sair (`src-tauri/src/menu.rs`), fechar esconde no macOS, e `plugins/native.client.ts` tira o menu de clique direito e os atalhos de navegador na versão final.
 - **Confronto · Jev** (`pages/jev.vue`, `utils/jev-*.ts`, `useJevBuild`): a build e as runas classificadas com o [Jev](https://typesafe.ai) (TypeSafe System One). O Jev só lê textos — os kits inimigos, cada item candidato, as runas, os feitiços e os iniciais, sempre em inglês (`useJevTexts`) — e responde perguntas de escala (Score) e de sim/não (Noul); o app faz as contas: o que o time inimigo joga em nós (divisão de dano medida pelo Blitz e o que se destaca de um time comum), o encaixe de cada item, as estatísticas de lolalytics e Blitz somadas (vitória puxada pela amostra e o WPA do Blitz) e a nota final, parte por parte. Mostra a build recomendada ao lado da mais jogada, cada etapa com suas opções, e importa runas e item set para o cliente. A chave fica em Configurações, guardada pelo shell (`src-tauri/src/jev.rs`), nunca devolvida à interface. Cada pedido é uma chamada paga: o Jev só é chamado num clique.
 - **Seleção de campeões** (`components/draft/`): uma tela só, sem rolar — os dois times como faixas nas laterais (counters de cada inimigo na própria faixa, a divisão de dano numa barra fina, a tier list da rota e os counters do oponente embaixo) e, no centro, um card com as abas **Sugestões** (pôsteres de todas as sugestões, a nota e o motivo) e **Builds** (runas ao lado de feitiços, iniciais, ordem de itens, botas, situacionais e ordem de evolução, importação nos cabeçalhos, as builds de pros num menu). Um seletor **Fonte | Jev** no cabeçalho faz o Jev reordenar as sugestões (com o detalhamento da nota) e montar a build do draft. A página Confronto · Jev também lê o draft do cliente sozinha.
 - **Perfil e partidas no estilo Blitz:** badges de partida com o motivo de cada um, painel da partida com abas, Linha do tempo, dano das runas por jogador, maestria (top 5 com os pontos exatos do championmastery.gg) e a análise do jogador nas estatísticas detalhadas.
-- **Fontes e dados:** builds e runas sempre da fonte escolhida; o que ela não tiver vem do lolalytics e depois do Blitz, cada resposta inteira de uma fonte só (a única soma é a classificação do Confronto · Jev, lolalytics + Blitz). Os dados do TrueMain só são usados com o TrueMain escolhido.
+- **Fontes e dados:** builds e runas vêm da fonte escolhida; o que ela não tiver vem do lolalytics e depois do Blitz. Onde várias fontes contam os mesmos jogos ranqueados (lolalytics, Mobalytics, Blitz, op.gg), a página de análise e as listas de campeões juntam as fontes: cada taxa é a média ponderada pela amostra, os jogos são os da maior fonte (nunca somados) e uma fonte em outra escala (as taxas de escolha e banimento do Blitz, cerca de metade das demais) é trazida à mesma escala. A seleção de campeões combina mais de uma fonte: o confronto na rota (comparado com o que as taxas dos dois campeões preveem), os confrontos contra o resto do time inimigo (delta 2 do lolalytics) e as sinergias. O Confronto · Jev soma as estatísticas de lolalytics e Blitz. A China (Tencent) nunca entra na média. Os dados do TrueMain só são usados com o TrueMain escolhido.
 - **Simulador de LCU sem compilar:** `./sim-lcu.sh` na raiz sobe o servidor de desenvolvimento e abre o simulador de seleção de campeões (os dois times já sorteados) e o app numa segunda aba, que acompanha o simulador ao vivo.
 - **Zoom:** ⌘/Ctrl + `+`, `−` e `0` ampliam o app como no navegador (`zoomHotkeysEnabled`).
 - **Removido:** chave da API da Riot e o coletor ProBuild que dependia dela, ranking e marcas de Truemains, gravações (crates `game-recording`, `capture-helper`, `capture-spike` e `capture/`), abas Jogador e Matchups.
@@ -254,14 +254,12 @@ TRUEMAIN_SITE_URL=http://<preprod host>:3001
 With that file, `npm run tauri dev`, `npm run tauri:sim` and a local
 `npm run tauri build` all talk to preprod; without it, to production.
 
-Those calls go through **Rust**, not the webview's `fetch`. From the webview
-they would be subject to CORS against an origin the site was never configured
-for, and would force the content-security policy open to a remote host. From
-Rust neither applies and the CSP stays closed. The draft and build calls have a
-command each; the pages' reads go through `api_get`, which forwards a short
-allow-list of read-only paths (tier list, truemains leaderboard and search, and
-one true main's build on a champion — `/truemains/{nameTag}/champions/{id}`,
-checked segment by segment) and nothing else.
+The app no longer asks that API anything: every number comes from the other
+sources (`app/utils/data-source.ts`), read through **Rust** (`src-tauri/src/sources.rs`)
+rather than the webview's `fetch` — from the webview they would be subject to
+CORS against origins that never expected the app, and would force the
+content-security policy open to remote hosts. The shell holds no client for
+TrueMain's API at all (`src-tauri/src/api.rs`).
 
 Static game data is the exception: the webview fetches Data Dragon and Community
 Dragon itself (the CSP lets those two hosts through), the same files the site's
@@ -419,14 +417,8 @@ TRUEMAIN_LCU_REPLAY=fixtures/ranked-game.jsonl ./TrueMain.app/Contents/MacOS/tru
 A recorded game is large (a reading every two seconds, ten players each) and
 names all ten players, which is one more reason `recordings/` stays out of git.
 
-Point a replay at a backend you are editing with `TRUEMAIN_API_BASE`, which is
-read at startup and overrides the build's site (a local API has no `/api`
-prefix); `TRUEMAIN_SITE_URL`, read at startup too, repoints a built app at
-another site as a whole:
-
-```sh
-TRUEMAIN_API_BASE=http://localhost:5008 TRUEMAIN_LCU_REPLAY=fixtures/ranked-draft.jsonl ...
-```
+`TRUEMAIN_SITE_URL`, read at startup, repoints a built app at another site (the
+pages it opens and the update feed it polls).
 
 ### Dev scenarios — the UI alone, in a browser
 
@@ -556,7 +548,8 @@ click is #1678, and is gated on the DevRel confirmation in #1680.
 
 ## Credits
 
-- Menu icons: [Phosphor Icons](https://phosphoricons.com) (`@iconify-json/ph`), MIT.
-- Interface icons: [Lucide](https://lucide.dev), ISC.
+- Interface icons: [Lucide](https://lucide.dev) (`@iconify-json/lucide`), ISC.
+- Menu and section icons: [Tabler Icons](https://tabler.io/icons) (`@iconify-json/tabler`), MIT.
+- A few icons: [Phosphor Icons](https://phosphoricons.com) (`@iconify-json/ph`), MIT.
 - Champion subclasses (Classes page): a snapshot of the [League of Legends Wiki](https://wiki.leagueoflegends.com/en-us/Module:ChampionData/data) champion data, CC BY-SA 3.0.
 - Champion, item and rune names and art: Riot Games' Data Dragon and Community Dragon. TrueMain isn't endorsed by Riot Games.

@@ -102,7 +102,7 @@ function pick(id: number, name: string) {
                 @click="pick(champion.id, champion.name)"
               >
                 <img v-if="portraitOf(champion.id)" :src="portraitOf(champion.id)!" :alt="champion.name" class="img-skeleton size-9 rounded-md">
-                <span class="w-full truncate text-center text-[10px] text-muted">{{ champion.name }}</span>
+                <span class="w-full truncate text-center text-2xs text-muted">{{ champion.name }}</span>
               </button>
             </div>
             <p v-if="!listed.length" class="py-4 text-center text-xs text-muted">{{ t('lobby.slot.noMatch') }}</p>

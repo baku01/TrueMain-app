@@ -38,13 +38,13 @@ const rankName = (rank: string | null) => {
       <PlayerAvatar :src="player.portraitUrl" :name="player.name" :region="player.region" :size="compact ? 24 : 28" class="rounded-md" />
       <span class="min-w-0 flex-1">
         <span class="block truncate font-semibold text-highlighted" :class="compact ? 'text-xs' : 'text-sm'" :title="player.name">{{ player.name }}</span>
-        <span class="block truncate text-dimmed" :class="compact ? 'text-[10px]' : 'text-[11px]'">{{ [player.team, player.region, rankName(player.rank)].filter(Boolean).join(' · ') }}</span>
-        <span v-if="missing?.has(player.name)" class="block text-[10px] text-warning">{{ t('analytics.players.noGame') }}</span>
+        <span class="block truncate text-dimmed" :class="compact ? 'text-2xs' : 'text-mini'">{{ [player.team, player.region, rankName(player.rank)].filter(Boolean).join(' · ') }}</span>
+        <span v-if="missing?.has(player.name)" class="block text-2xs text-warning">{{ t('analytics.players.noGame') }}</span>
       </span>
       <UIcon v-if="pending === player.name" name="i-lucide-loader-circle" class="size-4 shrink-0 text-dimmed" />
       <span class="shrink-0 text-right">
         <span v-if="player.winRate !== null" class="block font-semibold tabular-nums" :class="[player.winRate >= 0.5 ? 'text-primary' : 'text-error', compact ? 'text-xs' : 'text-sm']">{{ formatPercentage(player.winRate, 0) }}</span>
-        <span class="block text-[10px] tabular-nums text-dimmed">{{ t('analytics.players.games', { games: player.games }) }}</span>
+        <span class="block text-2xs tabular-nums text-dimmed">{{ t('analytics.players.games', { games: player.games }) }}</span>
       </span>
     </li>
   </ol>

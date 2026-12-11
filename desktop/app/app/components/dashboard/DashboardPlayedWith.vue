@@ -49,7 +49,7 @@ const gamesLabel = (count: number) => t(count === 1 ? 'dash.games.one' : 'dash.g
           />
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-sm font-medium text-default">{{ mate.gameName }}<span class="font-normal text-dimmed">#{{ mate.tagLine }}</span></span>
-            <span class="text-[11px] tabular-nums text-muted">
+            <span class="text-mini tabular-nums text-muted">
               {{ gamesLabel(mate.games) }} · {{ t('dash.record', { wins: mate.wins, losses: mate.games - mate.wins }) }}
             </span>
           </span>

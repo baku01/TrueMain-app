@@ -44,6 +44,19 @@ const rows = computed(() => {
   list.sort((a, b) => factor * ((b[sort.value] ?? -1) - (a[sort.value] ?? -1)))
   return expanded.value ? list : list.slice(0, props.limit)
 })
+/**
+ * Each row keyed by what it lists, so a sort moves the rows rather than redrawing each in place with
+ * another's icons; a set listed twice (at another minute, say) takes its occurrence after it.
+ */
+const keyed = computed(() => {
+  const seen = new Map<string, number>()
+  return rows.value.map((row) => {
+    const base = row.spellIds ? `s${row.spellIds.join('-')}` : `i${(row.itemIds ?? []).join('-')}`
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    return { row, key: count ? `${base}#${count}` : base }
+  })
+})
 const total = computed(() => props.tabs.find(tab => tab.key === active.value)?.rows.length ?? 0)
 const timed = computed(() => rows.value.some(row => row.minute !== undefined))
 const tone = (winRate: number) => (props.average === null ? 'text-highlighted' : winRate >= props.average ? 'text-primary' : 'text-error')
@@ -82,7 +95,7 @@ const columns = computed(() => [
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(row, index) in rows" :key="index" class="border-t border-default/60">
+        <tr v-for="{ row, key } in keyed" :key="key" class="border-t border-default/60">
           <td class="py-1.5">
             <span class="flex flex-wrap items-center gap-1">
               <template v-if="row.spellIds">

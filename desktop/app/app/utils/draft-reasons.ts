@@ -122,7 +122,10 @@ export function describeReason(reason: DraftReason, nameOf: (championId: number)
         headline: signed(delta),
         unit: pts,
         short: tr(delta >= 0 ? 'draft.reason.laneStrength.strong' : 'draft.reason.laneStrength.weak', { lane }),
-        full: tr('draft.reason.laneStrength.full', { delta: draftPoints(delta), lane, games: games(reason.games) }),
+        full: reason.games > 0
+          ? tr('draft.reason.laneStrength.full', { delta: draftPoints(delta), lane, games: games(reason.games) })
+          // A source that gives no sample size (Tencent) says so rather than "0 games".
+          : tr('draft.reason.laneStrength.fullUnknown', { delta: draftPoints(delta), lane }),
         tone: signTone(delta),
       }
     case 'synergy':
@@ -171,7 +174,9 @@ export function describeReason(reason: DraftReason, nameOf: (championId: number)
         headline: draftPercent(rate).replace('%', ''),
         unit: '%',
         short: tr('draft.reason.banRate.short', { rate: draftPercent(rate) }),
-        full: tr('draft.reason.banRate.full', { rate: draftPercent(rate), games: games(reason.games) }),
+        full: reason.games > 0
+          ? tr('draft.reason.banRate.full', { rate: draftPercent(rate), games: games(reason.games) })
+          : tr('draft.reason.banRate.fullUnknown', { rate: draftPercent(rate) }),
         tone: 'neutral',
       }
     }

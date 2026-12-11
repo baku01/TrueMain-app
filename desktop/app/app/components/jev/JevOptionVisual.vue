@@ -32,20 +32,20 @@ const timing = computed(() => (props.option.after === 0 ? t('jev.after.first') :
     </template>
     <template v-else-if="option.order">
       <span v-if="size === 'sm'" class="flex flex-col items-center leading-tight">
-        <span class="text-[10px] font-bold tracking-wide text-highlighted">{{ option.order.join('›') }}</span>
-        <span v-if="option.opening" class="text-[9px] tabular-nums text-dimmed">{{ option.opening.join('') }}</span>
+        <span class="text-2xs font-bold tracking-wide text-highlighted">{{ option.order.join('›') }}</span>
+        <span v-if="option.opening" class="text-3xs tabular-nums text-dimmed">{{ option.opening.join('') }}</span>
       </span>
       <template v-else>
         <span v-for="(key, index) in option.order" :key="key" class="flex items-center gap-0.5">
           <UIcon v-if="index > 0" name="i-lucide-chevron-right" class="size-3 text-dimmed" />
           <span class="relative" :style="{ width: `${px - 10}px`, height: `${px - 10}px` }">
             <GameTooltipChampionSpellIcon :spell="championStatic(championId)?.championSpells[key] ?? null" :width="px - 10" :height="px - 10" :fallback-label="key" class="size-full rounded" />
-            <span class="absolute -bottom-1 -right-1 rounded bg-default px-0.5 text-[9px] font-bold text-highlighted">{{ key }}</span>
+            <span class="absolute -bottom-1 -right-1 rounded bg-default px-0.5 text-3xs font-bold text-highlighted">{{ key }}</span>
           </span>
         </span>
       </template>
-      <span v-if="option.opening && size !== 'sm'" class="w-full text-center text-[10px] tabular-nums text-muted">{{ t('jev.card.opening', { keys: option.opening.join(' ') }) }}</span>
+      <span v-if="option.opening && size !== 'sm'" class="w-full text-center text-2xs tabular-nums text-muted">{{ t('jev.card.opening', { keys: option.opening.join(' ') }) }}</span>
     </template>
-    <span v-else-if="option.after !== undefined" class="text-center font-semibold text-highlighted" :class="size === 'sm' ? 'text-[10px]' : size === 'lg' ? 'text-sm' : 'text-xs'">{{ timing }}</span>
+    <span v-else-if="option.after !== undefined" class="text-center font-semibold text-highlighted" :class="size === 'sm' ? 'text-2xs' : size === 'lg' ? 'text-sm' : 'text-xs'">{{ timing }}</span>
   </span>
 </template>

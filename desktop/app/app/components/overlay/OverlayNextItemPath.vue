@@ -33,7 +33,7 @@ const done = computed(() => props.order.filter(step => step.state === 'Completed
 <template>
   <div class="space-y-2.5">
     <section v-if="tiles.length" :aria-label="t('game.buildPath')">
-      <p class="mb-1.5 flex items-center gap-2 text-[9px] font-semibold uppercase tracking-wider text-dimmed">
+      <p class="mb-1.5 flex items-center gap-2 text-3xs font-semibold uppercase tracking-wider text-dimmed">
         {{ t('overlay.nextItem.recipe') }}
         <span v-if="next" class="ml-auto flex min-w-0 items-center gap-1 normal-case tracking-normal">
           <template v-if="nextToGo === 0">
@@ -45,7 +45,7 @@ const done = computed(() => props.order.filter(step => step.state === 'Completed
       </p>
       <ol class="flex flex-wrap items-start gap-x-1 gap-y-1.5">
         <li v-for="(tile, index) in tiles" :key="`${tile.itemId}-${index}`" class="flex items-start gap-1">
-          <span v-if="index > 0" class="mt-[7px] text-[11px] font-semibold text-dimmed" aria-hidden="true">+</span>
+          <span v-if="index > 0" class="mt-[7px] text-mini font-semibold text-dimmed" aria-hidden="true">+</span>
           <div class="flex w-8 flex-col items-center gap-0.5">
             <div class="relative">
               <GameTooltipItemIcon
@@ -66,7 +66,7 @@ const done = computed(() => props.order.filter(step => step.state === 'Completed
               </span>
             </div>
             <span
-              class="text-[10px] leading-none tabular-nums"
+              class="text-2xs leading-none tabular-nums"
               :class="tile.state === 'owned' ? 'text-dimmed' : tile === next ? (nextToGo === 0 ? 'font-semibold text-stat-gold' : 'font-semibold text-primary') : tile.state === 'buy' ? 'text-primary/80' : 'text-dimmed'"
             >{{ tile.state === 'owned' ? '\u00A0' : `${tile.approx ? '≈' : ''}${tile.cost}` }}</span>
           </div>
@@ -75,7 +75,7 @@ const done = computed(() => props.order.filter(step => step.state === 'Completed
     </section>
 
     <section v-if="order.length" class="border-t border-default pt-2" :aria-label="t('game.buildOrder')">
-      <p class="mb-1.5 flex items-center text-[9px] font-semibold uppercase tracking-wider text-dimmed">
+      <p class="mb-1.5 flex items-center text-3xs font-semibold uppercase tracking-wider text-dimmed">
         {{ t('overlay.nextItem.build') }}
         <span class="ml-auto tabular-nums normal-case tracking-normal">{{ done }}/{{ order.length }}</span>
       </p>

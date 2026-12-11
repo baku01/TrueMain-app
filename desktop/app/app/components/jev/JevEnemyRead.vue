@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EnemyReading } from '~/composables/useJevBuild'
+import type { EnemyReading } from '~/composables/useJevEnemies'
 import type { Needs } from '~/utils/jev-recommend'
 import { NEEDS, STANDS_OUT } from '~/utils/jev-recommend'
 
@@ -37,7 +37,7 @@ watch(hasOpponent, (present) => {
             v-for="mode in (['team', 'lane'] as const)"
             :key="mode"
             type="button"
-            class="px-2 py-0.5 text-[10px] font-semibold transition-colors not-first:border-l not-first:border-default"
+            class="px-2 py-0.5 text-2xs font-semibold transition-colors not-first:border-l not-first:border-default"
             :class="scope === mode ? 'bg-primary/15 text-primary' : 'text-muted hover:text-highlighted'"
             :aria-pressed="scope === mode"
             @click="scope = mode"
@@ -62,11 +62,11 @@ watch(hasOpponent, (present) => {
           <span class="w-24 truncate text-sm font-medium text-highlighted">{{ enemy.name }}</span>
           <UBadge v-if="enemy.opponent" :label="t('jev.read.opponent')" color="primary" variant="subtle" size="xs" />
           <span class="flex flex-wrap gap-1">
-            <span v-for="fact in FACTS" :key="fact" class="rounded px-1.5 py-0.5 text-[10px] font-semibold" :class="LEVEL_TONE[level(enemy.read[fact])]" :title="t(`jev.fact.${fact}.hint`)">
+            <span v-for="fact in FACTS" :key="fact" class="rounded px-1.5 py-0.5 text-2xs font-semibold" :class="LEVEL_TONE[level(enemy.read[fact])]" :title="t(`jev.fact.${fact}.hint`)">
               {{ t(`jev.fact.${fact}`) }} · {{ t(`jev.level.${level(enemy.read[fact])}`) }}
             </span>
           </span>
-          <span class="ml-auto text-[10px] tabular-nums text-dimmed" :title="t('jev.read.confidenceHint')">{{ t('jev.card.confidence', { value: percent(enemy.read.confidence) }) }}</span>
+          <span class="ml-auto text-2xs tabular-nums text-dimmed" :title="t('jev.read.confidenceHint')">{{ t('jev.card.confidence', { value: percent(enemy.read.confidence) }) }}</span>
         </li>
       </ul>
     </div>

@@ -49,7 +49,7 @@ const number = formatCount
 
 <template>
   <div class="flex flex-col gap-2">
-    <p class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-dimmed">
+    <p class="flex items-center gap-1 text-2xs font-semibold uppercase tracking-wider text-dimmed">
       <AppMark class="size-2.5" />
       {{ t('overlay.panel.itemValue.label') }}
     </p>
@@ -74,9 +74,9 @@ const number = formatCount
       >
         <img v-if="portrait(row.ally)" :src="portrait(row.ally)!" :alt="row.ally?.championName" class="img-skeleton size-5 rounded ring-1 ring-ally/30">
         <span v-else />
-        <span class="justify-self-end text-[11px] tabular-nums" :class="row.ours > row.theirs ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ number(row.ours) }}</span>
+        <span class="justify-self-end text-mini tabular-nums" :class="row.ours > row.theirs ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ number(row.ours) }}</span>
         <OverlayGoldGap :ours="row.ours" :theirs="row.theirs" />
-        <span class="text-[11px] tabular-nums" :class="row.theirs > row.ours ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ number(row.theirs) }}</span>
+        <span class="text-mini tabular-nums" :class="row.theirs > row.ours ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ number(row.theirs) }}</span>
         <img v-if="portrait(row.enemy)" :src="portrait(row.enemy)!" :alt="row.enemy?.championName" class="img-skeleton size-5 rounded ring-1 ring-enemy/30">
         <span v-else />
       </li>

@@ -53,10 +53,10 @@ const delta = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}`
             @click="lane.position === pickable && emit('pick', row.championId)"
           >
             <img v-if="portraitOf(row.championId)" :src="portraitOf(row.championId)!" :alt="nameOf(row.championId)" width="36" height="36" class="img-skeleton size-9 rounded-md">
-            <span class="text-[13px] font-semibold tabular-nums" :class="tone(row.winRate)">{{ formatPercentage(row.winRate, 1) }}</span>
-            <span v-if="row.delta1 !== undefined" class="whitespace-nowrap text-[10px] tabular-nums text-muted">{{ t('analytics.delta1') }} {{ delta(row.delta1) }}</span>
-            <span v-if="row.delta2 !== undefined" class="whitespace-nowrap text-[10px] tabular-nums text-muted">{{ t('analytics.delta2') }} {{ delta(row.delta2) }}</span>
-            <span class="whitespace-nowrap text-[10px] tabular-nums text-dimmed"><template v-if="row.pickRate !== null">{{ formatPercentage(row.pickRate, 1) }} · </template>{{ row.games.toLocaleString() }}</span>
+            <span class="text-compact font-semibold tabular-nums" :class="tone(row.winRate)">{{ formatPercentage(row.winRate, 1) }}</span>
+            <span v-if="row.delta1 !== undefined" class="whitespace-nowrap text-2xs tabular-nums text-muted">{{ t('analytics.delta1') }} {{ delta(row.delta1) }}</span>
+            <span v-if="row.delta2 !== undefined" class="whitespace-nowrap text-2xs tabular-nums text-muted">{{ t('analytics.delta2') }} {{ delta(row.delta2) }}</span>
+            <span class="whitespace-nowrap text-2xs tabular-nums text-dimmed"><template v-if="row.pickRate !== null">{{ formatPercentage(row.pickRate, 1) }} · </template>{{ row.games.toLocaleString() }}</span>
           </component>
         </li>
       </ul>

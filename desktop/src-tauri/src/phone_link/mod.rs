@@ -24,6 +24,8 @@ use tokio::sync::{mpsc, watch};
 
 use store::Store;
 
+use crate::sync::MutexExt;
+
 /// Pushed to the window whenever a phone pairs, connects, leaves or is forgotten.
 pub const CHANGED_EVENT: &str = "phone-link://changed";
 
@@ -33,9 +35,41 @@ pub enum Outgoing {
     Close(String),
 }
 
+/// What a phone's queue holds at most. Far more than a burst of events, so
+/// only a phone that stopped reading fills it.
+const OUTBOX_CAPACITY: usize = 256;
+
+/// A phone's outgoing queue. Bounded: a phone that stops reading must not
+/// grow the desktop's memory without end, so a full queue ends its session
+/// (`overflowed`) rather than waiting on it.
+#[derive(Clone)]
+pub struct Outbox {
+    queue: mpsc::Sender<Outgoing>,
+    overflow: Arc<watch::Sender<bool>>,
+}
+
+impl Outbox {
+    pub fn new() -> (Self, mpsc::Receiver<Outgoing>, watch::Receiver<bool>) {
+        let (queue, receiver) = mpsc::channel(OUTBOX_CAPACITY);
+        let (overflow, overflowed) = watch::channel(false);
+        let outbox = Self {
+            queue,
+            overflow: Arc::new(overflow),
+        };
+        (outbox, receiver, overflowed)
+    }
+
+    /// Queue `outgoing`; a session already gone takes nothing.
+    pub fn send(&self, outgoing: Outgoing) {
+        if let Err(mpsc::error::TrySendError::Full(_)) = self.queue.try_send(outgoing) {
+            self.overflow.send_replace(true);
+        }
+    }
+}
+
 struct Session {
     connection: Arc<Mutex<Connection>>,
-    outbox: mpsc::UnboundedSender<Outgoing>,
+    outbox: Outbox,
 }
 
 #[derive(Default)]
@@ -104,28 +138,17 @@ impl Inner {
         }
     }
 
-    fn register(
-        &self,
-        connection: Arc<Mutex<Connection>>,
-        outbox: mpsc::UnboundedSender<Outgoing>,
-    ) -> u64 {
+    fn register(&self, connection: Arc<Mutex<Connection>>, outbox: Outbox) -> u64 {
         let id = self.next_session.fetch_add(1, Ordering::Relaxed);
         self.sessions
-            .lock()
-            .expect("sessions poisoned")
+            .lock_or_recover()
             .insert(id, Session { connection, outbox });
         id
     }
 
     fn unregister(&self, id: u64) {
-        let removed = self.sessions.lock().expect("sessions poisoned").remove(&id);
-        if removed.is_some_and(|s| {
-            s.connection
-                .lock()
-                .expect("connection poisoned")
-                .phone_id()
-                .is_some()
-        }) {
+        let removed = self.sessions.lock_or_recover().remove(&id);
+        if removed.is_some_and(|s| s.connection.lock_or_recover().phone_id().is_some()) {
             self.changed();
         }
     }
@@ -133,13 +156,11 @@ impl Inner {
     fn opened(&self, session: u64, phone_id: &str, paired: bool) {
         // One connection per phone: a reconnect replaces the one it left behind.
         let stale: Vec<u64> = {
-            let sessions = self.sessions.lock().expect("sessions poisoned");
+            let sessions = self.sessions.lock_or_recover();
             sessions
                 .iter()
                 .filter(|(id, s)| {
-                    **id != session
-                        && s.connection.lock().expect("connection poisoned").phone_id()
-                            == Some(phone_id)
+                    **id != session && s.connection.lock_or_recover().phone_id() == Some(phone_id)
                 })
                 .map(|(id, _)| *id)
                 .collect()
@@ -147,59 +168,52 @@ impl Inner {
         for id in stale {
             self.close_session(id, "replaced");
         }
-        self.store
-            .lock()
-            .expect("phone store poisoned")
-            .touch(phone_id);
+        self.store.lock_or_recover().touch(phone_id);
         tracing::info!(paired, "phone link opened");
         self.phone_opened.notify_one();
         self.changed();
     }
 
     fn close_session(&self, id: u64, code: &str) {
-        let sessions = self.sessions.lock().expect("sessions poisoned");
+        let sessions = self.sessions.lock_or_recover();
         let Some(session) = sessions.get(&id) else {
             return;
         };
-        let steps = session
-            .connection
-            .lock()
-            .expect("connection poisoned")
-            .close(code);
+        let steps = session.connection.lock_or_recover().close(code);
         for step in steps {
             if let phone_link::server::Step::Send(frame) = step {
-                let _ = session.outbox.send(Outgoing::Frame(frame));
+                session.outbox.send(Outgoing::Frame(frame));
             }
         }
-        let _ = session.outbox.send(Outgoing::Close(code.to_string()));
+        session.outbox.send(Outgoing::Close(code.to_string()));
     }
 
     fn open_count(&self) -> usize {
-        let sessions = self.sessions.lock().expect("sessions poisoned");
+        let sessions = self.sessions.lock_or_recover();
         sessions
             .values()
-            .filter(|s| s.connection.lock().expect("connection poisoned").is_open())
+            .filter(|s| s.connection.lock_or_recover().is_open())
             .count()
     }
 
     /// To every open phone that may follow `uri`, each sealed under its own keys.
     fn broadcast(&self, uri: &str, payload: &Value) {
-        let sessions = self.sessions.lock().expect("sessions poisoned");
+        let sessions = self.sessions.lock_or_recover();
         for session in sessions.values() {
-            let mut connection = session.connection.lock().expect("connection poisoned");
+            let mut connection = session.connection.lock_or_recover();
             if let Some(frame) = connection.event(uri, payload) {
-                let _ = session.outbox.send(Outgoing::Frame(frame));
+                session.outbox.send(Outgoing::Frame(frame));
             }
         }
     }
 
     fn status(&self) -> LinkStatus {
         let online: Vec<String> = {
-            let sessions = self.sessions.lock().expect("sessions poisoned");
+            let sessions = self.sessions.lock_or_recover();
             sessions
                 .values()
                 .filter_map(|s| {
-                    let connection = s.connection.lock().expect("connection poisoned");
+                    let connection = s.connection.lock_or_recover();
                     connection
                         .is_open()
                         .then(|| connection.phone_id().map(str::to_string))
@@ -207,8 +221,8 @@ impl Inner {
                 })
                 .collect()
         };
-        let store = self.store.lock().expect("phone store poisoned");
-        let listening = self.listening.lock().expect("listening poisoned");
+        let store = self.store.lock_or_recover();
+        let listening = self.listening.lock_or_recover();
         LinkStatus {
             enabled: store.enabled(),
             listening: listening.stop.is_some(),
@@ -235,17 +249,11 @@ impl Inner {
     }
 
     async fn start(self: &Arc<Self>) {
-        if self
-            .listening
-            .lock()
-            .expect("listening poisoned")
-            .stop
-            .is_some()
-        {
+        if self.listening.lock_or_recover().stop.is_some() {
             return;
         }
         let result = tokio::net::TcpListener::bind(("0.0.0.0", phone_link::PORT)).await;
-        let mut listening = self.listening.lock().expect("listening poisoned");
+        let mut listening = self.listening.lock_or_recover();
         match result {
             Ok(listener) => {
                 let (stop, stopped) = watch::channel(false);
@@ -267,22 +275,10 @@ impl Inner {
     }
 
     fn stop(&self) {
-        if let Some(stop) = self
-            .listening
-            .lock()
-            .expect("listening poisoned")
-            .stop
-            .take()
-        {
+        if let Some(stop) = self.listening.lock_or_recover().stop.take() {
             let _ = stop.send(true);
         }
-        let ids: Vec<u64> = self
-            .sessions
-            .lock()
-            .expect("sessions poisoned")
-            .keys()
-            .copied()
-            .collect();
+        let ids: Vec<u64> = self.sessions.lock_or_recover().keys().copied().collect();
         for id in ids {
             self.close_session(id, "link-off");
         }
@@ -290,12 +286,10 @@ impl Inner {
 
     fn disconnect_phone(&self, phone_id: &str, code: &str) {
         let ids: Vec<u64> = {
-            let sessions = self.sessions.lock().expect("sessions poisoned");
+            let sessions = self.sessions.lock_or_recover();
             sessions
                 .iter()
-                .filter(|(_, s)| {
-                    s.connection.lock().expect("connection poisoned").phone_id() == Some(phone_id)
-                })
+                .filter(|(_, s)| s.connection.lock_or_recover().phone_id() == Some(phone_id))
                 .map(|(id, _)| *id)
                 .collect()
         };
@@ -307,13 +301,14 @@ impl Inner {
 
 /// Called once from the app's setup.
 pub fn setup(app: &AppHandle) {
-    let dir = app
-        .path()
-        .app_config_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("truemain"));
+    // Never a shared temporary folder: the store holds this desktop's secret key.
+    let dir = app.path().app_config_dir().ok();
+    if dir.is_none() {
+        tracing::warn!("no config folder: the phone link keeps its pairings for this session only");
+    }
     let inner = Arc::new(Inner {
         app: app.clone(),
-        store: Mutex::new(Store::load(&dir)),
+        store: Mutex::new(Store::load(dir.as_deref())),
         sessions: Mutex::new(HashMap::new()),
         next_session: AtomicU64::new(1),
         listening: Mutex::new(Listening::default()),
@@ -323,7 +318,7 @@ pub fn setup(app: &AppHandle) {
     });
     relay::bridge_app_events(app, inner.clone());
     tauri::async_runtime::spawn(relay::follow_client(app.clone(), inner.clone()));
-    if inner.store.lock().expect("phone store poisoned").enabled() {
+    if inner.store.lock_or_recover().enabled() {
         let starting = inner.clone();
         tauri::async_runtime::spawn(async move { starting.start().await });
     }
@@ -338,7 +333,7 @@ pub fn phone_link_set_theme(theme: Value, link: State<'_, PhoneLink>) {
         return;
     }
     let changed = {
-        let mut current = link.0.theme.lock().expect("theme poisoned");
+        let mut current = link.0.theme.lock_or_recover();
         let changed = *current != theme;
         *current = theme.clone();
         changed
@@ -353,7 +348,7 @@ pub const THEME_URI: &str = "/truemain/theme";
 
 impl PhoneLink {
     pub fn theme(&self) -> Value {
-        self.0.theme.lock().expect("theme poisoned").clone()
+        self.0.theme.lock_or_recover().clone()
     }
 }
 
@@ -367,11 +362,7 @@ pub async fn phone_link_set_enabled(
     enabled: bool,
     link: State<'_, PhoneLink>,
 ) -> Result<LinkStatus, String> {
-    link.0
-        .store
-        .lock()
-        .expect("phone store poisoned")
-        .set_enabled(enabled);
+    link.0.store.lock_or_recover().set_enabled(enabled);
     if enabled {
         link.0.start().await;
     } else {
@@ -384,7 +375,7 @@ pub async fn phone_link_set_enabled(
 #[tauri::command]
 pub fn phone_link_invite(link: State<'_, PhoneLink>) -> Result<InviteView, String> {
     let (pc_key, token) = {
-        let mut store = link.0.store.lock().expect("phone store poisoned");
+        let mut store = link.0.store.lock_or_recover();
         if !store.enabled() {
             return Err("the phone link is off".into());
         }
@@ -416,11 +407,7 @@ pub fn phone_link_invite(link: State<'_, PhoneLink>) -> Result<InviteView, Strin
 
 #[tauri::command]
 pub fn phone_link_forget(phone_id: String, link: State<'_, PhoneLink>) -> LinkStatus {
-    link.0
-        .store
-        .lock()
-        .expect("phone store poisoned")
-        .forget(&phone_id);
+    link.0.store.lock_or_recover().forget(&phone_id);
     link.0.disconnect_phone(&phone_id, "forgotten");
     link.0.changed();
     link.0.status()
@@ -430,7 +417,7 @@ pub fn phone_link_forget(phone_id: String, link: State<'_, PhoneLink>) -> LinkSt
 #[tauri::command]
 pub fn phone_link_reset(link: State<'_, PhoneLink>) -> LinkStatus {
     let phones: Vec<String> = {
-        let mut store = link.0.store.lock().expect("phone store poisoned");
+        let mut store = link.0.store.lock_or_recover();
         let phones = store.phones().iter().map(|p| p.phone_id.clone()).collect();
         store.reset();
         phones

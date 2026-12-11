@@ -1,5 +1,7 @@
 import type { PlayerGame } from '~/types/record'
 import type { MatchAnswer, RiotTimeline } from '~/utils/blitz/player'
+import { withMarks } from '~/utils/blitz/marks'
+import { gameOf } from '~/utils/blitz/profile'
 
 /**
  * The player's history read past what the client keeps: the client's own
@@ -98,4 +100,32 @@ export interface BlitzHistorySource {
   matchIds: () => Promise<string[]>
   match: (id: string) => Promise<MatchAnswer>
   timeline: (id: string) => Promise<RiotTimeline | null>
+  /**
+   * The games of a step's ids, read and reduced elsewhere — by the shell in
+   * the app (`readHistoryGames`), so the raw matches never reach the page —
+   * in the ids' order, null where one could not be read. Without it each is
+   * read here (`match`, `timeline`, `readHistoryGame`).
+   */
+  games?: (ids: string[]) => Promise<(PlayerGame | null)[]>
+}
+
+const SUMMONERS_RIFT = 11
+
+/**
+ * One match as one of the player's games, with its marks on Summoner's Rift
+ * (the lane leads); null when it cannot be read. `blitz_history.rs` makes the
+ * same game of the same answers (`desktop/fixtures/blitz-history`).
+ */
+export async function readHistoryGame(source: Pick<BlitzHistorySource, 'puuid' | 'match' | 'timeline'>, id: string): Promise<PlayerGame | null> {
+  try {
+    const read = gameOf(await source.match(id), source.puuid)
+    if (!read) return null
+    // The game is the one the id names, even when the answer carries no match id of its own: else it would never count as read.
+    const game = { ...read, gameId: gameIdOfMatch(id) ?? read.gameId }
+    if (game.mapId !== SUMMONERS_RIFT || game.remake) return game
+    return withMarks(game, await source.timeline(id).catch(() => null))
+  }
+  catch {
+    return null
+  }
 }

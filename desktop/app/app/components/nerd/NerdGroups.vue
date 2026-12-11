@@ -101,14 +101,15 @@ function identity(entry: GroupRate): { name: string, icons: string[], round?: bo
       :technical="t('nerd.groups.technical')"
       :subtitle="t('nerd.groups.prior', { strength: f.number(group.prior.strength, 0), mean: f.percent(group.prior.mean, 1) })"
     >
-      <AppSegmented v-model="sort" :items="sorts" />
+      <AppSegmented v-model="sort" :items="sorts" :aria-label="t('nerd.groups.sortLabel')" />
     </NerdCardHeader>
 
     <div class="space-y-3 p-4">
-      <AppSegmented v-model="kind" :items="kinds" />
+      <AppSegmented v-model="kind" :items="kinds" :aria-label="t('nerd.groups.kindLabel')" />
       <NerdLead v-if="lead && best" :text="lead" :confidence="groupConfidence(best.best, group.prior)" icon="i-tabler-trophy" />
+      <!-- At least wide enough for every figure and a readable track — under the pane at the window's 960px minimum; narrower still, the table scrolls in its own box, never the page. -->
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[66rem] text-xs">
+        <table class="w-full min-w-[40rem] text-xs">
           <thead class="text-dimmed">
             <tr class="text-left">
               <th class="pb-2 font-medium">{{ t(`nerd.groups.${kind}`) }}</th>
@@ -139,11 +140,11 @@ function identity(entry: GroupRate): { name: string, icons: string[], round?: bo
               <td class="py-1.5 text-right tabular-nums text-muted">{{ t('nerd.recordShort', { wins: entry.wins, losses: entry.games - entry.wins }) }}</td>
               <td class="py-1.5 text-right tabular-nums">
                 {{ f.percent(entry.raw.rate, 0) }}
-                <span class="block text-[10px] text-dimmed">{{ f.percent(entry.raw.low, 0) }}–{{ f.percent(entry.raw.high, 0) }}</span>
+                <span class="block text-2xs text-dimmed">{{ f.percent(entry.raw.low, 0) }}–{{ f.percent(entry.raw.high, 0) }}</span>
               </td>
               <td class="py-1.5 text-right tabular-nums">
                 <b class="font-semibold text-highlighted">{{ f.percent(entry.shrunk.rate, 1) }}</b>
-                <span class="block text-[10px] text-dimmed">{{ f.percent(entry.shrunk.low, 0) }}–{{ f.percent(entry.shrunk.high, 0) }}</span>
+                <span class="block text-2xs text-dimmed">{{ f.percent(entry.shrunk.low, 0) }}–{{ f.percent(entry.shrunk.high, 0) }}</span>
               </td>
               <td class="px-4 py-1.5">
                 <div class="relative h-6" role="img" :aria-label="`${identity(entry).name}: ${f.percent(entry.raw.rate, 0)} → ${f.percent(entry.shrunk.rate, 1)}`">
@@ -163,7 +164,7 @@ function identity(entry: GroupRate): { name: string, icons: string[], round?: bo
           </TransitionGroup>
         </table>
       </div>
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-[11px] text-dimmed">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-mini text-dimmed">
         <span class="flex items-center gap-1.5"><span class="size-2 rounded-full ring-[1.5px] ring-(--ui-text-muted) ring-inset" />{{ t('nerd.groups.legendRaw') }}</span>
         <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-primary" />{{ t('nerd.groups.legendShrunk') }}</span>
         <span class="flex items-center gap-1.5"><span class="h-3 w-px bg-(--ui-border-accented)" />{{ t('nerd.groups.legendMean') }}</span>
@@ -171,7 +172,7 @@ function identity(entry: GroupRate): { name: string, icons: string[], round?: bo
       </div>
       <NerdHowTo :text="t('nerd.groups.how')" />
       <NerdDetails :symbols="symbols">
-        <p class="text-[11px] leading-relaxed text-dimmed">{{ t('nerd.groups.hint') }}</p>
+        <p class="text-mini leading-relaxed text-dimmed">{{ t('nerd.groups.hint') }}</p>
       </NerdDetails>
     </div>
   </section>

@@ -291,7 +291,7 @@ export default {
     'build.questReward.title': 'Recompensa da missão',
     'build.questReward.hint': 'Escolha ao completar a missão de suporte: não é comprada.',
     'build.compact.thisDraft': 'Este draft',
-    'build.compact.pros': 'Pro players',
+    'build.compact.pros': 'Jogadores profissionais',
     'build.compact.gameWinRate': 'Vitória na partida',
     'build.compact.laneWinRate': 'Vitória na rota',
     'build.importItems': 'Importar itens para o cliente',

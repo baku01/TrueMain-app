@@ -53,7 +53,7 @@ onMounted(() => {
         <UIcon name="i-lucide-lightbulb" class="size-4 text-dimmed" />
       </span>
       <div class="min-w-0 flex-1">
-        <span class="block text-[10px] leading-none font-semibold tracking-wider text-dimmed uppercase">{{ t('overlay.panel.tips.label') }}</span>
+        <span class="block text-2xs leading-none font-semibold tracking-wider text-dimmed uppercase">{{ t('overlay.panel.tips.label') }}</span>
         <p class="mt-1 text-xs leading-snug text-muted">{{ t('overlay.tips.idle') }}</p>
       </div>
     </div>

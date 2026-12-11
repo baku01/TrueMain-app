@@ -306,7 +306,7 @@ pub struct ChampSelectSession {
 
 /// What the draft panel needs, derived once in Rust so the frontend does not
 /// re-derive it differently.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftState {
     /// Our own lane, normalised upper-case (`MIDDLE`), empty when the queue

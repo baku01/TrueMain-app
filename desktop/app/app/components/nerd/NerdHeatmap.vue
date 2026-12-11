@@ -56,7 +56,7 @@ function showCell(event: MouseEvent | FocusEvent, row: number, column: number) {
 <template>
   <section class="surface rounded-lg">
     <NerdCardHeader icon="i-tabler-grid-dots" :title="t('nerd.heatmap.title')" :technical="t('nerd.heatmap.technical')" :subtitle="t('nerd.heatmap.subtitle', { count: games })">
-      <div class="flex items-center gap-2 text-[10px] tabular-nums text-dimmed">
+      <div class="flex items-center gap-2 text-2xs tabular-nums text-dimmed">
         <span>{{ t('nerd.heatmap.legendDown') }}</span>
         <span class="h-2 w-40 rounded-full" style="background: linear-gradient(in oklab to right, var(--nerd-loss), var(--nerd-mid), var(--nerd-win))" />
         <span>{{ t('nerd.heatmap.legendUp') }}</span>
@@ -72,15 +72,15 @@ function showCell(event: MouseEvent | FocusEvent, row: number, column: number) {
         <div class="grid min-w-[44rem] max-w-[60rem] gap-[2px]" :style="{ gridTemplateColumns: `8.5rem repeat(${matrix.keys.length}, minmax(0, 1fr))` }">
           <span />
           <span v-for="key in matrix.keys" :key="key" class="flex h-16 items-end justify-center pb-1">
-            <span class="origin-bottom-left translate-x-1/2 -rotate-45 whitespace-nowrap text-[10px] text-muted">{{ name(key) }}</span>
+            <span class="origin-bottom-left translate-x-1/2 -rotate-45 whitespace-nowrap text-2xs text-muted">{{ name(key) }}</span>
           </span>
           <template v-for="(rowKey, row) in matrix.keys" :key="rowKey">
-            <span class="flex items-center justify-end truncate pr-2 text-[11px]" :class="row === 0 ? 'font-semibold text-highlighted' : 'text-muted'">{{ name(rowKey) }}</span>
+            <span class="flex items-center justify-end truncate pr-2 text-mini" :class="row === 0 ? 'font-semibold text-highlighted' : 'text-muted'">{{ name(rowKey) }}</span>
             <button
               v-for="(value, column) in matrix.values[row]"
               :key="column"
               type="button"
-              class="nerd-cell grid aspect-square cursor-default place-items-center rounded-[3px] text-[10px] font-medium tabular-nums transition-transform hover:scale-110 hover:ring-2 hover:ring-(--ui-text-highlighted)/40 focus-visible:outline-2 focus-visible:outline-primary"
+              class="nerd-cell grid aspect-square cursor-default place-items-center rounded-[3px] text-2xs font-medium tabular-nums transition-transform hover:scale-110 hover:ring-2 hover:ring-(--ui-text-highlighted)/40 focus-visible:outline-2 focus-visible:outline-primary"
               :class="[ink(value), row === column ? 'opacity-40' : '']"
               :style="{ background: row === column ? 'var(--ui-bg-accented)' : fill(value), animationDelay: `${(row + column) * 18}ms` }"
               :aria-label="`${name(rowKey)} × ${name(matrix.keys[column]!)}: ${value === null ? '—' : f.signed(value, 2)}`"
@@ -117,7 +117,7 @@ function showCell(event: MouseEvent | FocusEvent, row: number, column: number) {
         </ul>
         <div class="mt-3">
           <NerdDetails :symbols="[{ symbol: 'ρ', meaning: t('nerd.sym.rho') }]">
-            <p class="text-[11px] leading-relaxed text-dimmed">{{ t('nerd.heatmap.hint') }}</p>
+            <p class="text-mini leading-relaxed text-dimmed">{{ t('nerd.heatmap.hint') }}</p>
           </NerdDetails>
         </div>
       </div>

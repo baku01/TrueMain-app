@@ -93,10 +93,15 @@ impl AppState {
                 changed
             }
             lcu::uri::CHAMP_SELECT_SESSION => {
-                self.draft = serde_json::from_value::<ChampSelectSession>(event.data.clone())
+                // Read in place: the session is the largest payload the client
+                // pushes, and it is pushed on every hover. Most pushes move the
+                // draft (its timer at least); one that does not is no change.
+                let draft = ChampSelectSession::deserialize(&event.data)
                     .ok()
                     .map(|session| session.draft_state());
-                true
+                let changed = draft != self.draft;
+                self.draft = draft;
+                changed
             }
             lcu::uri::LOBBY => {
                 // A lobby left is deleted with a `null` body, which reads as
@@ -110,7 +115,7 @@ impl AppState {
                 // The reading taken at attach is empty whenever the app started
                 // before the player logged in — the usual order — so the Riot ID
                 // arrives through this event, not through that reading.
-                let summoner = serde_json::from_value::<CurrentSummoner>(event.data.clone())
+                let summoner = CurrentSummoner::deserialize(&event.data)
                     .ok()
                     .filter(|summoner| !summoner.game_name.is_empty());
                 let before = self.identity();
@@ -444,6 +449,23 @@ mod tests {
         ));
         assert_eq!(state.phase, GameflowPhase::InProgress);
         assert!(state.draft.is_none());
+    }
+
+    #[test]
+    fn a_champ_select_push_that_moves_nothing_is_no_change() {
+        let mut state = connected(GameflowPhase::ChampSelect);
+        let session = serde_json::json!({
+            "localPlayerCellId": 0,
+            "myTeam": [{ "cellId": 0, "championId": 103 }],
+            "timer": { "adjustedTimeLeftInPhase": 20000, "phase": "BAN_PICK" }
+        });
+        assert!(state.apply(&event(lcu::uri::CHAMP_SELECT_SESSION, session.clone())));
+        assert!(!state.apply(&event(lcu::uri::CHAMP_SELECT_SESSION, session.clone())));
+
+        let mut hovered = session;
+        hovered["myTeam"][0]["championId"] = serde_json::json!(84);
+        assert!(state.apply(&event(lcu::uri::CHAMP_SELECT_SESSION, hovered)));
+        assert_eq!(state.draft.as_ref().unwrap().my_champion, Some(84));
     }
 
     fn swiftplay_lobby() -> serde_json::Value {

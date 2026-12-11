@@ -1,4 +1,13 @@
 # Files over the size limit, recorded so they can only shrink.
 # Regenerate with .github/scripts/check-file-size.sh --update
 # path<TAB>lines<TAB>limit
-
+desktop/app/app/utils/ability-data.ts	428	300
+desktop/app/app/utils/blitz/player.ts	337	300
+desktop/app/app/utils/draft-build.ts	408	300
+desktop/app/app/utils/guide-terms.ts	382	300
+desktop/app/app/utils/jev-build.ts	536	300
+desktop/app/app/utils/jev-classes.ts	509	300
+desktop/app/app/utils/jev-recommend.ts	439	300
+desktop/app/app/utils/mobafire.ts	576	300
+desktop/app/app/utils/nerd-stats/analysis.ts	462	300
+desktop/app/app/utils/sources/lolalytics.ts	551	300

@@ -20,6 +20,17 @@
 @theme {
   --font-sans: 'Figtree', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Sora', 'Figtree', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  /*
+   * The dense steps under Tailwind's `xs` (12px) and between `xs` and `sm`, the
+   * sizes the app's labels, chips and figures use — named, so they scale with
+   * the root size instead of each `text-[10px]` pinning its own pixels. Font
+   * size only: like the arbitrary sizes they replace, the line height is
+   * inherited. `app.config.ts` teaches tailwind-merge the two non-t-shirt names.
+   */
+  --text-3xs: 0.5625rem; /* 9px */
+  --text-2xs: 0.625rem; /* 10px */
+  --text-mini: 0.6875rem; /* 11px */
+  --text-compact: 0.8125rem; /* 13px */
 }
 
 /* Titles and headline figures speak in the display face. */
@@ -70,6 +81,63 @@ body {
   --color-data-good: #52a8ff;
   --color-data-good-dim: #7f9cc4;
   --color-tier-s: #52a8ff;
+  /*
+   * Riot's rank colours, one palette for the app (`utils/rank-colors.ts`): the
+   * dashboard's ladder and seasons, the analytics trend. Off-palette on
+   * purpose, as the layer's `utils/tiers.ts` explains: a player reads the rank
+   * from its colour before its name.
+   */
+  --color-rank-iron: #8a7f7a;
+  --color-rank-bronze: #a8693f;
+  --color-rank-silver: #9fb0bd;
+  --color-rank-gold: #d6ad4f;
+  --color-rank-platinum: #4fb0a5;
+  --color-rank-emerald: #3cb878;
+  --color-rank-diamond: #6f8cf0;
+  --color-rank-master: #b45fd1;
+  --color-rank-grandmaster: #d6534f;
+  --color-rank-challenger: #f0c75a;
+  /* The tier crest's metals (`TierBadge`): light and dark stops, shine, glow. A palette theme restates them (`utils/app-theme.ts`). */
+  --tm-metal-s-light: #d6e8ff;
+  --tm-metal-s-dark: #2f6fe4;
+  --tm-metal-s-shine: #f2f8ff;
+  --tm-metal-s-glow: rgb(96 165 250 / 0.7);
+  --tm-metal-a-light: #ffe7a0;
+  --tm-metal-a-dark: #c8921f;
+  --tm-metal-a-shine: #fff6d6;
+  --tm-metal-a-glow: rgb(226 185 92 / 0.55);
+  --tm-metal-b-light: #f3f6fa;
+  --tm-metal-b-dark: #97a2b2;
+  --tm-metal-b-shine: #ffffff;
+  --tm-metal-b-glow: rgb(185 194 205 / 0.35);
+  --tm-metal-c-light: #f3bf8c;
+  --tm-metal-c-dark: #9b5a27;
+  --tm-metal-c-shine: #ffe2c6;
+  --tm-metal-c-glow: rgb(179 118 63 / 0.35);
+  --tm-metal-d-light: #a7a2a8;
+  --tm-metal-d-dark: #56525a;
+  --tm-metal-d-shine: #cfcbd0;
+  --tm-metal-d-glow: transparent;
+}
+
+/*
+ * The accent ramp under its own name. `rosegold` is the site's word for its
+ * accent and the app repoints that ramp to blue (above), so new code reads
+ * `accent-*` rather than a rose gold that is not rose gold here; the ramp keeps
+ * its old name for every place that already names it.
+ */
+@theme {
+  --color-accent-50: var(--color-rosegold-50);
+  --color-accent-100: var(--color-rosegold-100);
+  --color-accent-200: var(--color-rosegold-200);
+  --color-accent-300: var(--color-rosegold-300);
+  --color-accent-400: var(--color-rosegold-400);
+  --color-accent-500: var(--color-rosegold-500);
+  --color-accent-600: var(--color-rosegold-600);
+  --color-accent-700: var(--color-rosegold-700);
+  --color-accent-800: var(--color-rosegold-800);
+  --color-accent-900: var(--color-rosegold-900);
+  --color-accent-950: var(--color-rosegold-950);
 }
 
 /*
@@ -91,6 +159,18 @@ body {
   --ui-border-accented: #2d3a4f;
   /* The pane every panel sits on: one step above the page, still the app's blue-black. */
   --tm-pane: #101827;
+  /*
+   * Dimmed text between `ink-400` (muted) and `ink-500`: Nuxt UI's `ink-500`
+   * read 3.5:1 on the pane, under AA for the small type it carries. This one
+   * holds 4.5:1 on every step of the ladder — 5.2 on the pane, 5.1 on the rail,
+   * 4.5 on a hovered row.
+   */
+  --ui-text-dimmed: #7c8ba5;
+  /*
+   * Our side a periwinkle blue, a few degrees off the accent's sky blue, so an
+   * ally mark never reads as a selected or primary one (5.6:1 on the pane).
+   */
+  --color-ally: #6a88ff;
 }
 
 /* The banners over champion art (the shared `PageHero`) lose their hairline too: the art is their edge. */
@@ -117,9 +197,10 @@ body {
  * The shared layer's small labels (profile cards, match details) set in
  * spaced capitals read, in the app's window, in its sentence case like every
  * other label. Scoped to the window's `main`: the overlay over the game keeps
- * its own.
+ * its own. The app's named steps (`text-3xs`, `text-2xs`, `text-mini`) are
+ * listed beside the pixel sizes they replace, which the layer still writes.
  */
-main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .text-xs).uppercase {
+main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .text-3xs, .text-2xs, .text-mini, .text-xs).uppercase {
   text-transform: none;
   letter-spacing: 0.01em;
 }
@@ -140,7 +221,7 @@ main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .text-xs).uppercase {
 .tm-tab {
   position: relative;
   padding: 0.25rem 0 0.75rem;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ui-text-muted);
   transition: color 150ms;
@@ -159,34 +240,21 @@ main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .text-xs).uppercase {
   background: var(--ui-primary);
 }
 
-/*
- * A panel inside a panel (the build pane's spells, runes, items) is one step
- * lighter than the pane it sits in — every one the same step, so no block
- * reads brighter than its neighbours. `--tm-pane-2` is that step, for the
- * blocks drawn without `surface` (the rune trees).
- */
-:root.dark {
-  --tm-pane-2: #141d2d;
-}
-:root.dark .surface .surface {
-  background-color: var(--tm-pane-2);
-}
-
-/* Panels lift a touch on the dark page: a hairline of light on their top edge, nothing around them. */
-:root.dark .surface {
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035);
-}
-
-
 /* Tighter corners, as Blitz's: a 16px card read as a toy at this density. */
 @theme {
   --radius-2xl: 0.75rem;
   --radius-xl: 0.625rem;
 }
 
-/* Section titles in sentence case, a touch larger and lighter on the eye than the shouted small caps. */
-.stat-label {
-  font-size: 12px;
+/*
+ * Section titles in sentence case, a touch larger and lighter on the eye than
+ * the shouted small caps. Restated as a utility over the layer's own (which
+ * keeps its family and line height): a plain `.stat-label` rule sat outside
+ * the utilities layer and beat every utility beside it, so a call site's
+ * `text-[9px]` or `text-primary` needed a `!`.
+ */
+@utility stat-label {
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: none;
   letter-spacing: 0.01em;
@@ -230,6 +298,24 @@ main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .text-xs).uppercase {
   --color-tier-b: #647083;
   --color-tier-c: #9a5a22;
   --color-tier-d: #6b6265;
+  /*
+   * The two sides, deep enough for text on white (the dark values sat near
+   * 3:1): ours 5.7:1, an indigo blue apart from the accent's `600`; theirs
+   * 5.7:1.
+   */
+  --color-ally: #3a5bdc;
+  --color-enemy: #c81e34;
+  /* The rank colours, deepened to at least 4.6:1 on white. */
+  --color-rank-iron: #7c726e;
+  --color-rank-bronze: #a3663d;
+  --color-rank-silver: #6b767f;
+  --color-rank-gold: #8b7033;
+  --color-rank-platinum: #3a8078;
+  --color-rank-emerald: #2b8456;
+  --color-rank-diamond: #5970c0;
+  --color-rank-master: #a255bc;
+  --color-rank-grandmaster: #c54c49;
+  --color-rank-challenger: #8f6c0e;
   /* The stat colours are tuned to read on a dark page; on a light one they are pulled toward black. */
   --color-stat-health: color-mix(in oklch, #24a564 62%, black);
   --color-stat-armor: color-mix(in oklch, #f3c057 62%, black);
@@ -271,24 +357,6 @@ main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .text-xs).uppercase {
   --activity-empty-fill: #dfe4ec;
   /* What a skeleton pulses with, one step above the card (the layer's is `ink-700`, a dark block on white). */
   --skeleton-fill: var(--color-ink-200);
-}
-
-/*
- * The `surface` material on a light page. Its hairline is white at 5%, which
- * vanishes on white, and the elevation that carries depth on dark does not
- * exist on light: cards sat flat on the pane with no edge at all. A real border
- * and a soft, short shadow give them one. `:where` keeps the selector at the
- * utility's own weight, so local overrides (`.tier-minimal`) still win.
- */
-:where(:root:not(.dark)) .surface {
-  border-color: var(--ui-border);
-  box-shadow: 0 1px 2px rgb(17 24 39 / 0.04), 0 1px 3px rgb(17 24 39 / 0.04);
-}
-
-/* A panel inside a panel steps down to the muted tone, as it steps up on dark. */
-:where(:root:not(.dark)) .surface .surface {
-  background-color: var(--tm-pane-2);
-  box-shadow: none;
 }
 
 :where(:root:not(.dark)) .surface-hover:hover,
@@ -481,7 +549,7 @@ button:not(:disabled, [role="tab"], [role="switch"]):active,
   height: 2.25rem;
   padding-inline: 0.625rem;
   border-radius: 0.5rem;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 500;
   white-space: nowrap;
   color: var(--ui-text-muted);
@@ -543,6 +611,25 @@ button:not(:disabled, [role="tab"], [role="switch"]):active,
 /* Images fade in once drawn rather than popping, when they declare it. */
 img.tm-fade {
   animation: tm-rise 320ms var(--tm-ease) backwards;
+}
+
+/*
+ * Reduced motion, everywhere: every animation runs to its end state at once
+ * and every transition is instant, the shared layer's and Nuxt UI's included —
+ * the named rules below and in `theme.css` cover only the app's own. A spinner
+ * keeps turning, as with hardware acceleration off: it says something is
+ * loading. Durations of 0.01ms rather than `none` so `animationend` and
+ * `transitionend` still fire for whatever waits on them (Vue's transitions).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin, [class*="i-lucide-loader"], [class*="i-lucide:loader"]),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -637,27 +724,47 @@ a[href] {
   height: 52px;
 }
 .platform-macos.in-tauri .app-topbar .app-wordmark {
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 .platform-macos.in-tauri:not(.fullscreen) .app-topbar {
   padding-left: 96px;
 }
 
 /*
+ * ─── The `surface` material, every rule of it ──────────────────────────────
  * Panels the way Blitz draws them, in TrueMain's own colours: a solid pane one
  * step above the page, set apart by its tone alone — no hairline, no lit edge.
  * Boxes inside boxes were what made the app read as a sketch; the tone ladder
  * (page → pane → accented row) carries the structure instead.
+ *
+ * A panel inside a panel (the build pane's spells, runes, items) is one step
+ * lighter than the pane it sits in — every one the same step, so no block
+ * reads brighter than its neighbours. `--tm-pane-2` is that step, for the
+ * blocks drawn without `surface` too (the rune trees).
  */
+:root.dark {
+  --tm-pane-2: #141d2d;
+}
 :root.dark .surface {
   background-color: var(--tm-pane);
   border-color: transparent;
   box-shadow: none;
 }
-/* On light, tone alone is too faint a step: a hairline barely darker than the page and a short shadow draw the edge. */
+:root.dark .surface .surface {
+  background-color: var(--tm-pane-2);
+}
+/*
+ * On light, tone alone is too faint a step: a hairline barely darker than the
+ * page and a short shadow draw the edge. A panel inside a panel steps down to
+ * the muted tone, as it steps up on dark, and loses the shadow; its fill stays
+ * at a class's weight (`:where`), so a component's scoped style still wins.
+ */
 :root:not(.dark) .surface {
   border-color: rgb(15 23 42 / 0.07);
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 2px 6px -2px rgb(15 23 42 / 0.06);
+}
+:where(:root:not(.dark)) .surface .surface {
+  background-color: var(--tm-pane-2);
 }
 :root:not(.dark) .surface .surface {
   box-shadow: none;
@@ -703,10 +810,17 @@ a[href] {
   --color-tier-d: #837a7c;
   --color-stat-mr: #54e6ff;
   --color-stat-ad: #f19425;
+  --color-stat-true: #f5f5f5;
+  --color-ally: #6a88ff;
+  --color-enemy: #ff4d5e;
 }
 
-/* A surface over art stays the dark pane it is on the dark theme. */
-:where(:root:not(.dark)) .on-art .surface {
+/*
+ * A surface over art stays the dark pane it is on the dark theme. At the light
+ * surface rule's weight plus one: under `:where` it lost to that rule and
+ * drew the light hairline and shadow over the art.
+ */
+:root:not(.dark) .on-art .surface {
   border-color: color-mix(in oklch, white 5%, transparent);
   box-shadow: none;
 }

@@ -27,6 +27,6 @@ withDefaults(defineProps<{
       :style="{ width: `${size}px`, height: `${size}px` }"
     >
     <span v-else class="shrink-0 bg-accented" :class="round ? 'rounded-full' : 'rounded-lg'" :style="{ width: `${size}px`, height: `${size}px` }" />
-    <figcaption v-if="named" class="line-clamp-2 text-[11px] leading-tight text-toned">{{ icon.name }}</figcaption>
+    <figcaption v-if="named" class="line-clamp-2 text-mini leading-tight text-toned">{{ icon.name }}</figcaption>
   </figure>
 </template>

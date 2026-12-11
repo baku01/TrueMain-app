@@ -73,14 +73,23 @@ function boxStyle(panel: OverlayPanel) {
   return { left: `${box.x * r}px`, top: `${box.y * r}px`, width: `${box.width * r}px`, height: `${box.height * r}px` }
 }
 
-// The drag, by pointer events so it works the same from the screen and from the side.
-interface Drag { panel: OverlayPanel, from: 'screen' | 'tray', grab: Point, start: Point, pointer: Point, moved: boolean }
+// The drag, by pointer events so it works the same from the screen and from the side. The pointer is
+// read once a frame, against the canvas's and the side's boxes as they stood when the drag began, and
+// the ghost follows it by a transform written onto it: the editor itself redraws only when the drag
+// starts to move, or what the ghost is over changes — not on every pointer event.
+interface Drag { panel: OverlayPanel, from: 'screen' | 'tray', grab: Point, start: Point, moved: boolean }
 const drag = ref<Drag | null>(null)
+/** What the ghost is over: the canvas, where it lands, or — from the screen — the side, where it goes off. */
+const over = ref({ canvas: false, tray: false })
+let pointer: Point = { x: 0, y: 0 }
+let rects: { canvas: DOMRect | null, tray: DOMRect | null } = { canvas: null, tray: null }
+let frame = 0
+const ghostBox = useTemplateRef<HTMLElement>('ghostBox')
 
-const inside = (element: HTMLElement | null, point: Point) => {
-  const rect = element?.getBoundingClientRect()
-  return !!rect && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
-}
+const inside = (rect: DOMRect | null, point: Point) =>
+  !!rect && point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
+/** Far enough from where it was grabbed to be a drag rather than a click. */
+const travelled = (current: Drag) => Math.hypot(pointer.x - current.start.x, pointer.y - current.start.y) > 3
 
 function begin(panel: OverlayPanel, from: Drag['from'], event: PointerEvent) {
   if (event.button !== 0) return
@@ -95,67 +104,89 @@ function begin(panel: OverlayPanel, from: Drag['from'], event: PointerEvent) {
   // The pointer stays the editor's for the whole gesture, wherever it goes: WebKit
   // otherwise hands a drag that leaves the panel to whatever is under it.
   ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
-  drag.value = { panel, from, grab, start: point, pointer: point, moved: false }
+  pointer = point
+  rects = { canvas: canvas.value?.getBoundingClientRect() ?? null, tray: tray.value?.$el?.getBoundingClientRect() ?? null }
+  over.value = { canvas: false, tray: false }
+  drag.value = { panel, from, grab, start: point, moved: false }
   window.addEventListener('pointermove', move)
   window.addEventListener('pointerup', end)
   window.addEventListener('pointercancel', cancel)
 }
 
 function move(event: PointerEvent) {
-  const current = drag.value
+  pointer = { x: event.clientX, y: event.clientY }
+  if (!frame) frame = requestAnimationFrame(follow)
+}
+
+/** Once a frame: the drag starts moving, what it is over, where the ghost is drawn. */
+function follow() {
+  frame = 0
+  let current = drag.value
   if (!current) return
-  current.pointer = { x: event.clientX, y: event.clientY }
-  if (Math.hypot(current.pointer.x - current.start.x, current.pointer.y - current.start.y) > 3) current.moved = true
+  if (!current.moved && travelled(current)) drag.value = current = { ...current, moved: true }
+  if (!current.moved) return
+  const canvasOver = inside(rects.canvas, pointer)
+  const trayOver = !canvasOver && current.from === 'screen' && inside(rects.tray, pointer)
+  if (over.value.canvas !== canvasOver || over.value.tray !== trayOver) over.value = { canvas: canvasOver, tray: trayOver }
+  if (ghostBox.value) ghostBox.value.style.transform = ghostAt(current)
 }
 
 function cancel() {
   window.removeEventListener('pointermove', move)
   window.removeEventListener('pointerup', end)
   window.removeEventListener('pointercancel', cancel)
+  cancelAnimationFrame(frame)
+  frame = 0
   drag.value = null
 }
 
-function end() {
+function end(event: PointerEvent) {
   const current = drag.value
+  pointer = { x: event.clientX, y: event.clientY }
   cancel()
   if (!current) return
-  if (!current.moved) {
+  // A release before the frame that would have seen the move is still a drag.
+  if (!current.moved && !travelled(current)) {
     if (current.from === 'tray') emit('show', current.panel)
     return
   }
-  if (inside(canvas.value, current.pointer) && onScoreboard(current.panel)) {
+  if (inside(rects.canvas, pointer) && onScoreboard(current.panel)) {
     if (current.from === 'tray') emit('show', current.panel)
   }
-  else if (inside(canvas.value, current.pointer)) {
+  else if (inside(rects.canvas, pointer)) {
     // Where the drawn box's corner lands is where the panel's corner goes.
-    const rect = canvas.value!.getBoundingClientRect()
+    const rect = rects.canvas!
     const origin = {
-      x: (current.pointer.x - current.grab.x - rect.left) / ratio.value,
-      y: (current.pointer.y - current.grab.y - rect.top) / ratio.value,
+      x: (pointer.x - current.grab.x - rect.left) / ratio.value,
+      y: (pointer.y - current.grab.y - rect.top) / ratio.value,
     }
     emit('place', current.panel, customAt(origin, sizeOf(current.panel), screen))
   }
-  else if (current.from === 'screen' && inside(tray.value?.$el ?? null, current.pointer)) {
+  else if (current.from === 'screen' && inside(rects.tray, pointer)) {
     emit('hide', current.panel)
   }
 }
 onBeforeUnmount(cancel)
 
-/** The panel under the pointer: held on the screen while over it, so it shows where it lands. */
+/** Where the ghost is drawn: under the pointer, held inside the canvas while over it, so it shows where it lands. */
+function ghostAt(current: Drag) {
+  const { width, height } = drawnSize(current.panel)
+  let left = pointer.x - current.grab.x
+  let top = pointer.y - current.grab.y
+  const rect = rects.canvas
+  if (rect && inside(rect, pointer)) {
+    left = Math.min(Math.max(left, rect.left), rect.right - width)
+    top = Math.min(Math.max(top, rect.top), rect.bottom - height)
+  }
+  return `translate3d(${left}px, ${top}px, 0)`
+}
+
+/** The panel under the pointer, while a drag moves. */
 const ghost = computed(() => {
   const current = drag.value
   if (!current?.moved) return null
   const { width, height } = drawnSize(current.panel)
-  let left = current.pointer.x - current.grab.x
-  let top = current.pointer.y - current.grab.y
-  const over = inside(canvas.value, current.pointer)
-  if (over) {
-    const rect = canvas.value!.getBoundingClientRect()
-    left = Math.min(Math.max(left, rect.left), rect.right - width)
-    top = Math.min(Math.max(top, rect.top), rect.bottom - height)
-  }
-  const dropping = !over && current.from === 'screen' && inside(tray.value?.$el ?? null, current.pointer)
-  return { panel: current.panel, over, dropping, style: { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` } }
+  return { panel: current.panel, over: over.value.canvas, dropping: over.value.tray, style: { width: `${width}px`, height: `${height}px`, transform: ghostAt(current) } }
 })
 
 /** Arrow keys move a focused panel by 1 % of the screen (Shift: 5 %). */
@@ -258,7 +289,7 @@ function nudge(panel: OverlayPanel, event: KeyboardEvent) {
     </aside>
 
     <Teleport to="body">
-      <div v-if="ghost" class="pointer-events-none fixed z-50 rounded-sm shadow-lg ring-1 ring-primary" :style="{ ...ghost.style, opacity: ghost.dropping ? effectiveOpacity * 0.6 : effectiveOpacity }">
+      <div v-if="ghost" ref="ghostBox" class="pointer-events-none fixed left-0 top-0 z-50 rounded-sm shadow-lg ring-1 ring-primary" :style="{ ...ghost.style, opacity: ghost.dropping ? effectiveOpacity * 0.6 : effectiveOpacity }">
         <OverlayPanelMock
           :panel="ghost.panel"
           :zoom="zoom(ghost.panel)"

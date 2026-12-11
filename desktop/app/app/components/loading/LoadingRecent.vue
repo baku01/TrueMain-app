@@ -62,7 +62,7 @@ const lane = (game: RecentGame) => (game.position && isChampionPosition(game.pos
               </p>
             </div>
           </div>
-          <p class="mt-2 text-[11px] text-dimmed">{{ playedOn(game) }}</p>
+          <p class="mt-2 text-mini text-dimmed">{{ playedOn(game) }}</p>
         </GameTooltipSurface>
       </template>
     </UTooltip>

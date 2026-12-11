@@ -4,6 +4,7 @@ import type { JevSlot } from '~/utils/jev-build'
 import type { ItemOption } from '~/utils/sources/model'
 import type { Subclass } from '~/utils/jev-classes'
 import { MIN_GAMES, damageKind } from '~/utils/jev-build'
+import { NOUL_YES } from '~/utils/jev-read'
 
 /**
  * LoLTheory's draft rules (blog.loltheory.gg), those the needs model can
@@ -67,9 +68,11 @@ export function dueAt(dues: Resist[], slot: number, held: number[], tags: (id: n
  * limit Mortal Reminder only as a Last Whisper item and Thornmail only with
  * Bramble Vest, so nothing else keeps Morellonomicon and Thornmail, or
  * Chempunk Chainsword and Mortal Reminder, out of one build. An item cuts
- * healing where Jev read so — a yes, its probability past even.
+ * healing where Jev read so — a yes as TypeSafe reads a Noul (`NOUL_YES`):
+ * a probability only past even is Jev unsure, not a second Grievous Wounds
+ * item to keep out.
  */
-const cutsHealing = (id: number, reads: Map<number, ItemRead>) => (reads.get(id)?.antiHeal ?? 0) > 0.5
+const cutsHealing = (id: number, reads: Map<number, ItemRead>) => (reads.get(id)?.antiHeal ?? 0) >= NOUL_YES
 
 /** Whether `id` can join `held` without a second Grievous Wounds item. */
 export const healCutFits = (id: number, held: readonly number[], reads: Map<number, ItemRead>): boolean =>

@@ -4,6 +4,7 @@ import type { DraftState } from '~/types/lcu'
 import type { EnemyCounter } from '~/utils/draft-counters'
 import { enemyCounters } from '~/utils/draft-counters'
 import { activeProvider } from '~/utils/sources'
+import { keepIfSame } from '~/utils/stable'
 
 /**
  * Each enemy's counters on the lane it holds, keyed by the enemy's champion id:
@@ -51,16 +52,19 @@ export function useEnemyCounters(
     }
   }, { immediate: true })
 
-  const unavailable = computed(() => new Set([
+  // The draft is replaced on every client push, the timer's included: the set and the counters
+  // keep their previous value while they read the same, so the counters are not re-ranked, nor
+  // the enemy column re-rendered, every second (`keepIfSame`).
+  const unavailable = computed<Set<number>>(previous => keepIfSame(previous, new Set([
     ...draft.value.allyChampions,
     ...draft.value.enemyChampions,
     ...draft.value.allyBans,
     ...draft.value.enemyBans,
     ...draft.value.myTeam.flatMap(slot => (slot.championId && slot.locked ? [slot.championId] : [])),
-  ]))
+  ])))
 
-  return computed(() => new Map<number, EnemyCounter[]>(asked.value.flatMap(({ championId, key }) => {
+  return computed<Map<number, EnemyCounter[]>>(previous => keepIfSame(previous, new Map(asked.value.flatMap(({ championId, key }) => {
     const answer = answers.value[key]
-    return answer ? [[championId, enemyCounters(answer.matchups, unavailable.value)]] : []
-  })))
+    return answer ? [[championId, enemyCounters(answer.matchups, unavailable.value)] as const] : []
+  }))))
 }

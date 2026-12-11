@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { BuildOptions } from '~/utils/sources/model'
-import { SOURCE_SPREAD, combineOptions, combineRows, effectiveGames, poolLists, poolMeasure, sameGames, weightOf } from '~/utils/sources/combined'
+import { SOURCE_SPREAD, combineOptions, effectiveGames, poolLists, poolMeasure, weightOf } from '~/utils/sources/combined'
+import { combineRows } from '~/utils/sources/combined-rows'
+import { sameGames } from '~/utils/sources/combined-scale'
 import { filterAnswersByPatch, normalizePatch, readPooledDirectoryRows, visibleDirectoryRows } from '~/utils/sources/directory'
 
 const m = (games: number, winRate: number, pickRate = 0) => ({ games, winRate, pickRate })

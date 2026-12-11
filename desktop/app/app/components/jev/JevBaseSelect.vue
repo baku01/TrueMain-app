@@ -30,7 +30,7 @@ const stale = computed(() => props.answered && props.answered.key !== selected.v
         v-for="base in offered"
         :key="base.key"
         type="button"
-        class="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset transition-colors"
+        class="flex items-center gap-1 rounded-full px-2.5 py-1 text-mini font-semibold ring-1 ring-inset transition-colors"
         :class="selected === base.key ? 'bg-primary/15 text-primary ring-primary/50' : 'text-muted ring-default hover:text-highlighted'"
         :aria-pressed="selected === base.key"
         @click="selected = base.key"
@@ -40,7 +40,7 @@ const stale = computed(() => props.answered && props.answered.key !== selected.v
       </button>
       <UIcon v-if="pending" name="i-lucide-loader-circle" class="size-3.5 animate-spin text-dimmed" :aria-label="t('jevbase.reading')" />
     </div>
-    <div v-if="stale" class="flex flex-wrap items-center gap-2 text-[11px] text-dimmed">
+    <div v-if="stale" class="flex flex-wrap items-center gap-2 text-mini text-dimmed">
       <span>{{ t('jevbase.askAgain', { base: label(stale) }) }}</span>
       <UButton icon="i-tabler-chess-knight" :label="t('jev.card.again')" size="xs" color="primary" variant="soft" @click="emit('ask')" />
     </div>

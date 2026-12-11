@@ -67,7 +67,7 @@ const LEVEL_COLOR: Record<number, string> = { 1: 'text-error', 2: 'text-warning'
         <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2">
             <span class="text-sm font-semibold text-highlighted">{{ championOf(matchup) ? nameOf(championOf(matchup)!) : matchup.champion }}</span>
-            <span class="text-[11px] font-bold uppercase tracking-wider" :class="LEVEL_COLOR[matchup.level] ?? 'text-muted'">{{ t(`guides.level.${matchup.level}`) }}</span>
+            <span class="text-mini font-bold uppercase tracking-wider" :class="LEVEL_COLOR[matchup.level] ?? 'text-muted'">{{ t(`guides.level.${matchup.level}`) }}</span>
           </div>
           <p v-if="matchup.note" class="mt-1 whitespace-pre-line text-xs leading-relaxed text-toned">{{ matchup.note }}</p>
         </div>

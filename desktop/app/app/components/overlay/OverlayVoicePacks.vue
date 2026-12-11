@@ -116,7 +116,7 @@ const byline = (pack: VoicePack) => [pack.author && t('tips.voice.by', { author:
         </div>
         <details v-if="row.missing.length" class="mt-1.5 pl-7 text-xs">
           <summary class="cursor-pointer text-muted">{{ t('tips.voice.missing', { count: row.missing.length }) }}</summary>
-          <p class="mt-1 font-mono text-[11px] leading-relaxed break-words text-dimmed">{{ row.missing.join(', ') }}</p>
+          <p class="mt-1 font-mono text-mini leading-relaxed break-words text-dimmed">{{ row.missing.join(', ') }}</p>
         </details>
       </li>
     </ul>

@@ -65,7 +65,7 @@ const shareOf = (map: Map<number, { pickRate: number }> | undefined, id: number)
         <GameTooltipPerkIcon :perk="tree.perks[option.page.primaryKeystoneId] ?? null" :width="30" :height="30" class="size-[30px] shrink-0 rounded-full" />
         <span class="min-w-0 leading-tight">
           <span class="inline-block rounded px-1 text-[12px] font-bold tabular-nums" :class="chip(option.winRate)">{{ percent(option.winRate) }}</span>
-          <span class="block truncate text-[10px] tabular-nums text-dimmed" :title="t('panel.games', { games: compact.format(option.games) })">{{ compact.format(option.games) }}</span>
+          <span class="block truncate text-2xs tabular-nums text-dimmed" :title="t('panel.games', { games: compact.format(option.games) })">{{ compact.format(option.games) }}</span>
         </span>
       </button>
     </div>
@@ -82,7 +82,7 @@ const shareOf = (map: Map<number, { pickRate: number }> | undefined, id: number)
         <div v-for="(row, index) in primary.subRows" :key="index" class="flex justify-center gap-2">
           <div v-for="id in row" :key="id" class="flex w-9 flex-col items-center gap-0.5">
             <GameTooltipPerkIcon :perk="tree.perks[id] ?? null" :width="30" :height="30" class="rune size-[30px] rounded-full" :class="taken.has(id) ? 'tm-rune-on' : 'tm-rune-off'" />
-            <span v-if="shares" class="text-[10px] leading-3 tabular-nums" :class="taken.has(id) ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ shareOf(shares.primary, id) }}</span>
+            <span v-if="shares" class="text-2xs leading-3 tabular-nums" :class="taken.has(id) ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ shareOf(shares.primary, id) }}</span>
           </div>
         </div>
       </div>
@@ -96,7 +96,7 @@ const shareOf = (map: Map<number, { pickRate: number }> | undefined, id: number)
           <div v-for="(row, index) in secondary.subRows" :key="index" class="flex justify-center gap-1.5">
             <div v-for="id in row" :key="id" class="flex w-8 flex-col items-center gap-0.5">
               <GameTooltipPerkIcon :perk="tree.perks[id] ?? null" :width="26" :height="26" class="rune size-[26px] rounded-full" :class="taken.has(id) ? 'tm-rune-on' : 'tm-rune-off'" />
-              <span v-if="shares" class="text-[10px] leading-3 tabular-nums" :class="taken.has(id) ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ shareOf(shares.secondary, id) }}</span>
+              <span v-if="shares" class="text-2xs leading-3 tabular-nums" :class="taken.has(id) ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ shareOf(shares.secondary, id) }}</span>
             </div>
           </div>
         </template>
@@ -104,7 +104,7 @@ const shareOf = (map: Map<number, { pickRate: number }> | undefined, id: number)
         <div v-for="(row, index) in tree.shardSlots" :key="`shard-${index}`" class="flex justify-center gap-1.5" :style="{ '--rune': 'var(--ui-primary)' }">
           <div v-for="id in row" :key="id" class="flex w-8 flex-col items-center gap-0.5">
             <GameTooltipPerkIcon :perk="tree.perks[id] ?? null" :width="20" :height="20" class="rune size-5 rounded-full" :class="shardTaken(index, id) ? 'tm-rune-on' : 'tm-rune-off'" />
-            <span v-if="shares" class="text-[10px] leading-3 tabular-nums" :class="shardTaken(index, id) ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ shareOf(shares.shards[index], id) }}</span>
+            <span v-if="shares" class="text-2xs leading-3 tabular-nums" :class="shardTaken(index, id) ? 'font-semibold text-highlighted' : 'text-dimmed'">{{ shareOf(shares.shards[index], id) }}</span>
           </div>
         </div>
       </div>

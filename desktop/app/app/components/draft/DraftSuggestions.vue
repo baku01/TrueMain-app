@@ -18,8 +18,7 @@ import { damageNote } from '~/utils/draft-damage'
  * the lane); off, every champion played on the lane. Bans: the threats to the
  * pick the player declared, else to their pool; never a champion an ally
  * hovers or locks. The bans keep the endpoint's order; the picks are
- * re-ranked by the player's suggestion weights (`DraftWeightsControl`), or
- * by Jev once asked.
+ * re-ranked by the balanced score (`useSuggestionWeights`), or by Jev once asked.
  */
 const props = defineProps<{
   mode: 'pick' | 'ban'
@@ -50,7 +49,6 @@ const { writable, taken, allyHovering, pickable, bannable } = useChampSelectActi
 const { entryOf, status: tierListStatus } = useTierList()
 const { profileOf } = useDamageProfiles()
 const { games } = usePlayerRecord()
-const { settings: weights, setMinMastery } = useSuggestionWeights()
 
 /** What each pick does to our damage mix, when it answers a one-sided team (#1907). Never part of the order, never on a ban. */
 const notes = computed(() => {
@@ -72,7 +70,6 @@ const comforts = computed(() => {
 })
 
 const search = ref('')
-const hovered = ref<number | null>(null)
 
 /**
  * The suggestions still possible now: an answer is for the draft it was asked
@@ -116,9 +113,6 @@ const others = computed(() => {
     .slice(0, 12)
 })
 
-/** The card in focus: the hovered one, else the best. */
-const focused = computed(() => hovered.value ?? shown.value[0]?.championId ?? null)
-
 /**
  * Why the podium is empty. The pool is filtered through the tier list, so
  * without it nothing is ranked — that is a load to wait for, not a search
@@ -131,7 +125,6 @@ const empty = computed(() => {
   if (props.pending) return { icon: 'i-lucide-loader-circle', text: props.mode === 'ban' ? t('draft.sugg.rankingBans') : t('draft.sugg.rankingPicks'), action: null, actionLabel: null }
   if (props.mode === 'ban') return { icon: 'i-lucide-search-x', text: t('draft.sugg.noBan'), action: search.value.trim() ? () => (search.value = '') : null, actionLabel: search.value.trim() ? t('draft.sugg.clearSearch') : null }
   if (search.value.trim()) return { icon: 'i-lucide-search-x', text: t('draft.sugg.noMatch'), action: () => (search.value = ''), actionLabel: t('draft.sugg.clearSearch') }
-  if (weights.value.minMastery > 0 && props.weighted) return { icon: 'i-lucide-filter-x', text: t('draft.weights.noneClear', { floor: weights.value.minMastery }), action: () => setMinMastery(0), actionLabel: t('draft.sugg.clearMastery') }
   if (myPool.value && props.hasPool) return { icon: 'i-lucide-search-x', text: t('draft.sugg.noPoolOnLane'), action: () => (myPool.value = false), actionLabel: t('draft.sugg.showAllLane') }
   return { icon: 'i-lucide-search-x', text: t('draft.sugg.noneOnLane'), action: null, actionLabel: null }
 })
@@ -146,7 +139,7 @@ const cards = computed(() => shown.value)
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
           <h2 class="font-display text-lg font-bold tracking-tight text-highlighted">{{ mode === 'ban' ? t('draft.sugg.yourBan') : t('draft.sugg.yourPick') }}</h2>
-          <span v-if="shown.length" class="rounded-full bg-accented/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-muted">{{ shown.length }}</span>
+          <span v-if="shown.length" class="rounded-full bg-accented/70 px-1.5 py-0.5 text-2xs font-semibold tabular-nums text-muted">{{ shown.length }}</span>
         </div>
         <p class="text-xs text-muted">
           <UTooltip v-if="targetLabel" :text="t('draft.sugg.neverAlly')"><span>{{ targetLabel }}</span></UTooltip>
@@ -155,7 +148,6 @@ const cards = computed(() => shown.value)
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
         <slot name="tools" />
-        <DraftWeightsControl v-if="mode === 'pick' && weighted" />
         <UIcon v-if="pending" name="i-lucide-loader-circle" class="size-4 animate-spin text-dimmed" />
         <UTooltip v-if="mode === 'pick'" :text="hasPool ? t('draft.sugg.poolTen') : t('draft.sugg.poolNeedsClient')">
           <USwitch :model-value="myPool && hasPool" :label="t('draft.sugg.myPool')" size="sm" :disabled="!hasPool" :ui="{ label: 'stat-label' }" @update:model-value="myPool = $event" />
@@ -180,15 +172,16 @@ const cards = computed(() => shown.value)
     </p>
 
     <template v-if="shown.length || others.length">
-      <ol v-if="cards.length" class="grid grid-cols-2 gap-2.5 @lg:grid-cols-3 @5xl:grid-cols-4" @mouseleave="hovered = null">
-        <li v-for="(item, index) in cards" :key="item.championId" class="relative" @mouseenter="hovered = item.championId">
+      <!-- The card in focus is ringed by CSS (the style below), never by a hovered id held here: one would re-render every card on each hover. -->
+      <ol v-if="cards.length" class="suggestion-grid grid grid-cols-2 gap-2.5 @lg:grid-cols-3 @5xl:grid-cols-4">
+        <li v-for="(item, index) in cards" :key="item.championId" class="relative">
           <DraftSuggestionCard
+            class="suggestion-card"
             :champion-id="item.championId"
             :reasons="item.reasons"
             :thin="item.thin"
             :position="position"
             :entry="entryOf(item.championId, position)"
-            :focused="focused === item.championId"
             :rank="index + 1"
             :jev="jevScores?.get(item.championId) ?? null"
             :weighted="weighted?.get(item.championId) ?? null"
@@ -200,7 +193,6 @@ const cards = computed(() => shown.value)
               type="button"
               class="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
               :aria-label="t('draft.sugg.buildFor', { name: nameOf(item.championId) })"
-              @focus="hovered = item.championId"
               @click="emit('preview', item.championId)"
             />
             <template #action>
@@ -229,3 +221,15 @@ const cards = computed(() => shown.value)
     </div>
   </section>
 </template>
+
+<style scoped>
+/*
+ * The card in focus, ringed: the one under the pointer or holding the keyboard's focus, else —
+ * the pointer and the focus elsewhere — the best. Higher than the card's own `ring-1`, so it
+ * takes its box shadow, the card's transition easing the move.
+ */
+.suggestion-grid > li:is(:hover, :focus-within) > .suggestion-card,
+.suggestion-grid:not(:hover, :focus-within) > li:first-child > .suggestion-card {
+  box-shadow: 0 0 0 2px var(--ui-primary), 0 12px 40px -16px var(--ui-primary);
+}
+</style>

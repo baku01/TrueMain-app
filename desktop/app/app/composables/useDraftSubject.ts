@@ -2,6 +2,7 @@ import type { CompositionSlot } from '~/types/build'
 import type { EnemyLane } from '~/types/draft'
 import type { DraftState } from '~/types/lcu'
 import type { BuildSubject } from '~/composables/useDraftBuild'
+import { keepIfSame } from '~/utils/stable'
 
 /** A champion clicked on the board to read its build. */
 export interface ViewedPick {
@@ -25,17 +26,22 @@ export function useDraftSubject(
   viewed: Ref<ViewedPick | null>,
   previewed: Ref<number | null>,
 ) {
+  // Every value here keeps its previous one while it reads the same (`keepIfSame`): the draft is
+  // replaced on every client push, the timer's included, and the build, the header and the
+  // suggestions read from them.
+
   /** Locked picks of our side, on their lanes. */
-  const allyPicks = computed<CompositionSlot[]>(() => draft.value.myTeam
+  const allyPicks = computed<CompositionSlot[]>(previous => keepIfSame(previous, draft.value.myTeam
     .filter(slot => slot.locked && slot.championId !== null && slot.position)
-    .map(slot => ({ championId: slot.championId!, position: slot.position })))
+    .map(slot => ({ championId: slot.championId!, position: slot.position }))))
 
   /** Their picks, on the lanes the guesser (and the user's corrections) put them. */
-  const enemyPicks = computed<CompositionSlot[]>(() => enemyLanes.value
+  const enemyPicks = computed<CompositionSlot[]>(previous => keepIfSame(previous, enemyLanes.value
     .filter(lane => draft.value.enemyChampions.includes(lane.championId))
-    .map(lane => ({ championId: lane.championId, position: lane.position })))
+    .map(lane => ({ championId: lane.championId, position: lane.position }))))
 
-  const subject = computed<BuildSubject | null>(() => {
+  const subject = computed<BuildSubject | null>(previous => keepIfSame(previous, readSubject()))
+  function readSubject(): BuildSubject | null {
     const target = viewed.value
     if (target) {
       const own = target.team === 'ally' ? allyPicks.value : enemyPicks.value
@@ -63,13 +69,14 @@ export function useDraftSubject(
         enemies: enemyPicks.value,
       },
     }
-  })
+  }
 
   /** The clicked champion while its build is the one on screen; null when the build is ours. */
   const shownView = computed(() => (viewed.value && subject.value?.championId === viewed.value.championId ? viewed.value : null))
 
   /** The champion the build is for, and the one it faces on its lane. */
-  const duel = computed(() => {
+  const duel = computed((previous?: ReturnType<typeof readDuel>) => keepIfSame(previous, readDuel()))
+  function readDuel() {
     const current = subject.value
     if (!current) {
       // No pick of ours yet: the lane is still ours, and whoever already stands on it is who we will face.
@@ -80,7 +87,7 @@ export function useDraftSubject(
     const position = current.request.position
     const opponentId = current.request.enemies.find(pick => pick.position === position)?.championId ?? null
     return { championId: current.championId, opponentId, position }
-  })
+  }
 
   return { subject, shownView, duel }
 }

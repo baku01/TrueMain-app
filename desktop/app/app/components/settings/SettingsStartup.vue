@@ -16,7 +16,7 @@ onMounted(load)
     <header class="space-y-1">
       <div class="flex items-center gap-2">
         <UIcon name="i-lucide-power" class="size-5 text-primary" />
-        <h2 class="text-sm font-semibold text-highlighted">{{ t('startup.title') }}</h2>
+        <h3 class="text-sm font-semibold text-highlighted">{{ t('startup.title') }}</h3>
       </div>
       <p class="text-xs text-muted">{{ t('startup.description') }}</p>
     </header>

@@ -34,7 +34,7 @@ const top = (level: SkillLevel) => level.skills.reduce((best, skill, index) => (
           <td v-for="(skill, index) in level.skills" :key="index" class="rounded-lg py-1.5" :class="skill && index === top(level) ? 'bg-primary/15 ring-1 ring-inset ring-primary/40' : 'bg-accented/25'">
             <template v-if="skill">
               <span class="block font-semibold tabular-nums text-highlighted">{{ formatPercentage(skill.pickRate, 1) }}</span>
-              <span class="block text-[10px] tabular-nums text-dimmed">{{ formatPercentage(skill.winRate, 1) }} · {{ skill.games.toLocaleString() }}</span>
+              <span class="block text-2xs tabular-nums text-dimmed">{{ formatPercentage(skill.winRate, 1) }} · {{ skill.games.toLocaleString() }}</span>
             </template>
             <span v-else class="text-dimmed">—</span>
           </td>

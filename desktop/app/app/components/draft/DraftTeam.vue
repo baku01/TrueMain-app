@@ -172,7 +172,7 @@ function label(row: TeamRow) {
                 @click.stop="emit('preview', counter.championId)"
               >
                 <img v-if="portraitOf(counter.championId)" :src="portraitOf(counter.championId)!" :alt="nameOf(counter.championId)" class="img-skeleton size-5 rounded ring-1 ring-white/20">
-                <span class="text-[11px] font-bold leading-none tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
+                <span class="text-mini font-bold leading-none tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
               </button>
             </div>
           </div>
@@ -262,7 +262,7 @@ function label(row: TeamRow) {
       <!-- Who beats this enemy on its lane, best first, its win rate under each. -->
       <div v-if="counters" class="flex h-[38px] w-full flex-col items-center gap-0.5">
         <template v-if="countersOf(row).length">
-          <span class="stat-label text-[9px]!">{{ t('draft.counters.label') }}</span>
+          <span class="stat-label text-3xs!">{{ t('draft.counters.label') }}</span>
           <div class="flex gap-1">
             <div
               v-for="counter in countersOf(row)"
@@ -271,7 +271,7 @@ function label(row: TeamRow) {
               :title="counterTip(counter, row.championId!)"
             >
               <img v-if="portraitOf(counter.championId)" :src="portraitOf(counter.championId)!" :alt="nameOf(counter.championId)" class="img-skeleton size-5 rounded ring-1 ring-ink-950">
-              <span class="text-[9px] font-semibold tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
+              <span class="text-3xs font-semibold tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
             </div>
           </div>
         </template>

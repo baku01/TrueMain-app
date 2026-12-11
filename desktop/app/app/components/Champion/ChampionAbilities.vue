@@ -79,7 +79,7 @@ const iconOf = (key: string) => championStatic(props.championId)?.championSpells
             <span class="relative shrink-0">
               <img v-if="iconOf(entry.key)" :src="iconOf(entry.key)!" :alt="entry.name" width="36" height="36" class="size-9 rounded-lg ring-1 ring-default">
               <span v-else class="block size-9 rounded-lg bg-accented" />
-              <span class="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded bg-default text-[10px] font-extrabold" :class="COLORS[entry.key]">{{ entry.key }}</span>
+              <span class="absolute -bottom-1 -right-1 grid size-5 place-items-center rounded bg-default text-2xs font-extrabold" :class="COLORS[entry.key]">{{ entry.key }}</span>
             </span>
             <span class="min-w-0">
               <span class="block truncate text-sm font-semibold text-highlighted">{{ entry.name }}</span>

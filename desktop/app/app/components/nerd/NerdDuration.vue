@@ -125,7 +125,7 @@ function leave() {
     <div :ref="el => (tip.box.value = el as HTMLElement)" class="relative p-4 pl-12">
       <!-- The win rate over the minutes. -->
       <div class="relative h-64" @pointermove="track" @pointerleave="leave">
-        <span v-for="tick in [0, 0.25, 0.5, 0.75, 1]" :key="tick" class="absolute -left-10 w-8 -translate-y-1/2 text-right text-[10px] tabular-nums text-dimmed" :style="{ top: `${y(tick)}%` }">{{ f.percent(tick, 0) }}</span>
+        <span v-for="tick in [0, 0.25, 0.5, 0.75, 1]" :key="tick" class="absolute -left-10 w-8 -translate-y-1/2 text-right text-2xs tabular-nums text-dimmed" :style="{ top: `${y(tick)}%` }">{{ f.percent(tick, 0) }}</span>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full overflow-visible" role="img" :aria-label="t('nerd.duration.curveLabel')">
           <line v-for="tick in [0, 25, 75, 100]" :key="tick" x1="0" x2="100" :y1="tick" :y2="tick" class="stroke-[var(--ui-border)]" vector-effect="non-scaling-stroke" />
           <line x1="0" x2="100" y1="50" y2="50" class="stroke-[var(--ui-border-accented)]" vector-effect="non-scaling-stroke" />
@@ -137,7 +137,7 @@ function leave() {
         <template v-for="bin in binPoints" :key="bin.from">
           <span class="pointer-events-none absolute w-px -translate-x-1/2 bg-(--ui-text-muted)" :style="{ left: `${x(bin.at)}%`, top: `${y(bin.high)}%`, height: `${(bin.high - bin.low) * 100}%` }" />
           <span class="pointer-events-none absolute size-2.5 -translate-1/2 rounded-full bg-(--ui-text-highlighted) ring-2 ring-(--tm-pane)" :style="{ left: `${x(bin.at)}%`, top: `${y(bin.rate)}%` }" />
-          <span class="pointer-events-none absolute -translate-x-1/2 translate-y-2 whitespace-nowrap text-[10px] tabular-nums text-muted" :style="{ left: `${x(bin.at)}%`, top: `${y(bin.low)}%` }">{{ f.percent(bin.rate, 0) }} · {{ bin.games }}</span>
+          <span class="pointer-events-none absolute -translate-x-1/2 translate-y-2 whitespace-nowrap text-2xs tabular-nums text-muted" :style="{ left: `${x(bin.at)}%`, top: `${y(bin.low)}%` }">{{ f.percent(bin.rate, 0) }} · {{ bin.games }}</span>
         </template>
       </div>
 
@@ -149,9 +149,9 @@ function leave() {
         </div>
       </div>
       <div class="relative mt-1 h-4">
-        <span v-for="tick in xTicks" :key="tick" class="absolute -translate-x-1/2 text-[10px] tabular-nums text-dimmed" :style="{ left: `${x(tick)}%` }">{{ tick }}′</span>
+        <span v-for="tick in xTicks" :key="tick" class="absolute -translate-x-1/2 text-2xs tabular-nums text-dimmed" :style="{ left: `${x(tick)}%` }">{{ tick }}′</span>
       </div>
-      <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted">
+      <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-mini text-muted">
         <span class="flex items-center gap-1.5"><span class="h-0.5 w-3 rounded-full bg-(--nerd-win)" />{{ t('nerd.duration.curve') }}</span>
         <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-(--ui-text-highlighted)" />{{ t('nerd.duration.bins') }}</span>
         <span class="flex items-center gap-1.5"><span class="size-2 rounded-sm bg-(--nerd-win)" />{{ t('nerd.wins') }}</span>

@@ -112,10 +112,10 @@ function showRow(event: MouseEvent | FocusEvent, entry: MetricAssociation) {
       </tbody>
     </table>
     <NerdTip :tip="tip.tip.value" />
-    <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-dimmed">
+    <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-mini text-dimmed">
       <span v-for="(icon, timing) in TIMING_ICONS" :key="timing" class="flex items-center gap-1"><UIcon :name="icon" class="size-3.5" />{{ t(`nerd.timing.${timing}`) }}</span>
     </div>
-    <p class="mt-2 text-[11px] leading-relaxed text-dimmed">{{ t('nerd.drivers.hint') }}</p>
+    <p class="mt-2 text-mini leading-relaxed text-dimmed">{{ t('nerd.drivers.hint') }}</p>
   </div>
 </template>
 

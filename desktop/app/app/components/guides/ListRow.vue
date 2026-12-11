@@ -47,7 +47,7 @@ const CRESTS = new Set(['iron', 'bronze', 'silver', 'gold', 'platinum', 'emerald
         <span v-if="champion" class="font-medium text-toned">{{ champion }}</span>
         <span v-if="guide.author" class="truncate">{{ t('guides.by', { author: guide.author }) }}</span>
         <span v-if="updated" class="flex items-center gap-1 text-dimmed"><UIcon name="i-lucide-clock-3" class="size-3" />{{ updated }}</span>
-        <span v-for="tag in guide.tags" :key="tag" class="rounded bg-primary/10 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-primary ring-1 ring-primary/20">{{ tag }}</span>
+        <span v-for="tag in guide.tags" :key="tag" class="rounded bg-primary/10 px-1.5 py-px text-2xs font-semibold uppercase tracking-wide text-primary ring-1 ring-primary/20">{{ tag }}</span>
       </span>
     </span>
 

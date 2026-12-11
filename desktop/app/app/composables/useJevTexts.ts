@@ -54,6 +54,8 @@ export function useJevTexts() {
   }
 
   const champion = (id: number): ChampionStaticData | null => champions.value[id] ?? null
+  /** Whether the patch's items, spells and runes all came in English (`load`): an ask without them is not Jev's to read. */
+  const loaded = computed(() => !!patch.value && loadedFor.value === patch.value)
 
-  return { items, summoners, runeTree, champion, load, loadChampions }
+  return { items, summoners, runeTree, champion, loaded, load, loadChampions }
 }

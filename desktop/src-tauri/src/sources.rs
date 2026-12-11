@@ -7,34 +7,51 @@
 //! base and a path of plain segments, or one of op.gg's `lol_*` tools; never
 //! a URL the webview makes up.
 //!
-//! Answers are kept for two hours: they move with a patch, and a page flicked
-//! back and forth must not ask twice for the same thing. They are kept as the
-//! text that came, at most `CACHE_BYTES` of it, and handed to the webview as
-//! that text (`RawValue`) — never held or re-encoded as a tree of values.
+//! Answers are kept for twenty minutes (`TTL`): they move with a patch, and a
+//! page flicked back and forth must not ask twice for the same thing; the same
+//! read asked by two windows at once goes out once. They are kept as the text
+//! that came, at most `CACHE_BYTES` of it, and handed to the webview as that
+//! text (`RawValue`) — never held or re-encoded as a tree of values.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use serde_json::value::RawValue;
-use std::time::{Duration, Instant};
+use tokio::sync::OnceCell;
+
+use crate::sync::MutexExt;
 
 /// How long an answer is kept. Short enough that a source publishing a new
 /// patch (Blitz and op.gg switch over during the day) shows within the
 /// session, long enough that moving between pages does not ask again.
 const TTL: Duration = Duration::from_secs(20 * 60);
 const TIMEOUT: Duration = Duration::from_secs(30);
+/// A source that does not even accept the connection in this long is down;
+/// the page says so rather than waiting out `TIMEOUT`.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const OPGG_MCP: &str = "https://mcp-api.op.gg/mcp";
 
 /// What the cache holds at most; the oldest answers go first past it.
 const CACHE_BYTES: usize = 32 * 1024 * 1024;
 
-static CACHE: LazyLock<Mutex<HashMap<String, (Instant, Arc<str>)>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+/// An answer, as the JSON text that came: op.gg's text answers are kept as
+/// a JSON string.
+type Answer = Result<Arc<RawValue>, String>;
+/// When each answer came, by the read it answers.
+type Cache = HashMap<String, (Instant, Arc<RawValue>)>;
+/// The reads on their way, each shared by everyone who asks it meanwhile.
+type InFlight = HashMap<String, Arc<OnceCell<Answer>>>;
+
+static CACHE: LazyLock<Mutex<Cache>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static IN_FLIGHT: LazyLock<Mutex<InFlight>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// One client for every read: its connections and TLS sessions are reused.
 static CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(|| {
     reqwest::Client::builder()
         .timeout(TIMEOUT)
+        .connect_timeout(CONNECT_TIMEOUT)
         .user_agent(concat!("TrueMain-Desktop/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|error| error.to_string())
@@ -105,25 +122,25 @@ fn url(source: &str, path: &str) -> Result<String, String> {
 /// that reloads shows what they picked, never a cached older patch.
 #[tauri::command]
 pub fn clear_source_cache() -> Result<(), String> {
-    CACHE.lock().map_err(|e| e.to_string())?.clear();
+    CACHE.lock_or_recover().clear();
     Ok(())
 }
 
-fn cached(key: &str) -> Result<Option<Arc<str>>, String> {
-    let cache = CACHE.lock().map_err(|e| e.to_string())?;
-    Ok(cache
+fn cached(key: &str) -> Option<Arc<RawValue>> {
+    CACHE
+        .lock_or_recover()
         .get(key)
         .filter(|(at, _)| at.elapsed() < TTL)
-        .map(|(_, text)| Arc::clone(text)))
+        .map(|(_, raw)| Arc::clone(raw))
 }
 
-/// Keep `text` under `key`, dropping what expired, then the oldest answers
+/// Keep `raw` under `key`, dropping what expired, then the oldest answers
 /// while the whole is past `CACHE_BYTES`.
-fn keep(key: String, text: Arc<str>) -> Result<(), String> {
-    let mut cache = CACHE.lock().map_err(|e| e.to_string())?;
+fn keep(key: String, raw: Arc<RawValue>) {
+    let mut cache = CACHE.lock_or_recover();
     cache.retain(|_, (at, _)| at.elapsed() < TTL);
-    cache.insert(key, (Instant::now(), text));
-    let mut total: usize = cache.values().map(|(_, text)| text.len()).sum();
+    cache.insert(key, (Instant::now(), raw));
+    let mut total: usize = cache.values().map(|(_, raw)| raw.get().len()).sum();
     while total > CACHE_BYTES {
         let Some(oldest) = cache
             .iter()
@@ -132,11 +149,42 @@ fn keep(key: String, text: Arc<str>) -> Result<(), String> {
         else {
             break;
         };
-        if let Some((_, text)) = cache.remove(&oldest) {
-            total -= text.len();
+        if let Some((_, raw)) = cache.remove(&oldest) {
+            total -= raw.get().len();
         }
     }
-    Ok(())
+}
+
+/// The kept answer to `key`, else `fetch`'s — one `fetch` for everyone who
+/// asks `key` while it is on its way. A failure is not kept: the next ask
+/// tries again.
+async fn read_once<F, Fut>(key: String, fetch: F) -> Answer
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Answer>,
+{
+    if let Some(raw) = cached(&key) {
+        return Ok(raw);
+    }
+    let cell = Arc::clone(IN_FLIGHT.lock_or_recover().entry(key.clone()).or_default());
+    let answer = cell
+        .get_or_init(|| async {
+            let answer = fetch().await;
+            if let Ok(raw) = &answer {
+                keep(key.clone(), Arc::clone(raw));
+            }
+            answer
+        })
+        .await
+        .clone();
+    let mut in_flight = IN_FLIGHT.lock_or_recover();
+    if in_flight
+        .get(&key)
+        .is_some_and(|kept| Arc::ptr_eq(kept, &cell))
+    {
+        in_flight.remove(&key);
+    }
+    answer
 }
 
 fn client() -> Result<reqwest::Client, String> {
@@ -152,28 +200,76 @@ pub async fn source_get(
 ) -> Result<Box<RawValue>, String> {
     let url = url(&source, &path)?;
     let key = format!("{url} {query:?}");
-    if let Some(text) = cached(&key)? {
-        return RawValue::from_string(text.to_string()).map_err(|error| error.to_string());
-    }
-    let text = client()?
+    let raw = read_once(key, || async move {
+        let text = client()?
+            .get(url)
+            .query(&query)
+            .send()
+            .await
+            .and_then(|response| response.error_for_status())
+            .map_err(|error| format!("{source} answered {error}"))?
+            .text()
+            .await
+            .map_err(|error| error.to_string())?;
+        let value = if source == "tencent" {
+            script_object(&text)
+        } else if source == "championmastery" || source == "opggweb" {
+            serde_json::value::to_raw_value(&text).map_err(|error| error.to_string())
+        } else {
+            RawValue::from_string(text).map_err(|error| error.to_string())
+        }?;
+        Ok(Arc::from(value))
+    })
+    .await?;
+    // A copy of text already checked: no second parse on a kept answer.
+    Ok(raw.as_ref().to_owned())
+}
+
+/// One page of a source read as text and reduced by `reduce`, kept — for the
+/// cache's twenty minutes, like any read — as what it makes, never as the
+/// page (`championmastery.rs`).
+pub(crate) async fn read_page<R>(
+    source: &str,
+    path: &str,
+    query: Vec<(String, String)>,
+    reduce: R,
+) -> Answer
+where
+    R: FnOnce(String) -> Answer,
+{
+    let url = url(source, path)?;
+    let key = format!("{url} {query:?} reduced");
+    read_once(key, || async move {
+        let text = client()?
+            .get(url)
+            .query(&query)
+            .send()
+            .await
+            .and_then(|response| response.error_for_status())
+            .map_err(|error| format!("{source} answered {error}"))?
+            .text()
+            .await
+            .map_err(|error| error.to_string())?;
+        reduce(text)
+    })
+    .await
+}
+
+/// One read of Blitz's `lol` base as the bytes that came, past the cache: for
+/// the answers the shell reduces itself and keeps as what they make
+/// (`blitz_history.rs`), which would only churn `CACHE_BYTES` here.
+pub(crate) async fn fetch_bytes_lol(path: String) -> Result<Vec<u8>, String> {
+    let url = url("lol", &path)?;
+    let bytes = client()?
         .get(url)
-        .query(&query)
         .send()
         .await
         .and_then(|response| response.error_for_status())
-        .map_err(|error| format!("{source} answered {error}"))?
-        .text()
+        .map_err(|error| format!("lol answered {error}"))?
+        .bytes()
         .await
         .map_err(|error| error.to_string())?;
-    let value = if source == "tencent" {
-        script_object(&text)
-    } else if source == "championmastery" || source == "opggweb" {
-        serde_json::value::to_raw_value(&text).map_err(|error| error.to_string())
-    } else {
-        RawValue::from_string(text).map_err(|error| error.to_string())
-    }?;
-    keep(key, Arc::from(value.get()))?;
-    Ok(value)
+    Ok(bytes.to_vec())
 }
 
 /// The object a script assigns (`var CHAMPION_DETAIL_103={…};/* … */`):
@@ -223,29 +319,31 @@ pub async fn opgg_call(tool: String, arguments: serde_json::Value) -> Result<Str
         return Err(format!("{tool} is not an op.gg League tool"));
     }
     let key = format!("opgg {tool} {arguments}");
-    if let Some(text) = cached(&key)? {
-        return Ok(text.to_string());
-    }
-    let request = serde_json::json!({
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": { "name": tool, "arguments": arguments },
-    });
-    let body = client()?
-        .post(OPGG_MCP)
-        .header("Accept", "application/json, text/event-stream")
-        .json(&request)
-        .send()
-        .await
-        .and_then(|response| response.error_for_status())
-        .map_err(|error| format!("op.gg answered {error}"))?
-        .text()
-        .await
-        .map_err(|error| error.to_string())?;
-    let text = opgg_text(&body)?;
-    keep(key, Arc::from(text.as_str()))?;
-    Ok(text)
+    let raw = read_once(key, || async move {
+        let request = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": tool, "arguments": arguments },
+        });
+        let body = client()?
+            .post(OPGG_MCP)
+            .header("Accept", "application/json, text/event-stream")
+            .json(&request)
+            .send()
+            .await
+            .and_then(|response| response.error_for_status())
+            .map_err(|error| format!("op.gg answered {error}"))?
+            .text()
+            .await
+            .map_err(|error| error.to_string())?;
+        let text = opgg_text(&body)?;
+        serde_json::value::to_raw_value(&text)
+            .map(Arc::from)
+            .map_err(|error| error.to_string())
+    })
+    .await?;
+    serde_json::from_str(raw.get()).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -254,11 +352,49 @@ mod tests {
 
     #[test]
     fn the_cache_lets_the_oldest_answers_go_past_its_size() {
-        let big: Arc<str> = Arc::from("x".repeat(CACHE_BYTES / 2 + 1));
-        keep("evict-test first".into(), Arc::clone(&big)).unwrap();
-        keep("evict-test second".into(), Arc::clone(&big)).unwrap();
-        assert!(cached("evict-test first").unwrap().is_none());
-        assert!(cached("evict-test second").unwrap().is_some());
+        let big: Arc<RawValue> =
+            Arc::from(serde_json::value::to_raw_value(&"x".repeat(CACHE_BYTES / 2 + 1)).unwrap());
+        keep("evict-test first".into(), Arc::clone(&big));
+        keep("evict-test second".into(), Arc::clone(&big));
+        assert!(cached("evict-test first").is_none());
+        assert!(cached("evict-test second").is_some());
+    }
+
+    #[tokio::test]
+    async fn the_same_read_at_once_goes_out_once_and_is_kept() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let sent = AtomicU32::new(0);
+        let fetch = || async {
+            sent.fetch_add(1, Ordering::SeqCst);
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            serde_json::value::to_raw_value(&1)
+                .map(Arc::from)
+                .map_err(|e| e.to_string())
+        };
+        let (a, b) = tokio::join!(
+            read_once("once-test".into(), fetch),
+            read_once("once-test".into(), fetch)
+        );
+        assert_eq!(a.unwrap().get(), "1");
+        assert_eq!(b.unwrap().get(), "1");
+        assert_eq!(sent.load(Ordering::SeqCst), 1);
+        // Answered from the cache afterwards; nothing left on its way.
+        assert!(read_once("once-test".into(), fetch).await.is_ok());
+        assert_eq!(sent.load(Ordering::SeqCst), 1);
+        assert!(!IN_FLIGHT.lock_or_recover().contains_key("once-test"));
+    }
+
+    #[tokio::test]
+    async fn a_failed_read_is_asked_again() {
+        let failed = read_once("fail-test".into(), || async { Err("offline".to_string()) }).await;
+        assert!(failed.is_err());
+        let answered = read_once("fail-test".into(), || async {
+            serde_json::value::to_raw_value(&2)
+                .map(Arc::from)
+                .map_err(|e| e.to_string())
+        })
+        .await;
+        assert_eq!(answered.unwrap().get(), "2");
     }
 
     #[test]

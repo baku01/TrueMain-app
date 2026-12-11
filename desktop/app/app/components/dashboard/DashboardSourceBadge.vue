@@ -10,7 +10,7 @@ const name = computed(() => t(`source.name.${props.source}`))
 
 <template>
   <span
-    class="shrink-0 rounded px-1.5 text-[10px] font-medium leading-4 text-dimmed ring-1 ring-default"
+    class="shrink-0 rounded px-1.5 text-2xs font-medium leading-4 text-dimmed ring-1 ring-default"
     :title="t('dash.source.from', { source: name })"
     data-testid="source-badge"
   >{{ name }}</span>

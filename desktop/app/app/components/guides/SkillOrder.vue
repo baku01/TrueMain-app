@@ -45,7 +45,7 @@ watch(() => SKILLS.map(key => spellOf(key)?.iconUrl).concat(spellOf('P')?.iconUr
           <template v-for="(key, index) in order" :key="key">
             <span class="relative">
               <GuidesAbilityIcon :spell="spellOf(key)" :fallback="rowOf(key)?.image" :name="nameOf(key)" :size="40" class="rounded-lg!" />
-              <span class="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded bg-default text-[10px] font-extrabold text-highlighted">{{ key }}</span>
+              <span class="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded bg-default text-2xs font-extrabold text-highlighted">{{ key }}</span>
             </span>
             <UIcon v-if="index < order.length - 1" name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed" />
           </template>
@@ -54,7 +54,7 @@ watch(() => SKILLS.map(key => spellOf(key)?.iconUrl).concat(spellOf('P')?.iconUr
       <div v-if="passive" class="flex min-w-0 items-center gap-2.5">
         <GuidesAbilityIcon :spell="spellOf('P')" :fallback="passive.image" :name="nameOf('P')" :size="32" />
         <span class="flex min-w-0 flex-col leading-tight">
-          <span class="text-[11px] text-dimmed">{{ t('guides.passive') }}</span>
+          <span class="text-mini text-dimmed">{{ t('guides.passive') }}</span>
           <span class="truncate text-xs font-semibold text-toned">{{ nameOf('P') }}</span>
         </span>
       </div>
@@ -62,7 +62,7 @@ watch(() => SKILLS.map(key => spellOf(key)?.iconUrl).concat(spellOf('P')?.iconUr
 
     <div class="overflow-x-auto pb-1">
       <div
-        class="grid min-w-[34rem] items-center gap-1 text-[11px] font-bold"
+        class="grid min-w-[34rem] items-center gap-1 text-mini font-bold"
         style="grid-template-columns: minmax(8rem, 11rem) repeat(18, minmax(1.25rem, 1fr))"
         role="table"
         :aria-label="t('guides.abilities')"

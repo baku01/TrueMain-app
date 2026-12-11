@@ -41,7 +41,7 @@ const tooltip = computed(() => {
   <UTooltip v-if="edge" :text="tooltip">
     <div class="flex flex-col items-center leading-none" :class="tone">
       <UIcon :name="icon" class="size-5" />
-      <span class="mt-0.5 text-[11px] font-semibold tabular-nums">{{ formatPercentage(edge.side === 'even' ? 0.5 : edge.share, 0) }}</span>
+      <span class="mt-0.5 text-mini font-semibold tabular-nums">{{ formatPercentage(edge.side === 'even' ? 0.5 : edge.share, 0) }}</span>
     </div>
   </UTooltip>
 </template>

@@ -116,9 +116,9 @@ const lengths = computed(() => {
               <line x1="0" x2="100" y1="92" y2="92" class="stroke-[var(--ui-border-accented)]" vector-effect="non-scaling-stroke" />
               <line :x1="zx(runs.z)" :x2="zx(runs.z)" y1="4" y2="92" class="stroke-(--ui-text-highlighted)" stroke-width="2" vector-effect="non-scaling-stroke" />
             </svg>
-            <span class="absolute top-0 -translate-x-1/2 rounded bg-default px-1 text-[10px] font-semibold text-highlighted ring-1 ring-default" :style="{ left: `${zx(runs.z)}%` }">{{ t('nerd.streaks.you') }}</span>
+            <span class="absolute top-0 -translate-x-1/2 rounded bg-default px-1 text-2xs font-semibold text-highlighted ring-1 ring-default" :style="{ left: `${zx(runs.z)}%` }">{{ t('nerd.streaks.you') }}</span>
           </div>
-          <div class="flex justify-between text-[10px] text-dimmed"><span>{{ t('nerd.streaks.axisStreaky') }}</span><span>{{ t('nerd.streaks.axisChance') }}</span><span>{{ t('nerd.streaks.axisAlternating') }}</span></div>
+          <div class="flex justify-between text-2xs text-dimmed"><span>{{ t('nerd.streaks.axisStreaky') }}</span><span>{{ t('nerd.streaks.axisChance') }}</span><span>{{ t('nerd.streaks.axisAlternating') }}</span></div>
           <div class="mt-2">
             <NerdHowTo :text="t('nerd.streaks.runsHow')" />
           </div>
@@ -153,7 +153,7 @@ const lengths = computed(() => {
         <h3 class="stat-label">{{ t('nerd.streaks.lengths') }}</h3>
         <div class="mt-2 grid grid-cols-2 gap-4">
           <div v-for="side in (['win', 'loss'] as const)" :key="side">
-            <p class="mb-1 flex items-center gap-1.5 text-[11px] text-muted">
+            <p class="mb-1 flex items-center gap-1.5 text-mini text-muted">
               <span class="size-2 rounded-full" :class="side === 'win' ? 'bg-(--nerd-win)' : 'bg-(--nerd-loss)'" />
               {{ t(side === 'win' ? 'nerd.streaks.winRuns' : 'nerd.streaks.lossRuns', { longest: side === 'win' ? sequence.streaks.longestWin : sequence.streaks.longestLoss }) }}
             </p>
@@ -163,12 +163,12 @@ const lengths = computed(() => {
                 <span class="absolute inset-x-0 h-0.5 rounded-full bg-(--ui-text-highlighted)" :style="{ bottom: `${Math.min((side === 'win' ? lengths.expectedWin : lengths.expectedLoss)[k]! / lengths.tallest, 1) * 100}%` }" />
               </div>
             </div>
-            <div class="mt-1 flex gap-1.5 text-center text-[10px] tabular-nums text-dimmed">
+            <div class="mt-1 flex gap-1.5 text-center text-2xs tabular-nums text-dimmed">
               <span v-for="k in 5" :key="k" class="flex-1">{{ k === 5 ? '5+' : k }}</span>
             </div>
           </div>
         </div>
-        <p class="mt-2 flex items-center gap-1.5 text-[11px] text-dimmed"><span class="h-0.5 w-3 rounded-full bg-(--ui-text-highlighted)" />{{ t('nerd.streaks.expected') }}</p>
+        <p class="mt-2 flex items-center gap-1.5 text-mini text-dimmed"><span class="h-0.5 w-3 rounded-full bg-(--ui-text-highlighted)" />{{ t('nerd.streaks.expected') }}</p>
         <div class="mt-2">
           <NerdHowTo :text="t('nerd.streaks.lengthsHow')" />
         </div>

@@ -63,7 +63,7 @@ onMounted(load)
     <header class="space-y-1">
       <div class="flex items-center gap-2">
         <UIcon name="i-lucide-smartphone" class="size-5 text-primary" />
-        <h2 class="text-sm font-semibold text-highlighted">{{ t('phoneLink.title') }}</h2>
+        <h3 class="text-sm font-semibold text-highlighted">{{ t('phoneLink.title') }}</h3>
       </div>
       <p class="text-xs text-muted">{{ t('phoneLink.description') }}</p>
     </header>
@@ -117,7 +117,7 @@ onMounted(load)
       />
 
       <div class="space-y-2">
-        <h3 class="stat-label">{{ t('phoneLink.phones') }}</h3>
+        <h4 class="stat-label">{{ t('phoneLink.phones') }}</h4>
         <p v-if="!status.phones.length" class="text-xs text-muted">{{ t('phoneLink.noPhones') }}</p>
         <ul v-else class="divide-y divide-default">
           <li v-for="phone in status.phones" :key="phone.phoneId" class="flex items-center gap-3 py-2.5">

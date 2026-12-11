@@ -45,14 +45,17 @@ const damageSummary = computed(() => {
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <!-- The damage split in the app's own tones: a soft sand for physical, the primary's lavender for magic, a pale grey for true. -->
+    <!--
+      The damage split in the item tooltip's damage colours (the desktop decision on the draft's damage mix):
+      physical in AD orange, magic in MR cyan, true in the true-damage white — each the theme's own shade, deepened on light.
+    -->
     <header
-      class="flex flex-col gap-1.5 px-0.5 pb-1 [--dmg-ad:oklch(0.8_0.07_70)] [--dmg-ap:color-mix(in_oklch,var(--ui-primary)_65%,oklch(0.8_0.09_290))] [--dmg-true:oklch(0.88_0_0/0.55)]"
+      class="flex flex-col gap-1.5 px-0.5 pb-1 [--dmg-ad:var(--color-stat-ad)] [--dmg-ap:var(--color-stat-mr)] [--dmg-true:var(--color-stat-true)]"
       :class="team === 'enemy' && 'items-end text-right'"
     >
       <div class="flex w-full items-baseline gap-2" :class="team === 'enemy' && 'flex-row-reverse'">
-        <span class="font-display text-[11px] font-bold uppercase tracking-[0.18em]" :class="team === 'ally' ? 'text-ally' : 'text-enemy'">{{ team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs') }}</span>
-        <span v-if="split" class="ml-auto text-[10px] font-semibold tabular-nums text-muted" :class="team === 'enemy' && 'ml-0 mr-auto'" :title="damageSummary">
+        <span class="font-display text-mini font-bold uppercase tracking-[0.18em]" :class="team === 'ally' ? 'text-ally' : 'text-enemy'">{{ team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs') }}</span>
+        <span v-if="split" class="ml-auto text-2xs font-semibold tabular-nums text-muted" :class="team === 'enemy' && 'ml-0 mr-auto'" :title="damageSummary">
           <span class="text-(--dmg-ad)">{{ percent(split.physicalShare) }} {{ t('draft.damage.unitAd') }}</span> · <span class="text-(--dmg-ap)">{{ percent(split.magicShare) }} {{ t('draft.damage.unitAp') }}</span><template v-if="split.trueShare >= 0.08"> · <span class="text-(--dmg-true)">{{ percent(split.trueShare) }} {{ t('draft.damage.unitTrue') }}</span></template>
         </span>
       </div>

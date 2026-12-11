@@ -76,7 +76,7 @@ function showRow(event: MouseEvent | FocusEvent, entry: MetricAssociation, split
       <NerdLead v-else :text="t('nerd.drivers.noLead')" :few="isFew(games)" />
 
       <div :ref="el => (tip.box.value = el as HTMLElement)" class="relative">
-        <div class="nerd-driver-grid pb-1 text-[10px] tabular-nums text-dimmed">
+        <div class="nerd-driver-grid pb-1 text-2xs tabular-nums text-dimmed">
           <span />
           <div class="relative h-3">
             <span v-for="tick in [0, 0.25, 0.5, 0.75, 1]" :key="tick" class="absolute -translate-x-1/2" :style="{ left: `${tick * 100}%` }">{{ f.percent(tick) }}</span>
@@ -87,7 +87,7 @@ function showRow(event: MouseEvent | FocusEvent, entry: MetricAssociation, split
         <TransitionGroup tag="ul" move-class="transition-transform duration-300" class="divide-y divide-default/60">
           <li v-for="({ entry, split }, index) in visible" :key="entry.definition.key" class="nerd-driver-grid py-2">
             <div class="min-w-0">
-              <p class="flex items-center gap-1.5 text-[13px] font-medium text-highlighted">
+              <p class="flex items-center gap-1.5 text-compact font-medium text-highlighted">
                 <UIcon :name="TIMING_ICONS[entry.definition.timing]" class="size-3.5 shrink-0 text-dimmed" :title="t(`nerd.timing.${entry.definition.timing}`)" />
                 <span class="truncate">{{ t(`nerd.metric.${entry.definition.key}`) }}</span>
               </p>
@@ -125,7 +125,7 @@ function showRow(event: MouseEvent | FocusEvent, entry: MetricAssociation, split
         <NerdTip :tip="tip.tip.value" />
       </div>
 
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-dimmed">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-mini text-dimmed">
         <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-(--ui-text-highlighted)" />{{ t('nerd.drivers.legendHigh') }}</span>
         <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full ring-2 ring-inset ring-(--ui-text-dimmed)" />{{ t('nerd.drivers.legendLow') }}</span>
         <span class="flex items-center gap-1.5"><span class="h-3 w-px bg-(--ui-border-accented)" />{{ t('nerd.ref.coin') }}</span>

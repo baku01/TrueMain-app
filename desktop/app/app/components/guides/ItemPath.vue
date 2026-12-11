@@ -33,7 +33,7 @@ const itemOf = (icon: GuideIcon) => {
             <figure v-for="(item, place) in section.items" :key="`${item.name}-${place}`" class="flex w-17 flex-col items-center gap-1.5 text-center">
               <GameTooltipItemIcon v-if="itemOf(item)" :item="itemOf(item)" :width="44" :height="44" class="rounded-lg ring-1 ring-white/10" />
               <GuidesIcon v-else :icon="item" :size="44" :named="false" />
-              <figcaption class="line-clamp-2 text-[11px] leading-tight text-toned">{{ itemOf(item)?.name ?? item.name }}</figcaption>
+              <figcaption class="line-clamp-2 text-mini leading-tight text-toned">{{ itemOf(item)?.name ?? item.name }}</figcaption>
             </figure>
           </div>
         </div>

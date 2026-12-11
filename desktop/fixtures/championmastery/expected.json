@@ -1,0 +1,38 @@
+[
+  {
+    "championId": 51,
+    "championLevel": 87,
+    "championPoints": 922970,
+    "lastPlayTime": 1765390000000
+  },
+  {
+    "championId": 81,
+    "championLevel": 79,
+    "championPoints": 839072,
+    "lastPlayTime": 1765300000000
+  },
+  {
+    "championId": 145,
+    "championLevel": 45,
+    "championPoints": 402118,
+    "lastPlayTime": 1764000000000
+  },
+  {
+    "championId": 21,
+    "championLevel": 45,
+    "championPoints": 402118,
+    "lastPlayTime": 1763000000000
+  },
+  {
+    "championId": 222,
+    "championLevel": 12,
+    "championPoints": 152300,
+    "lastPlayTime": null
+  },
+  {
+    "championId": 498,
+    "championLevel": 5,
+    "championPoints": 42000,
+    "lastPlayTime": 1700000000000
+  }
+]

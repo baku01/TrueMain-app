@@ -18,7 +18,7 @@ watch(() => props.notes, () => (open.value = false))
     <UIcon name="i-lucide-notebook-pen" class="mt-0.5 size-3.5 shrink-0 text-primary" :aria-label="t('guides.notes')" />
     <div class="min-w-0 flex-1">
       <p class="whitespace-pre-line break-words" :class="long && !open && 'line-clamp-3'">{{ notes }}</p>
-      <button v-if="long" type="button" class="mt-1 text-[11px] font-semibold text-primary hover:underline" @click="open = !open">
+      <button v-if="long" type="button" class="mt-1 text-mini font-semibold text-primary hover:underline" @click="open = !open">
         {{ open ? t('guides.readLess') : t('guides.readMore') }}
       </button>
     </div>
