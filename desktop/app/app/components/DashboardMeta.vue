@@ -27,7 +27,7 @@ const view = computed(() => lanePicksView(laneEntries, status.value))
     </div>
   <div class="grid grid-cols-5 gap-3">
     <div v-for="column in view.columns" :key="column.lane" class="surface flex flex-col overflow-hidden rounded-2xl">
-      <!-- The lane sits above the art, never over it: a portrait's face is somewhere in its corner. -->
+      <!-- The lane sits above the art, never over it. The art is the face-centred tile: a wide window makes the card wider than tall, and a portrait would show a strip without the face. -->
       <div class="flex items-center gap-1.5 px-3 py-2">
         <img :src="getPositionIconUrl(column.lane)" alt="" class="size-4">
         <span class="stat-label">{{ column.label }}</span>
@@ -37,7 +37,7 @@ const view = computed(() => lanePicksView(laneEntries, status.value))
         :to="`/champions/${column.lead.championId}?position=${column.lane}`"
         class="group relative flex h-44 flex-col justify-end p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
-        <ChampionArt :champion-id="column.lead.championId" kind="loading" fade="y" position="50% 18%" class="transition-transform duration-300 group-hover:scale-[1.03]" />
+        <ChampionArt :champion-id="column.lead.championId" kind="tile" fade="y" position="50% 35%" class="transition-transform duration-300 group-hover:scale-[1.03]" />
         <span class="relative flex items-end justify-between gap-2">
           <span class="min-w-0 leading-tight">
             <span class="block truncate text-base font-semibold text-highlighted dark:drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)]">{{ nameOf(column.lead.championId) }}</span>

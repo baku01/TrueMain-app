@@ -116,6 +116,15 @@ export const loadingOfAlias = (alias: string) =>
   `https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${alias}_0.jpg`
 
 /**
+ * The square tile (380 × 380) Riot cuts out of the splash around the face. A
+ * band much wider than tall shows only a strip of a splash, and where the face
+ * sits in that strip changes from one champion to the next; the tile keeps it
+ * in the middle, so a strip near its top third shows it for every champion.
+ */
+export const tileOfAlias = (alias: string) =>
+  `https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/${alias}_0.jpg`
+
+/**
  * The art behind the screens that have no champion of their own — waiting for
  * the client, the lobby. A short list of splashes that read well dimmed and
  * cropped, rotated by the day so the app does not open on the same picture

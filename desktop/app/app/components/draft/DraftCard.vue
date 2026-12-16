@@ -56,13 +56,21 @@ const ring = computed(() => {
   >
     <span class="absolute inset-y-0 w-1" :class="team === 'ally' ? 'left-0 bg-ally' : 'right-0 bg-enemy'" />
     <template v-if="championId">
+      <!--
+        The face-centred tile, not the splash: a band this flat shows a strip of
+        a splash, and the face fell outside it for half the roster. Held to the
+        outer edge and faded in, so the face sits clear of the name.
+      -->
       <ChampionArt
         :champion-id="championId"
-        kind="splash"
+        kind="tile"
         fade="none"
-        :position="team === 'ally' ? '30% 22%' : '70% 22%'"
-        class="absolute inset-0 transition duration-300"
-        :class="tentative ? 'opacity-30 grayscale' : 'opacity-65'"
+        position="50% 28%"
+        class="transition duration-300"
+        :class="[
+          team === 'ally' ? 'left-[30%] [mask-image:linear-gradient(to_right,transparent,black_45%)]' : 'right-[30%] [mask-image:linear-gradient(to_left,transparent,black_45%)]',
+          tentative ? 'opacity-30 grayscale' : 'opacity-65',
+        ]"
       />
       <span class="absolute inset-0" :class="team === 'ally' ? 'bg-gradient-to-r from-ink-950/95 via-ink-950/75 to-ink-950/20' : 'bg-gradient-to-l from-ink-950/95 via-ink-950/75 to-ink-950/20'" />
       <span class="relative min-w-0 flex-1" :class="team === 'enemy' ? 'text-right' : ''">
