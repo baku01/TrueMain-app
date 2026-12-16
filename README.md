@@ -1,260 +1,318 @@
-# TrueMain App (Desktop + Mobile)
+<div align="center">
 
-> **Este projeto é um fork de [ilyanfraimbault/TrueMain](https://github.com/ilyanfraimbault/TrueMain)**, criado por Ilyan Fraimbault.
-> O código-base, a ideia original (estatísticas feitas a partir de *true mains*) e a licença vêm de lá. Este fork é mantido por [baku01](https://github.com/baku01) e se concentra no **ecossistema do aplicativo** — **app desktop** (macOS e Windows), **overlay em partida** e **app companheiro para Android** — com interface em português do Brasil, múltiplas fontes de dados, identidade visual própria e recursos novos. Veja [o que este fork muda](#o-que-este-fork-muda) e [licença e créditos](#licença-e-créditos).
+<img src="desktop/src-tauri/icons/128x128@2x.png" alt="Ícone do TrueMain" width="128" height="128">
 
-Um **companheiro completo para League of Legends**, em português do Brasil:
-- **No computador (Desktop — Tauri + Rust + Nuxt):** conecta-se ao cliente do League of Legends, acompanha automaticamente lobby, seleção de campeões, partida e pós-partida, exibe estatísticas avançadas (*Stats for Nerds*), builds de múltiplas fontes, overlay sobre o jogo e dicas por voz.
-- **No celular (Android — Kotlin + Jetpack Compose):** pareia com o app desktop na mesma rede Wi-Fi por QR Code (com criptografia ponta a ponta) para entrar na fila, aceitar partida longe do PC, escolher/banir campeões, ajustar runas/feitiços/skins, acompanhar o jogo ao vivo e consultar builds e tier list com a mesma identidade visual e tema do desktop.
+# TrueMain
 
-![Painel do app desktop com perfil, estatísticas e histórico](docs/screenshots/dashboard.png)
+**O companheiro de League of Legends que lê o seu cliente e decide com você.**<br>
+Sugestões de campeão para o draft, builds importadas em um clique, ficha de cada jogador na partida e overlay sobre o jogo, tudo em português.
 
----
+[![Desktop build](https://github.com/baku01/TrueMain-app/actions/workflows/desktop-build.yml/badge.svg?branch=main)](https://github.com/baku01/TrueMain-app/actions/workflows/desktop-build.yml)
+[![Android build](https://github.com/baku01/TrueMain-app/actions/workflows/android-build.yml/badge.svg?branch=main)](https://github.com/baku01/TrueMain-app/actions/workflows/android-build.yml)
+[![Downloads](https://img.shields.io/github/downloads/baku01/TrueMain-app/total?color=3b82f6)](https://github.com/baku01/TrueMain-app/releases)
+![Plataformas](https://img.shields.io/badge/plataformas-macOS%20%7C%20Windows%20%7C%20Android-555)
+![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri)
+![Nuxt](https://img.shields.io/badge/Nuxt-4-00dc82?logo=nuxt)
+![Rust](https://img.shields.io/badge/Rust-b7410e?logo=rust)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Noncommercial-blue)](LICENSE)
 
-## Como a aplicação funciona
+[Instalação](#instalação) · [Primeiros passos](#primeiros-passos) · [Como funciona](#como-funciona) · [Recursos](#recursos-em-detalhe) · [Configuração](#configuração) · [Desenvolvimento](#desenvolvimento)
 
-O ecossistema roda localmente na sua máquina, sem exigir chave da API da Riot nem servidor intermediário para controlar o cliente:
+<br>
 
-```text
-┌───────────────────────────┐        LCU API (local) + Live Client Data
-│  Cliente do League (PC)   │ ◄──────────────────────────────────────────┐
-└───────────────────────────┘                                            │
-                                                                         ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                   TrueMain Desktop (Tauri: Rust + Nuxt)                    │
-│  • Lê estado do cliente (lobby, draft, partida, perfil, histórico)         │
-│  • Importa runas, feitiços e conjuntos de itens direto no cliente          │
-│  • Desenha janelas transparentes de Overlay sobre o jogo + Dicas por voz   │
-│  • Consulta builds/stats em fontes externas (TrueMain, Blitz, op.gg, etc.) │
-│  • Servidor local "Phone Link" (Wi-Fi, porta 42719, X25519 + ChaCha20)     │
-└───────────────────────────────────────▲────────────────────────────────────┘
-                                        │ WebSocket cifrado na rede local
-                                        ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                TrueMain Mobile (Android — Kotlin + Compose)                │
-│  • Pareamento único por QR Code (ou link), reconexão e descoberta no /24   │
-│  • Controla fila, lobby, ready-check, draft (pick/ban/runas/skins/trades)  │
-│  • Acompanha partida ao vivo, histórico, tier list e builds no celular     │
-│  • Recebe automaticamente o tema e paleta escolhidos no app desktop        │
-└────────────────────────────────────────────────────────────────────────────┘
-```
+<img src="docs/screenshots/draft.png" alt="Seleção de campeões: os dois times nas laterais e as sugestões de campeão no centro" width="900">
 
-1. **Integração com o cliente do League (Rust — `desktop/crates/lcu`):** o processo nativo detecta o cliente aberto (macOS e Windows), assina os eventos do LCU em tempo real e lê a Live Client Data API durante a partida. A interface troca de tela sozinha conforme a fase do jogo (`Lobby` → `Seleção de campeões` → `Partida` → `Pós-partida`).
-2. **Camada de dados multi-fonte (`desktop/app`):** builds, runas, confrontos, histórico de LP e estatísticas são lidos da fonte escolhida em Configurações (TrueMain, Blitz, op.gg, lolalytics ou Tencent), sempre com selo indicando a origem dos números.
-3. **Overlay independente (`desktop/src-tauri/src/overlay`):** cada painel sobre o jogo roda numa janela leve dedicada que só atualiza durante a partida, evitando consumo de CPU/GPU fora do jogo.
-4. **Phone Link seguro (`desktop/crates/phone-link` ↔ `mobile/`):** o desktop expõe um canal local opcional na porta `42719` (ligado manualmente em *Configurações → Celular*). O pareamento usa QR Code de uso único; toda comunicação trafega cifrada com **X25519 + HKDF-SHA256 + ChaCha20-Poly1305** e passa por uma *allow-list* estrita de endpoints no desktop.
+</div>
 
----
+> Este repositório é um fork de [ilyanfraimbault/TrueMain](https://github.com/ilyanfraimbault/TrueMain), de
+> Ilyan Fraimbault, de onde vêm o código-base, a ideia original (estatísticas feitas a partir de *true mains*) e a
+> licença. Este fork é mantido por [baku01](https://github.com/baku01) e cuida do **ecossistema do aplicativo**:
+> app desktop, overlay e app companheiro para Android. Veja [o que este fork muda](#o-que-este-fork-muda).
 
-## Principais funcionalidades
+## Visão geral
 
-### App Desktop (`desktop/`)
+O TrueMain roda no seu computador ao lado do cliente do League of Legends. Ele percebe sozinho em que fase você
+está (lobby, seleção de campeões, partida, pós-partida) e troca de tela junto. Não precisa de chave da API da Riot
+nem de servidor intermediário: o cliente é lido localmente, e as estatísticas vêm de fontes públicas.
 
-- **Painel de jogador e pós-partida:** seu perfil (lido do cliente) ou de **qualquer jogador** buscado via `⌘K` (`Nome#TAG`) ou clicado em uma partida. Inclui:
-  - **Abas no estilo Blitz:** *Visão geral*, *Pool de campeões* (rota por rota na temporada) e *Histórico de LP* (Solo/Duo e Flex, com início da temporada, pico, mínimo e saldo).
-  - **Histórico com badges** (MVP, multiabates, mais dano, mestre do CS, imortal, primeiro abate, jogo perfeito…) e **painel completo da partida** (objetivos, ouro, dano, gráficos, probabilidade de vitória, linha do tempo e dano das runas).
-  - **Estatísticas detalhadas** (~25 métricas das últimas partidas comparadas aos oponentes diretos de rota e numa régua com a mediana de cada elo, do Ferro ao Desafiante), ranking e temporadas (op.gg), maestria exata (`championmastery.gg`) e card **Jogou com**.
-  - **Pós-partida automático:** abre sozinho ao fim da partida com "Como foi" (CS e visão/min contra o seu elo e onde ocorreram as mortes).
-- **Stats for Nerds (`/nerd-stats`):** análise estatística aprofundada que vai além das últimas 20 partidas do cliente (combinando histórico local + Blitz), mostrando em linguagem direta o que realmente aumenta ou reduz sua taxa de vitória, com nível de confiança, distribuições, sequências, mapa de calor de horários, drivers de desempenho e a matemática completa a um clique.
-- **Seleção de campeões e Swiftplay:**
-  - Tela única de draft sem rolagem, com os dois times nas laterais, counters na própria rota, medidor de dano (físico/mágico/verdadeiro), card de aliado ao passar o mouse (elo, autofill, maestria, duo) e seus favoritos.
-  - **Sugestões ponderadas** (presets como *Equilibrado*, *One Trick*, *Segue o meta*, *Counter puro*, *Dono da rota*, *Subir de elo*) e builds completas com importação manual ou automática de runas e item sets (respeitando apenas páginas criadas pelo TrueMain).
-  - **Lobby do Swiftplay:** configura e importa builds/runas para os dois campeões escolhidos direto no lobby.
-- **Confronto · Jev (`/jev` e modo Jev no draft):** usa o [Jev](https://typesafe.ai) para ler os kits inimigos e cada item/runa/feitiço e ranquear a melhor build para o draft específico (com nota de 0 a 100 e escolha por família: rota, confronto, estilo do Blitz ou one-tricks). Requer chave própria em Configurações e só dispara sob clique.
-- **Campeões, Tier List, Analytics, ProBuild e Catálogos:**
-  - **Página do campeão:** builds por estilo (*Bruiser*, *Lethality*…), one-tricks, sua build anterior, árvore de itens, ordem de habilidades com vídeo e valores nível a nível, **Counters** (ordenados por *pp*, com opção "só fase de rotas"), **Sinergias** e **Rotas da selva** (op.gg).
-  - **Estatísticas:** *Duplas*, *Maestria* (taxa de vitória de 5+ a 100+) e variação **Δ WR** por patch na lista de campeões.
-  - **Meus kits:** crie e salve suas próprias árvores de itens, runas e feitiços por campeão/rota — integradas ao draft e ao overlay.
-  - **Catálogos offline-friendly:** Itens (com receita em árvore), Runas, Classes/Subclasses e Notas da atualização.
-- **Partida ao vivo, Overlay e Dicas por voz:**
-  - Tela da partida com divisão de dano, próximo item e receita, ordem de habilidades e ficha de cada jogador (elo, duo/trio, maestria).
-  - **Overlay sobre o jogo (`/overlay`):** painéis configuráveis de próximo item, CS/min ao vivo a cada *last hit*, vantagem de ouro na rota, timers de objetivos, probabilidade de vitória, valor dos itens e **dicas em tempo real** com suporte a pacotes de voz (`voice-packs/`).
-- **16 temas + Claro/Escuro + Zoom:** TrueMain (escuro e claro), 4 sabores do Catppuccin (Latte, Frappé, Macchiato, Mocha), Dracula, Nord, Gruvbox, Tokyo Night, Rosé Pine, Solarized, One Dark e União Soviética — com 14 cores de destaque aplicadas no app, no overlay, no ícone e **sincronizadas automaticamente com o celular**.
-
-### App Mobile — Android (`mobile/`)
-
-- **Identidade visual alinhada ao Desktop:** construído em Kotlin + Jetpack Compose com as mesmas fontes (**Sora** + **Figtree** + **Geist Mono**), marca M-check e wordmark **TrueMain**, superfícies em *tone ladder*, brasões metálicos de Tier (`TmTierBadge`), *splash arts* de campeões e sincronização ao vivo do tema ativo no PC.
-- **Pareamento simples e seguro:** escaneie o QR Code exibido em *Configurações → Celular* no desktop (ou cole o link de pareamento). Depois de pareado, reconecta sozinho e encontra o PC na rede local (`/24`) mesmo que o IP mude.
-- **Jogar longe do teclado:**
-  - **Home:** banner do jogador com *splash art*, elos Solo/Duo e Flex (com win rate) e histórico recente de partidas.
-  - **Play:** escolha de fila, gestão de lobby, seleção de rotas, convites de amigos e tempo de fila.
-  - **Ready Check:** alerta em tela cheia com vibração para aceitar ou recusar partida de qualquer cômodo.
-  - **Draft:** faixas de time no estilo broadcast, busca e filtro por classe, hover/lock/ban com confirmação, troca de posição/campeão, banco do ARAM, escolha de skins, feitiços e editor/aplicação de runas.
-  - **Game:** placar ao vivo, relógio sincronizado, barras de vida/mana, objetivos, próximos spawns (Dragão, Vastilarvas, Arauto, Barão) e scoreboard completo.
-  - **Builds & Tier List:** consulta direta à API do TrueMain com brasões de tier, builds completas por rota e botão para enviar a página de runas direto para o cliente no PC.
-
----
+- **Seleção de campeões:** sugestões de campeão com uma nota de 0 a 100 (meta, confronto, composição e
+  conforto), counters da rota, divisão de dano dos dois times e a build completa do campeão escolhido.
+- **Builds em um clique:** runas, feitiços e conjunto de itens importados direto no cliente, num clique ou
+  automaticamente ao confirmar o campeão.
+- **Partida ao vivo:** dano dos times, próximo item com a receita, ordem de habilidades e a ficha de cada jogador
+  (elo, duo, maestria, forma recente).
+- **Overlay sobre o jogo:** painéis transparentes a cliques, posicionados por você, com dicas faladas.
+- **Painel e estatísticas:** seu perfil ou o de qualquer jogador, histórico com badges, histórico de LP e
+  *Estatísticas para nerds*, que mostram o que de fato mexe na sua taxa de vitória.
+- **Várias fontes de dados:** TrueMain, Blitz, op.gg, lolalytics e Tencent, sempre com a origem indicada.
+- **App Android companheiro:** entra na fila, aceita a partida e faz o draft pelo celular, pareado por QR Code e
+  com criptografia ponta a ponta.
 
 ## Capturas de tela
 
-### App Desktop
-
-| | |
+| Seleção de campeões · Builds | Partida ao vivo |
 |---|---|
-| ![Painel de um jogador](docs/screenshots/dashboard.png)<br>**Painel:** perfil do jogador com Visão geral, Pool de campeões e Histórico de LP | ![Estatísticas detalhadas](docs/screenshots/stats.png)<br>**Estatísticas detalhadas:** comparação por elo e contra oponentes de rota |
-| ![Histórico de LP](docs/screenshots/profile-lp.png)<br>**Histórico de LP:** Solo/Duo e Flex na temporada inteira | ![Pós-partida](docs/screenshots/postmatch.png)<br>**Pós-partida:** resumo automático "Como foi" e painel da partida |
-| ![Seleção de campeões](docs/screenshots/draft.png)<br>**Seleção de campeões:** times nas laterais, counters e sugestões ponderadas | ![Builds na seleção](docs/screenshots/draft-builds.png)<br>**Builds no draft:** runas, feitiços, ordem de itens e importação em um clique |
-| ![Jev na seleção](docs/screenshots/draft-jev.png)<br>**Confronto · Jev:** builds avaliadas pelo Jev conforme o draft inimigo | ![Partida](docs/screenshots/ingame.png)<br>**Partida ao vivo:** dano dos times, próximo item e ficha dos jogadores |
-| ![Página de um campeão](docs/screenshots/champion.png)<br>**Campeão:** builds por estilo, one-tricks, árvore de itens e divisão de dano | ![Counters](docs/screenshots/counters.png)<br>**Counters:** ordenados por *pp*, com filtro de fase de rotas |
-| ![Rotas da selva](docs/screenshots/jungle.png)<br>**Rotas da selva:** limpeza inicial desenhada no mapa (op.gg) | ![Overlay](docs/screenshots/overlay-next-item.png)<br>**Overlay em partida:** próximo item, receita e ordem da build sobre o jogo |
-| ![Tier list](docs/screenshots/tierlist.png)<br>**Tier list:** medalhas metálicas por tier | ![Tema claro](docs/screenshots/light.png)<br>**Tema claro:** painéis brancos de alto contraste (além de 16 temas extras) |
+| <img src="docs/screenshots/draft-builds.png" alt="Aba de builds na seleção de campeões, com runas e build para o draft" width="440"> | <img src="docs/screenshots/ingame.png" alt="Tela da partida com dano dos times, próximo item e ordem de habilidades" width="440"> |
+| **Painel do jogador** | **Estatísticas para nerds** |
+| <img src="docs/screenshots/dashboard.png" alt="Painel com histórico de partidas, elo e evolução de LP" width="440"> | <img src="docs/screenshots/nerd-stats.png" alt="Taxa de vitória com intervalo de confiança e o que acompanha vitórias e derrotas" width="440"> |
+| **Página do campeão** | **Tier list** |
+| <img src="docs/screenshots/champion.png" alt="Página da Ahri com builds, runas, feitiços e itens iniciais" width="440"> | <img src="docs/screenshots/tierlist.png" alt="Tier list por rota com brasões de tier" width="440"> |
+| **Overlay** | **Tema claro** |
+| <img src="docs/screenshots/overlay.png" alt="Editor do overlay com a disposição dos painéis sobre a tela" width="440"> | <img src="docs/screenshots/light.png" alt="Seleção de campeões no tema claro" width="440"> |
 
-### App Mobile (Android)
+<details>
+<summary><b>App Android</b></summary>
 
-| | | |
+<br>
+
+| Pareamento | Início | Draft |
 |---|---|---|
-| ![Connect](docs/screenshots/mobile/01-connect.png)<br>**Pareamento:** QR Code ou link | ![Home Dark](docs/screenshots/mobile/02-home.png)<br>**Home (Dark):** perfil, elos com WR e histórico | ![Home Latte](docs/screenshots/mobile/02b-home-latte.png)<br>**Home (Tema claro):** sincronizado com o PC |
-| ![Lobby](docs/screenshots/mobile/04-play-lobby.png)<br>**Play / Lobby:** fila, rotas e amigos | ![Ready Check](docs/screenshots/mobile/06-ready-check.png)<br>**Ready Check:** aceite com vibração | ![Draft Pick](docs/screenshots/mobile/07-draft-pick.png)<br>**Draft:** escolha e banimento |
-| ![Draft Locked](docs/screenshots/mobile/09-draft-locked.png)<br>**Draft (Times):** faixas broadcast, feitiços, skins e runas | ![Live Game](docs/screenshots/mobile/11-game.png)<br>**Partida ao vivo:** placar, objetivos e timers | ![Tier List](docs/screenshots/mobile/13-builds-tier-list.png)<br>**Builds / Tier List:** brasões metálicos e builds com envio de runas |
+| <img src="docs/screenshots/mobile/01-connect.png" alt="Pareamento por QR Code" width="260"> | <img src="docs/screenshots/mobile/02-home.png" alt="Início com perfil e elos" width="260"> | <img src="docs/screenshots/mobile/09-draft-locked.png" alt="Draft com os dois times" width="260"> |
+| **Aceitar partida** | **Partida ao vivo** | **Builds e tier list** |
+| <img src="docs/screenshots/mobile/06-ready-check.png" alt="Aceite da partida com vibração" width="260"> | <img src="docs/screenshots/mobile/11-game.png" alt="Placar e objetivos ao vivo" width="260"> | <img src="docs/screenshots/mobile/13-builds-tier-list.png" alt="Builds e tier list no celular" width="260"> |
 
----
+</details>
 
-## Fontes de dados (Configurações)
+## Instalação
 
-Em **Configurações → Fonte de dados**, todas as telas de estatísticas passam a usar a fonte escolhida:
+Baixe o instalador da sua plataforma na [última release](https://github.com/baku01/TrueMain-app/releases/latest).
+
+| Plataforma | Arquivo | Como instalar |
+|---|---|---|
+| macOS (Apple Silicon) | [`TrueMain-macOS-AppleSilicon.dmg`](https://github.com/baku01/TrueMain-app/releases/latest/download/TrueMain-macOS-AppleSilicon.dmg) | Abra o `.dmg` e arraste o TrueMain para Aplicativos. Na primeira vez, clique com o botão direito → **Abrir**, ou rode `xattr -cr /Applications/TrueMain.app`. |
+| macOS (Intel) | [`TrueMain-macOS-Intel.dmg`](https://github.com/baku01/TrueMain-app/releases/latest/download/TrueMain-macOS-Intel.dmg) | Igual ao anterior. |
+| Windows (64 bits) | [`TrueMain-Windows-setup.exe`](https://github.com/baku01/TrueMain-app/releases/latest/download/TrueMain-Windows-setup.exe) | Rode o instalador. O SmartScreen pode pedir **Mais informações → Executar assim mesmo**. |
+| Android | [`TrueMain-Android.apk`](https://github.com/baku01/TrueMain-app/releases/download/android-latest/TrueMain-Android.apk) | Abra o `.apk` no celular, permitindo instalar de fontes desconhecidas. |
+
+O app do macOS é assinado em modo ad hoc, sem certificado da Apple, e não é notarizado; por isso o primeiro
+**Abrir** pelo botão direito.
+
+### Requisitos
+
+- **O cliente do League of Legends** instalado no mesmo computador. O TrueMain o encontra sozinho, no macOS e no
+  Windows.
+- **Internet**, para as estatísticas e as imagens do jogo.
+- **Opcional:** uma chave do [Jev](https://typesafe.ai) para o modo *Confronto · Jev*. Ela é sua, fica só neste
+  computador e só é usada quando você pede.
+
+## Primeiros passos
+
+1. **Abra o TrueMain e o cliente do League.** O nome do invocador aparece no canto superior direito quando os dois
+   se encontram.
+2. **Escolha a fonte de dados** em **Configurações → Dados** (TrueMain, Blitz, op.gg, lolalytics ou Tencent). Todas
+   as telas de estatísticas passam a usá-la.
+3. **Entre numa fila.** Na seleção de campeões, o app abre a tela **Seleção de campeões**: as sugestões ficam no
+   centro e, na aba **Builds**, a build do campeão escolhido, com **Importar runas para o cliente** e **Importar
+   itens para o cliente**.
+4. **Jogue.** A tela **Partida** mostra a ficha de cada jogador e o próximo item. Ligue o overlay em
+   **Overlay → Mostrar na partida** para ver os painéis por cima do jogo.
+5. **Depois da partida**, o pós-partida abre sozinho com o resumo "Como foi".
+6. **No celular (opcional):** em **Configurações → Integrações**, ligue o pareamento e escaneie o QR Code com o app
+   Android.
+
+## Como funciona
+
+```mermaid
+flowchart TB
+    subgraph PC["Seu computador"]
+        LOL["Cliente do League"] -->|"LCU API e Live Client Data<br>(locais)"| CORE["TrueMain · Rust (Tauri)"]
+        CORE <-->|"comandos e eventos (IPC)"| UI["Interface · Nuxt"]
+        CORE --> OV["Janelas do overlay"]
+    end
+    UI -->|"HTTPS"| SRC["Fontes de dados<br>TrueMain, Blitz, op.gg, lolalytics, Tencent"]
+    CORE -.->|"só com a sua chave"| JEV["Jev"]
+    CORE <-->|"WebSocket cifrado na rede local<br>(porta 42719)"| PHONE["App Android"]
+```
+
+1. **O núcleo em Rust** (`desktop/crates/lcu`, `desktop/crates/live-client`) acha o cliente aberto, assina os
+   eventos do LCU em tempo real e, durante a partida, lê a Live Client Data API. A fase do jogo decide a tela.
+2. **A interface em Nuxt** (`desktop/app`) recebe o estado por eventos e pede ao núcleo o que precisa por comandos.
+   Cada janela só pode chamar os comandos que usa: o overlay, por exemplo, não importa runas nem lê arquivos.
+3. **As estatísticas** vêm da fonte escolhida, buscadas pelo núcleo com cache e sem pedidos repetidos ao mesmo
+   tempo. O que a fonte não mede é completado por outra, sempre identificada por um selo.
+4. **O overlay** (`desktop/src-tauri/src/overlay`) é um conjunto de janelas leves e transparentes a cliques, que só
+   atualizam durante a partida.
+5. **O celular** (`desktop/crates/phone-link` ↔ `mobile/`) conversa com o desktop pela rede local, pareado por QR
+   Code de uso único.
+
+## Recursos em detalhe
+
+### Seleção de campeões
+
+- **Sugestões com nota de 0 a 100**, ordenadas por quatro categorias: **meta** (força do campeão no patch),
+  **confronto** (contra o oponente de rota e o time inimigo inteiro), **composição** (o que falta ao seu time:
+  dano, linha de frente, controle) e **conforto** (sua maestria e o seu pool). Ao passar o mouse na nota, o card
+  mostra a conta, categoria por categoria.
+- O confronto mede quanto o campeão rende **acima do esperado** contra aquele oponente, e não a taxa de vitória
+  bruta: um campeão forte não parece bom em todos os confrontos só por ser forte.
+- **Times nas laterais** com a divisão de dano (físico, mágico e verdadeiro), counters do oponente de rota, seus
+  favoritos e a tier list da sua rota.
+- **Aba Builds:** runas, feitiços, itens iniciais, ordem de itens e de habilidades, com a variação para o draft
+  atual, builds de pros e de one-tricks.
+- **Modo Jev:** com a sua chave do Jev, as builds são avaliadas contra os kits do time inimigo.
+- **Lobby do Swiftplay:** configura e importa as builds dos dois campeões escolhidos.
+
+### Importação de runas e itens
+
+As runas vão para uma página do TrueMain no cliente. Se ela já existe, é reescrita no lugar. Se o cliente não tem
+espaço para uma página nova, o TrueMain libera **a página menos usada** e cria a sua; se a criação falhar, a página
+liberada é restaurada. Depois da importação, cópias antigas do TrueMain são apagadas, para nunca sobrar mais de uma
+página com o nome dele. Os itens vão para **um** conjunto de itens do TrueMain, reescrito no lugar a cada
+importação; os conjuntos que você criou não são tocados, e o TrueMain confere a lista antes e depois de gravar.
+
+### Partida ao vivo e overlay
+
+- **Tela da partida:** dano dos dois times, próximo item com a receita e o ouro que falta, ordem de habilidades e
+  a ficha de cada jogador (elo, duo ou trio, função principal, maestria, forma no campeão e sequência de vitórias
+  ou derrotas). Clicar no retrato abre o perfil do jogador.
+- **Overlay:** painéis de próximo item, caminho da build, CS por minuto ao vivo, vantagem de ouro na rota, timers
+  de objetivos, chance de vitória e valor dos itens. Cada painel tem posição, tamanho e regra de quando aparece
+  (sempre, ao segurar uma tecla, ou alternado por ela). Os painéis nunca bloqueiam cliques.
+- **Dicas por voz**, com pacotes de voz em `voice-packs/`.
+
+### Painel e estatísticas
+
+- **Painel de qualquer jogador:** o seu (lido do cliente) ou o de quem você buscar com `⌘K` / `Ctrl+K`
+  (`Nome#TAG`). Tem abas *Visão geral*, *Pool de campeões* e *Histórico de LP*, histórico com badges (MVP,
+  multiabates, mestre do CS…) e o painel completo de cada partida.
+- **Estatísticas para nerds:** junta o histórico do cliente com o do Blitz (até centenas de partidas) e mostra,
+  em frases diretas, o que acompanha suas vitórias e derrotas, com intervalo de confiança e a matemática a um
+  clique.
+- **Campeões:** página por campeão com builds por estilo, counters, sinergias, rotas da selva e habilidades
+  nível a nível; tier list, confronto, análise por item e runa, classes, builds de pros, guias, itens e runas,
+  notas da atualização e **Meus kits** (suas próprias builds, usadas no draft e no overlay).
+
+### Temas e idioma
+
+Português do Brasil e inglês, incluindo nomes e descrições de campeões, itens, runas e feitiços. O tema TrueMain
+tem versões escura e clara, e há mais 22 paletas (Catppuccin, Dracula, Nord, Gruvbox, Tokyo Night, Rosé Pine,
+Solarized, One Dark e temas de skins), com cor de destaque que vale para o app, o overlay, o ícone e o celular.
+
+## Fontes de dados
+
+Em **Configurações → Dados**, todas as telas de estatísticas passam a usar a fonte escolhida.
 
 | Fonte | O que traz |
 |---|---|
-| **TrueMain** | Estatísticas do projeto original, calculadas a partir dos *true mains* |
-| **Blitz** | Builds, tier list, matchups, builds contra oponente e partidas recentes de pros |
-| **op.gg** | API oficial (MCP): builds, runas, counters, rotas da selva e ranking por campeão |
-| **lolalytics** *(experimental)* | Detalhamento fino: cada runa, item por slot, matchups, objetivos e duração de partida |
-| **Tencent** *(experimental)* | Guias do `lol.qq.com` (servidores chineses, atualizados diariamente) |
+| **TrueMain** | As estatísticas do projeto original, calculadas a partir dos *true mains* |
+| **Blitz** | Builds, tier list, confrontos, builds contra um oponente e partidas recentes de pros |
+| **op.gg** | Builds, runas, counters, rotas da selva e ranking por campeão |
+| **lolalytics** *(experimental)* | Cada runa, item por slot, confrontos, objetivos e duração das partidas |
+| **Tencent** *(experimental)* | Guias do `lol.qq.com`, dos servidores chineses |
 
-Builds e runas vêm sempre da fonte escolhida, sem misturar. O que ela não mede (como histórico de LP, maestria ou one-tricks) é preenchido por outra fonte que mede, sempre identificado com um selo. Em **Configurações → Patch dos dados**, é possível escolher o patch atual, o anterior, modo automático ou um patch específico (para o lolalytics).
+Builds e runas vêm sempre da fonte escolhida, sem misturar. O que ela não mede (histórico de LP, maestria,
+one-tricks) vem de outra fonte, com um selo. Outras origens:
 
----
-
-## Baixar e instalar
-
-### Builds automáticos (Desktop — CI `latest`)
-
-Gerados automaticamente pelo GitHub Actions (`.github/workflows/desktop-build.yml`) na branch `main`, com suporte a atualização automática dentro do app:
-
-| Plataforma | Download |
+| Origem | Uso |
 |---|---|
-| **macOS** (Apple Silicon: M1, M2, M3, M4…) | [TrueMain-macOS-AppleSilicon.dmg](https://github.com/baku01/TrueMain-app/releases/latest/download/TrueMain-macOS-AppleSilicon.dmg) |
-| **macOS** (Intel) | [TrueMain-macOS-Intel.dmg](https://github.com/baku01/TrueMain-app/releases/latest/download/TrueMain-macOS-Intel.dmg) |
-| **Windows** (64 bits) | [TrueMain-Windows-setup.exe](https://github.com/baku01/TrueMain-app/releases/latest/download/TrueMain-Windows-setup.exe) |
+| Cliente do League (local) | Lobby, seleção de campeões, perfil, histórico, maestria e partida ao vivo |
+| [championmastery.gg](https://championmastery.gg) | Pontos exatos de maestria no painel |
+| [Jev](https://typesafe.ai) | Avaliação de builds no modo Jev, com a chave do usuário |
+| [Data Dragon](https://developer.riotgames.com/docs/lol) e [Community Dragon](https://www.communitydragon.org/) | Nomes, textos, ícones e artes de campeões, itens, feitiços e runas |
+| [Wiki do League](https://wiki.leagueoflegends.com/) e `leagueoflegends.com` | Subclasses de campeões e notas da atualização |
 
-### Pre-releases (Desktop + Android / Phone Companion)
+## Segurança e privacidade
 
-Os builds do app Android (`.apk`) e pré-lançamentos com recursos em desenvolvimento ficam em **[Releases](https://github.com/baku01/TrueMain-app/releases)**.
+- **Tudo local.** O cliente do League é lido na sua máquina, com as credenciais que ele mesmo gera a cada
+  execução. Nada passa por um servidor do TrueMain.
+- **Permissões por janela.** Cada janela do app só pode chamar os comandos nativos que usa, e a política de
+  conteúdo (CSP) só aceita scripts do próprio app.
+- **Chave do Jev** guardada num arquivo legível só pelo seu usuário, enviada só ao Jev e só quando você pede.
+- **Celular:** o canal na porta `42719` fica desligado até você ligá-lo. O pareamento usa um QR Code de uso único,
+  e toda a conversa é cifrada com **X25519 + HKDF-SHA256 + ChaCha20-Poly1305**. O desktop só atende a uma lista
+  fechada de pedidos.
 
-> **Observações de instalação (builds não assinados):**
-> - **macOS:** após copiar `TrueMain.app` para `/Applications`, rode `xattr -cr /Applications/TrueMain.app`.
-> - **Windows:** no aviso do SmartScreen, clique em *Mais informações* → *Executar assim mesmo*.
-> - **Android:** instale `TrueMain-Android-release.apk` (permitindo instalação de fontes desconhecidas no aparelho).
+## Atualização automática
 
----
+O app consulta o feed `latest.json` da release `latest` deste repositório ao abrir e a cada 15 minutos. Uma versão
+nova é baixada em segundo plano e tem a assinatura conferida. Ao abrir o app, sem seleção de campeões nem partida em
+andamento, ela é instalada na hora; no meio de uma, o app espera o seu clique (ou a próxima vez que abrir), porque
+reiniciar durante o draft custaria a seleção. O app Android confere a sua
+versão no `android-latest.json` da release `android-latest`.
 
-## Como rodar e compilar localmente
+## Configuração
 
-### Desktop (`desktop/`)
+Tudo se ajusta em **Configurações**, agrupado em:
 
-Requisitos: **Node 24 + npm**, **Rust (stable)** e toolchain do **Tauri** (no macOS, Xcode Command Line Tools).
+| Grupo | O que tem |
+|---|---|
+| **Geral** | Idioma, tema e cor de destaque, rodar em segundo plano e iniciar com o sistema, aceleração por hardware |
+| **Dados** | Fonte das estatísticas e patch dos dados (atual, anterior, automático ou um patch específico) |
+| **Seleção de campeões** | Importação automática de runas, feitiços e itens, e aceite automático da partida |
+| **Overlay** | Atalho para a página **Overlay**, onde ficam os painéis, a opacidade e a tecla que oculta tudo |
+| **Integrações** | Pareamento com o celular e a chave do Jev |
 
-```bash
+## Desenvolvimento
+
+O desktop é compilado pelo CI (`.github/workflows/desktop-build.yml`), não localmente. Localmente, rode a interface
+com os cenários de simulação e os testes:
+
+```sh
 cd desktop/app
 npm ci
-
-# Interface no navegador com cenários de simulação (sem precisar abrir o League):
-npm run dev            # http://localhost:3003
-
-# App nativo completo conectado ao cliente do League:
-npm run tauri dev
-
-# Simulador de seleção de campeões + app no navegador, sem compilar Rust (na raiz):
-./sim-lcu.sh
-
-# Testes e verificações:
-npm run test
+npm run dev                 # interface no navegador, http://localhost:3003, com cenários simulados
+npm run test                # vitest
 npm run lint
 npm run typecheck
-cd .. && cargo test --workspace
+cd .. && cargo test --workspace && cargo clippy --workspace --all-targets
 ```
 
-Para compilar o instalador local (`.app` / `.dmg` / `.exe`):
+Os cenários de simulação (`desktop/app/app/fixtures/scenarios.json`) reproduzem o que o cliente enviaria: abra, por
+exemplo, `http://localhost:3003/?scenario=draft-locked#/draft` ou `?scenario=in-game-late#/game`. O
+`./sim-lcu.sh`, na raiz, simula uma seleção de campeões completa sem compilar o Rust.
 
-```bash
-cd desktop/app
-npm run tauri -- build --config flavor.json
-```
+| Pasta | Conteúdo |
+|---|---|
+| `desktop/src-tauri` | O app Tauri: comandos, janelas, overlay, menu e atualizador |
+| `desktop/crates/lcu` | Cliente do LCU: descoberta, eventos, runas, itens e draft |
+| `desktop/crates/live-client` | Live Client Data API durante a partida |
+| `desktop/crates/phone-link` | Servidor do celular e a criptografia do pareamento |
+| `desktop/crates/shell-state` | Estado do cliente compartilhado entre as janelas |
+| `desktop/app` | A interface em Nuxt, que estende `web/layers/common` |
+| `mobile/` | App Android em Kotlin + Jetpack Compose, com testes de captura (Roborazzi) |
+| `voice-packs/` | Pacotes de voz das dicas |
+| `web/`, `backend/`, `admin/` | Site, API .NET e portal herdados do original (não implantados neste fork) |
 
-> **CI/CD e auto-update:** a CI gera versões `0.5.<run_number>` assinadas e publica o feed `latest.json` na tag `latest`. Ao gerar um build manual local, defina em `desktop/flavor.json` uma versão acima da que está em `latest.json` (com `"createUpdaterArtifacts": false`) para que o updater do Tauri não faça downgrade automático para a versão da CI ao abrir o app.
+**Android** (`mobile/`), com JDK 21 e o Android SDK:
 
-### Mobile — Android (`mobile/`)
-
-Requisitos: **JDK 21** (`JAVA_HOME`) e **Android SDK** (`ANDROID_HOME`, platform `android-37.2`, build-tools `36`).
-
-```bash
+```sh
 cd mobile
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
-export ANDROID_HOME=~/Library/Android/sdk
-
-# Testes de protocolo (vetores X25519 / ChaCha20 contra a crate Rust):
-./gradlew :app:testDebugUnitTest --tests "lol.truemain.mobile.link.VectorsTest"
-
-# Regerar todos os screenshots (Roborazzi):
-./gradlew :app:testDebugUnitTest --tests "lol.truemain.mobile.screens.ScreenshotTest"
-
-# Gerar APKs (saída em mobile/app/build/outputs/apk/):
-./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest      # inclui os vetores X25519/ChaCha20 contra a crate Rust
 ./gradlew :app:assembleRelease
 ```
 
----
+## Releases
+
+São automáticas.
+
+- **Desktop:** cada push na `main` que muda o app compila macOS (Apple Silicon e Intel) e Windows, com a versão
+  `0.5.<número da execução>`, e substitui a release `latest` pelos instaladores, os pacotes do atualizador e o
+  `latest.json`. Se algum instalador falhar, a release atual fica como está. Em outras branches, o mesmo
+  workflow só compila e guarda os artefatos, e mudanças no overlay passam também por um teste no Windows
+  (`desktop-overlay-windows.yml`).
+- **Android:** cada push na `main` que muda `mobile/` publica o `.apk` na release `android-latest`.
+- Mudanças só em `.md` não geram build.
 
 ## O que este fork muda
 
 Em relação ao [projeto original](https://github.com/ilyanfraimbault/TrueMain):
 
-- **App Android companheiro (`mobile/`) + Phone Link (`desktop/crates/phone-link`):** controle do cliente do League pelo celular via Wi-Fi com criptografia ponta a ponta, descoberta automática, sincronização de tema e visual alinhado ao desktop.
-- **Stats for Nerds (`/nerd-stats`):** análise profunda do histórico expandido com leitura em texto simples, nível de confiança e matemática detalhada.
-- **Overlay evoluído + Pacotes de voz (`voice-packs/`):** CS/min ao vivo, ouro da rota, objetivos, próximo item e dicas faladas.
-- **Idioma:** app desktop e mobile em **português do Brasil** (e inglês), incluindo nomes e descrições de itens, campeões, runas e feitiços.
-- **16 temas + Claro/Escuro:** com 14 cores de destaque no app, overlay, ícone e celular.
-- **Identidade visual:** layout inspirado no Blitz nas cores do TrueMain — Sora nos títulos, Figtree no texto, ícones Tabler e brasões metálicos para tiers.
-- **Múltiplas fontes de dados:** TrueMain, Blitz, op.gg, lolalytics e Tencent, sem exigir chave da API da Riot.
-- **Confronto · Jev, Meus kits, Analytics, ProBuild, Habilidades, Classes, Itens/Runas, Notas da atualização e Swiftplay.**
-- **Simulador local (`./sim-lcu.sh`)** e **atualização automática** via GitHub Releases (`.github/workflows/desktop-build.yml`).
-
----
-
-## Estrutura do repositório
-
-```text
-desktop/       App desktop em Tauri (src-tauri + crates/{lcu,phone-link} em Rust, app/ em Nuxt)
-mobile/        App companheiro Android (Kotlin + Jetpack Compose + testes Roborazzi)
-voice-packs/   Pacotes de voz para dicas em partida no overlay
-web/           Site público herdado do original; web/layers/common é compartilhado com o desktop
-backend/       Solução .NET herdada do original (Api, Ingestor, Core, Data) — não implantada neste fork
-admin/         Portal administrativo herdado do original — não implantado neste fork
-docs/          Documentação, RFCs e capturas de tela do desktop
-```
-
----
-
-## De onde vêm os dados
-
-| Fonte | Uso |
-|---|---|
-| API do TrueMain (`truemain.lol`) | Estatísticas na fonte TrueMain, recomendações de draft/próximo item e referências por elo |
-| Blitz (`iesdev.com`) | Perfis, partidas de qualquer jogador, elos da partida, builds, pros e divisão de dano |
-| op.gg (API oficial) | Ranking, temporadas, rotas da selva e estatísticas na fonte op.gg |
-| lolalytics e Tencent | Estatísticas nessas fontes *(experimental)* |
-| [championmastery.gg](https://championmastery.gg) | Pontos exatos de maestria no painel |
-| [Jev](https://typesafe.ai) | Avaliação de builds e sugestões no modo Jev (com chave própria do usuário) |
-| [Data Dragon](https://developer.riotgames.com/docs/lol) e [Community Dragon](https://www.communitydragon.org/) | Nomes, textos, ícones e *splash arts* de campeões, itens, feitiços e runas |
-| Cliente do League (local) | Lobby, seleção de campeões, perfil, histórico, maestria e partida ao vivo |
-| [Wiki do League](https://wiki.leagueoflegends.com/) e `leagueoflegends.com` | Subclasses de campeões e notas de atualização |
-
----
+- **App Android e Phone Link**, com criptografia ponta a ponta e tema sincronizado com o desktop.
+- **Estatísticas para nerds**, overlay com dicas por voz e a tela de partida com a ficha dos jogadores.
+- **Várias fontes de dados** (TrueMain, Blitz, op.gg, lolalytics e Tencent), sem chave da API da Riot.
+- **Confronto · Jev, Meus kits, Análise, Builds de pros, Classes, Itens e runas, Notas da atualização e Swiftplay.**
+- **Português do Brasil**, identidade visual própria e temas.
+- **Atualização automática** pelas releases deste repositório.
 
 ## Licença e créditos
 
-- **Licença:** [PolyForm Noncommercial 1.0.0](LICENSE), a mesma do projeto original. Uso permitido para fins **não comerciais**, mantendo o aviso de `LICENSE` (*Required Notice: Copyright 2026 Ilyan Fraimbault*).
-- **Projeto original:** [ilyanfraimbault/TrueMain](https://github.com/ilyanfraimbault/TrueMain), de Ilyan Fraimbault. Este repositório é um fork independente.
-- **Ícones:** [Tabler](https://tabler.io/icons) (MIT), [Phosphor](https://phosphoricons.com) (MIT) e [Lucide](https://lucide.dev) (ISC).
-- **Fontes:** [Sora](https://fonts.google.com/specimen/Sora), [Figtree](https://fonts.google.com/specimen/Figtree) e [Geist Mono](https://vercel.com/font) (SIL OFL).
-- **Dados do jogo e arte:** Riot Games. O TrueMain **não é endossado pela Riot Games** e não reflete as opiniões da Riot Games nem de quem esteja envolvido na produção ou gerenciamento das propriedades da Riot Games. League of Legends e Riot Games são marcas registradas da Riot Games, Inc.
+- **Licença:** [PolyForm Noncommercial 1.0.0](LICENSE), a mesma do projeto original. Uso permitido para fins **não
+  comerciais**, mantendo o aviso de `LICENSE` (*Required Notice: Copyright 2026 Ilyan Fraimbault*).
+- **Projeto original:** [ilyanfraimbault/TrueMain](https://github.com/ilyanfraimbault/TrueMain), de Ilyan
+  Fraimbault. Este repositório é um fork independente.
+- **Ícones:** [Tabler](https://tabler.io/icons) (MIT), [Phosphor](https://phosphoricons.com) (MIT) e
+  [Lucide](https://lucide.dev) (ISC). **Fontes:** [Sora](https://fonts.google.com/specimen/Sora),
+  [Figtree](https://fonts.google.com/specimen/Figtree) e [Geist Mono](https://vercel.com/font) (SIL OFL).
+- **Dados do jogo e arte:** Riot Games. O TrueMain **não é endossado pela Riot Games** e não reflete as opiniões da
+  Riot Games nem de quem esteja envolvido na produção ou gerenciamento das propriedades da Riot Games. League of
+  Legends e Riot Games são marcas registradas da Riot Games, Inc.
