@@ -4,6 +4,7 @@ import type { GamePlayer } from '~/types/game'
 import type { LoadingPlayer } from '~/types/loading'
 import type { Premade } from '~/utils/premade'
 import { regionOfPlatform, splitRiotId } from '~/utils/blitz/player'
+import { NuxtLink } from '#components'
 
 /**
  * One player on the board: champion with its level and summoner spells, then
@@ -70,7 +71,7 @@ const profile = computed(() => {
   <div v-if="player" class="flex min-w-0 items-center gap-2.5" :class="mirrored && 'flex-row-reverse'">
     <div class="relative shrink-0">
       <component
-        :is="profile ? resolveComponent('NuxtLink') : 'div'"
+        :is="profile ? NuxtLink : 'div'"
         :to="profile ?? undefined"
         class="relative block size-12 overflow-hidden rounded-lg bg-elevated ring-1 ring-white/10"
         :class="profile && 'transition hover:ring-primary/60'"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { loadingOfAlias, splashOfAlias, splashOfSkin } from '~/composables/useChampionStatics'
+import { loadingOfAlias, splashOfAlias, splashOfSkin, tileOfAlias } from '~/composables/useChampionStatics'
 
 /**
  * Champion art as a background: fills its positioned parent and carries the
@@ -21,7 +21,8 @@ const props = withDefaults(defineProps<{
   championId?: number | null
   alias?: string | null
   skinId?: number | null
-  kind?: 'splash' | 'loading'
+  /** `tile` for a band much wider than tall: the face-centred square, where a splash would show a strip without the face. */
+  kind?: 'splash' | 'loading' | 'tile'
   /** Which fade to lay over the art — see main.css. */
   fade?: 'x' | 'y' | 'vignette' | 'none'
   /** CSS object-position. Splashes keep their subject right of centre. */
@@ -35,16 +36,18 @@ const props = withDefaults(defineProps<{
   loading?: 'eager' | 'lazy'
 }>(), { championId: null, alias: null, skinId: null, kind: 'splash', fade: 'x', position: '70% 20%', skeleton: true, loading: 'eager' })
 
-const { splashOf, loadingOf, aliasOf } = useChampionStatics()
+const { aliasOf } = useChampionStatics()
 
 const source = computed(() => {
   if (props.skinId) {
     const alias = aliasOf(Math.floor(props.skinId / 1000))
     return alias ? splashOfSkin(alias, props.skinId % 1000) : null
   }
-  if (props.alias) return props.kind === 'loading' ? loadingOfAlias(props.alias) : splashOfAlias(props.alias)
-  if (!props.championId) return null
-  return props.kind === 'loading' ? loadingOf(props.championId) : splashOf(props.championId)
+  const alias = props.alias ?? (props.championId ? aliasOf(props.championId) : null)
+  if (!alias) return null
+  if (props.kind === 'loading') return loadingOfAlias(alias)
+  if (props.kind === 'tile') return tileOfAlias(alias)
+  return splashOfAlias(alias)
 })
 
 const scrim = computed(() => ({
