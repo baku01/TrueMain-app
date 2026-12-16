@@ -122,8 +122,12 @@ const risk = computed(() => {
     :style="{ animationDelay: `${(rank - 1) * 55}ms` }"
     :title="why"
   >
-    <!-- The loading art, a portrait like the card and a fraction of a splash's weight; lazy, the grid scrolling past the fold. -->
-    <ChampionArt :champion-id="championId" kind="loading" loading="lazy" fade="none" position="50% 18%" class="absolute inset-0 transition duration-500 group-hover:scale-[1.04]" :class="thin && 'opacity-70'" />
+    <!--
+      The face-centred tile, a fraction of a splash's weight. Not the loading art:
+      a wide window makes the card wider than tall, and the strip left of that tall
+      portrait cut the face for half the roster. Lazy, the grid scrolling past the fold.
+    -->
+    <ChampionArt :champion-id="championId" kind="tile" loading="lazy" fade="none" position="50% 35%" class="absolute inset-0 transition duration-500 group-hover:scale-[1.04]" :class="thin && 'opacity-70'" />
     <div class="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/55 via-40% to-transparent to-75%" />
 
     <!-- The score: Jev's in its ring, its breakdown on hover; else the leading reason's figure. -->
