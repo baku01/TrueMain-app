@@ -84,7 +84,8 @@ export function retryAfterOf(error: unknown, now = Date.now()): number | null {
 export function failureOf(error: unknown): JevFailure {
   const message = messageOf(error)
   const status = statusOf(error, message)
-  if (/no Jev API key/i.test(message)) return { kind: 'noKey', status, message, retryable: false }
+  // No key for TypeSafe, or the local model chosen and not downloaded: either way, Settings.
+  if (/no Jev API key|local Jev model is not downloaded/i.test(message)) return { kind: 'noKey', status, message, retryable: false }
   if (status === 401 || status === 403) return { kind: 'badKey', status, message, retryable: false }
   if (status === 429) return { kind: 'rateLimited', status, message, retryable: true }
   if (status !== null) return { kind: 'http', status, message, retryable: !REFUSED.has(status) }

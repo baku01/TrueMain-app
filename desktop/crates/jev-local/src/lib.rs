@@ -76,6 +76,11 @@ fn bytes_under(dir: &Path) -> u64 {
 pub struct LocalJev {
     root: PathBuf,
     engine: Engine,
+    /// One ask reads at a time. The page sends its batches together, and olaya
+    /// loads a model unlocked: the first asks after a launch would each load
+    /// the ~600 MB weights, then share the CPU — one after the other they
+    /// finish no later, in a fraction of the memory.
+    asking: std::sync::Mutex<()>,
 }
 
 impl LocalJev {
@@ -95,7 +100,11 @@ impl LocalJev {
             .max_loaded(1)
             .build()
             .map_err(|error| LocalError::Runtime(error.to_string()))?;
-        Ok(Self { root, engine })
+        Ok(Self {
+            root,
+            engine,
+            asking: std::sync::Mutex::new(()),
+        })
     }
 
     fn model_dir(&self) -> PathBuf {
@@ -165,6 +174,8 @@ impl LocalJev {
             return Err(LocalError::NotInstalled);
         }
         let questions = Questions::from(request.questions);
+        // A panicked ask leaves nothing half-done to guard: the lock is taken back.
+        let _turn = self.asking.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let response = self
             .engine
             .ask(MODEL, &request.state, &questions)
@@ -228,7 +239,9 @@ mod tests {
             "questions": {
                 "armor": { "type": "noul", "instructions": "Does the enemy team mostly deal physical damage?" },
                 "threat": { "type": "choice", "instructions": "Which enemy threatens a squishy carry most?", "criteria": { "zed": "Zed", "malphite": "Malphite" } },
-                "engage": { "type": "score", "instructions": { "question": "How strong is this champion's engage?", "champion": "Malphite" }, "criteria": ["none", "some", "strong"] }
+                "engage": { "type": "score", "instructions": { "question": "How strong is this champion's engage?", "champion": "Malphite" }, "criteria": ["none", "some", "strong"] },
+                // As the item reads ask it (`itemFactsRequest`): a noul with both sides described.
+                "antiheal": { "type": "noul", "instructions": "Does `item` cut the healing of the enemies its holder hits? item: Executioner's Calling, applies Grievous Wounds on physical damage", "criteria": { "true": "It cuts their healing", "false": "It does nothing to their healing" } }
             }
         });
         let started = std::time::Instant::now();
@@ -240,5 +253,7 @@ mod tests {
         assert!(["zed", "malphite"].contains(&reply["answers"]["threat"]["choice"].as_str().unwrap()));
         let score = reply["answers"]["engage"]["score"].as_f64().unwrap();
         assert!((0.0..=2.0).contains(&score));
+        let antiheal = reply["answers"]["antiheal"]["noul"].as_f64().unwrap();
+        assert!((0.0..=1.0).contains(&antiheal));
     }
 }

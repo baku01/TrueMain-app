@@ -3561,8 +3561,6 @@ dependencies = [
 [[package]]
 name = "olaya-candle"
 version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b95e3be132fe26ea5cfd0fbccedd031b8b2fc31fa90977be8e31270a247bedb5"
 dependencies = [
  "candle-core",
  "candle-nn",

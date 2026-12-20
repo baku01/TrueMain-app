@@ -25,6 +25,8 @@ const cause = computed(() => {
   if (failure.kind === 'badKey') return t('jev.error.badKey', { status: failure.status ?? '' })
   if (failure.kind === 'noKey') return t('jev.card.noKey')
   if (failure.kind === 'http') return t('jev.error.http', { status: failure.status ?? '' })
+  // An unclassified failure says what failed too, in the shell's words: the local model's load or read errors land here.
+  if (failure.kind === 'other' && failure.message) return `${t('jev.error.other')} (${failure.message})`
   return t(`jev.error.${failure.kind}`)
 })
 // A request Jev refused as malformed or too large (400, 413, 422) fails the same way again: no retry offered.

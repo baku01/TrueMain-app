@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["crates/jev-local", "crates/lcu", "crates/live-client", "crates/phone-link", "crates/shell-state", "src-tauri"]
+# Third-party crates carried with a patch (`[patch.crates-io]` below): built, not tested, as their own.
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -21,3 +23,9 @@ tracing = "0.1"
 lto = "thin"
 codegen-units = 1
 strip = true
+
+# olaya-candle 0.2.4 with GLiClass's dot-product scorer (`scorer_type: "simple"`),
+# which OpenJev Verdict uses and the published crate refuses: `vendor/olaya-candle`,
+# its changes in `src/families/gliclass.rs` (`Scorer::Dot`), #20.
+[patch.crates-io]
+olaya-candle = { path = "vendor/olaya-candle" }

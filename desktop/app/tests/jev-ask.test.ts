@@ -28,6 +28,10 @@ const failingFirst = (times: number, error: unknown) => {
 describe('failureOf', () => {
   it('tells a missing key, a refused one, too many requests and another status apart, from the shell\'s message or the fetch error', () => {
     expect(failureOf('no Jev API key is set')).toMatchObject({ kind: 'noKey' })
+    // The local model chosen but not downloaded (`LocalError::NotInstalled`): Settings, like a missing key.
+    expect(failureOf('the local Jev model is not downloaded')).toMatchObject({ kind: 'noKey', retryable: false })
+    // A local load or read failure keeps the shell's words for the alert.
+    expect(failureOf('local Jev failed: model load failed: GLiClass uni-encoder requires scorer_type=mlp')).toMatchObject({ kind: 'other', message: 'local Jev failed: model load failed: GLiClass uni-encoder requires scorer_type=mlp' })
     expect(failureOf('Jev answered 401 Unauthorized: bad key')).toMatchObject({ kind: 'badKey', status: 401 })
     expect(failureOf(Object.assign(new Error('Forbidden'), { statusCode: 403 }))).toMatchObject({ kind: 'badKey', status: 403 })
     expect(failureOf('Jev answered 429 Too Many Requests: slow down')).toMatchObject({ kind: 'rateLimited', status: 429 })
