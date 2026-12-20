@@ -69,7 +69,8 @@ const WRAPPED = 'col-span-5 col-start-2 @min-[66rem]:col-span-1 @min-[66rem]:col
             <UBadge v-if="option.situational" :label="t('jev.card.situational')" color="warning" variant="subtle" size="xs" />
             <UBadge v-if="entry.scored[option.key]?.misfit" :label="t('jev.card.misfit')" color="error" variant="subtle" size="xs" :title="t('jev.card.misfitHint')" />
           </span>
-          <span class="text-sm font-semibold tabular-nums" :class="option.key === entry.pick.key ? 'text-primary' : 'text-muted'" :title="t('jev.card.totalHint')">{{ Math.round((entry.scored[option.key]?.total ?? 0) * 100) }}</span>
+          <span v-if="entry.teacherRanks" class="text-sm font-semibold tabular-nums">{{ entry.teacherRanks[option.key] ? '#' + entry.teacherRanks[option.key] : '—' }}</span>
+          <span v-else class="text-sm font-semibold tabular-nums" :class="option.key === entry.pick.key ? 'text-primary' : 'text-muted'" :title="t('jev.card.totalHint')">{{ Math.round((entry.scored[option.key]?.total ?? 0) * 100) }}</span>
           <span class="w-12 text-right text-xs font-semibold tabular-nums" :class="option.games ? tone(option.winRate) : 'text-dimmed'">{{ option.games ? formatPercentage(option.winRate, 1) : '—' }}</span>
           <span class="w-18 text-right text-mini tabular-nums text-muted">{{ option.games ? `${formatPercentage(option.pickRate, 1)} · ${compactNum.format(option.games)}` : '—' }}</span>
           <span v-if="entry.scored[option.key]?.answers.length" class="flex flex-wrap gap-1 text-2xs font-semibold">
@@ -86,7 +87,7 @@ const WRAPPED = 'col-span-5 col-start-2 @min-[66rem]:col-span-1 @min-[66rem]:col
       <div :class="COLUMNS" class="px-2 text-2xs font-semibold uppercase tracking-wide text-dimmed">
         <span />
         <span>{{ t('jev.col.option') }}</span>
-        <span>{{ t('jev.col.score') }}</span>
+        <span>{{ ranked[0]?.teacherRanks ? 'Teacher' : t('jev.col.score') }}</span>
         <span class="text-right">{{ t('jev.col.winRate') }}</span>
         <span class="text-right">{{ t('jev.col.pick') }}</span>
         <span class="text-right">{{ t('jev.col.wpa') }}</span>
@@ -120,7 +121,8 @@ const WRAPPED = 'col-span-5 col-start-2 @min-[66rem]:col-span-1 @min-[66rem]:col
             </span>
 
             <!-- The score. -->
-            <span class="flex items-center gap-2" :title="t('jev.card.totalHint')">
+            <span v-if="entry.teacherRanks" class="tabular-nums">{{ entry.teacherRanks[option.key] ? '#' + entry.teacherRanks[option.key] : '—' }}</span>
+            <span v-else class="flex items-center gap-2" :title="t('jev.card.totalHint')">
               <span class="w-7 text-right text-base font-semibold tabular-nums" :class="option.key === entry.pick.key ? 'text-primary' : 'text-muted'">{{ Math.round((entry.scored[option.key]?.total ?? 0) * 100) }}</span>
               <span class="h-1.5 flex-1 overflow-hidden rounded-full bg-accented/70">
                 <span class="block h-full rounded-full" :class="option.key === entry.pick.key ? 'bg-primary' : 'bg-(--ui-text-dimmed)'" :style="{ width: percent(entry.scored[option.key]?.total) }" />

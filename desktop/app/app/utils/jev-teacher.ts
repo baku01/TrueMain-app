@@ -4,7 +4,6 @@ import type { RankedSlot } from '~/utils/jev-recommend'
 import type { BuildOptions } from '~/utils/sources/model'
 import { fitsWith } from '~/utils/item-groups'
 import { CORE_ITEMS, WORLD_ATLAS, closestCore, coreSlot, firstSlots, laidBuild, laterSlot, laterSlotNumbers, roomFor, standardCore } from '~/utils/jev-build'
-import { rankSlot } from '~/utils/jev-recommend'
 
 /** The buyer is always token zero, opponents always start at token five, even in an incomplete draft. */
 function teacherBoard(championId: number, request: CompositionBuildRequest) {
@@ -23,10 +22,9 @@ function teacherBoard(championId: number, request: CompositionBuildRequest) {
 export async function teacherBuild(championId: number, request: CompositionBuildRequest, options: BuildOptions, names: Names, consumable: (id: number) => boolean) {
   const { invoke } = await import('@tauri-apps/api/core')
   const board = teacherBoard(championId, request)
-  const neutral = { physical: 0, magic: 0, cc: 0, heal: 0, burst: 0, autos: 0, tanks: 0 }
   const rank = (slot: JevSlot): RankedSlot => {
-    const { standard, scored } = rankSlot(slot, { team: neutral, lane: neutral, itemReads: new Map(), tags: () => [], fits: {}, urgency: null })
-    return { slot, standard, scored, pick: standard }
+    const standard = slot.options[0]!
+    return { slot, standard, scored: {}, pick: standard, teacherRanks: {} }
   }
   const ranked = firstSlots(options, names, consumable, request.position === 'UTILITY' ? WORLD_ATLAS : undefined).map(rank)
   const pick = (name: string) => ranked.find(entry => entry.slot.name === name)?.pick ?? null
@@ -37,7 +35,12 @@ export async function teacherBuild(championId: number, request: CompositionBuild
     const candidates = entry.slot.options.map(option => option.itemIds[0]!)
     if (candidates.length < 2) return
     const order = await invoke<number[]>('jev_teacher_rank', { ...board, items, runes, slot, candidates })
-    const id = order.find(value => candidates.includes(value))
+    const recognized = order.filter(value => candidates.includes(value))
+    entry.teacherRanks = Object.fromEntries(entry.slot.options.flatMap((option) => {
+      const index = recognized.indexOf(option.itemIds[0]!)
+      return index < 0 ? [] : [[option.key, index + 1]]
+    }))
+    const id = recognized[0]
     entry.pick = entry.slot.options.find(option => option.itemIds[0] === id) ?? entry.standard
   }
 

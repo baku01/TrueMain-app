@@ -101,20 +101,19 @@ impl Teacher {
         candidates: &[u32],
     ) -> Result<Vec<u32>, String> {
         let (players, condition, ids) = features::encode(champions, roles, items, runes, slot)?;
-        let predict = |weights| {
+        let predict = |weights: &Weights| {
             network::predict(weights, &players, &condition, 0)
                 .ok()
                 .filter(|v| v.len() == ids.len() && v.iter().all(|x| x.is_finite()))
         };
-        let logits = self
-            .gpu
-            .as_ref()
-            .and_then(predict)
-            .or_else(|| {
+        let metal = self.gpu.as_ref().and_then(predict);
+        let logits = match metal {
+            Some(logits) => logits,
+            None => {
                 self.gpu = None;
-                predict(&self.cpu)
-            })
-            .ok_or("Teacher: could not score purchases")?;
+                predict(&self.cpu).ok_or("Teacher: could not score purchases")?
+            }
+        };
         let mut ranked = ids
             .into_iter()
             .zip(logits)

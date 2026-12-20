@@ -25,6 +25,8 @@ describe('Teacher builds', () => {
   it('pads teams, reuses the selected purchase and ignores output outside the source pool', async () => {
     invoke.mockReset().mockResolvedValueOnce([999999, 3118]).mockResolvedValueOnce([3157])
     const result = await build()
+    const first = result.ranked.find(entry => entry.slot.kind === 'item')!
+    expect(first.teacherRanks?.[first.pick.key]).toBe(1)
     expect(invoke).toHaveBeenNthCalledWith(1, 'jev_teacher_rank', {
       champions: [103, 64, 0, 0, 0, 61, 0, 0, 0, 0],
       roles: ['MIDDLE', 'JUNGLE', '', '', '', 'MIDDLE', '', '', '', ''],
