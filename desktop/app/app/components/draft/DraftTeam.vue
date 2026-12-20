@@ -221,7 +221,7 @@ function label(row: TeamRow) {
         <div class="relative w-full">
           <button
             type="button"
-            class="block h-32 w-full rounded-lg outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary"
+            class="block h-[5.75rem] w-full rounded-lg outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary xl:h-25"
             :class="readable(row) ? 'hover:brightness-115' : 'cursor-default'"
             :aria-disabled="!readable(row)"
             :draggable="correctable && row.championId !== null"

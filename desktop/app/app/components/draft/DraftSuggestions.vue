@@ -148,8 +148,8 @@ const inspected = computed(() => {
 </script>
 
 <template>
-  <section class="@container flex min-w-0 flex-col gap-4">
-    <header class="flex flex-col gap-1.5">
+  <section class="@container flex h-full min-h-0 min-w-0 flex-col gap-2.5">
+    <header class="flex shrink-0 flex-col gap-1">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div class="flex items-center gap-2">
           <h2 class="font-display text-lg font-bold tracking-tight text-highlighted">{{ mode === 'ban' ? t('draft.sugg.yourBan') : t('draft.sugg.yourPick') }}</h2>
@@ -186,12 +186,12 @@ const inspected = computed(() => {
     </p>
 
     <template v-if="shown.length || others.length">
-      <div class="grid items-start gap-4" :class="mode === 'pick' && cards.length ? '@3xl:grid-cols-[minmax(19rem,23.5rem)_minmax(0,1fr)]' : ''">
+      <div class="grid min-h-0 flex-1 items-stretch gap-3" :class="mode === 'pick' && cards.length ? 'lg:grid-cols-[minmax(16.5rem,18.5rem)_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]' : ''">
         <!-- The card in focus is ringed by CSS (the style below), never by a hovered id held here: one would re-render every card on each hover. -->
         <ol
           v-if="cards.length"
           class="suggestion-grid"
-          :class="mode === 'pick' ? 'flex flex-col gap-1.5' : 'grid grid-cols-2 gap-2.5 @lg:grid-cols-3 @5xl:grid-cols-5'"
+          :class="mode === 'pick' ? 'flex min-h-0 flex-col gap-0.5 overflow-y-auto pr-1' : 'grid grid-cols-2 gap-2.5 overflow-y-auto @lg:grid-cols-3 @5xl:grid-cols-5'"
         >
           <li
             v-for="(item, index) in cards"
@@ -242,7 +242,7 @@ const inspected = computed(() => {
           :enemies="enemies"
           :lane-opponent-confidence="laneOpponentConfidence"
           :elo-bracket="eloBracket"
-          class="@3xl:sticky @3xl:top-0"
+          class="min-h-0 overflow-y-auto"
           @preview="emit('preview', $event)"
         />
       </div>

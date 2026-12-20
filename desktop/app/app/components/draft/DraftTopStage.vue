@@ -46,7 +46,7 @@ const urgent = computed(() => props.secondsLeft > 0 && props.secondsLeft <= 10)
 </script>
 
 <template>
-  <div class="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_9.5rem_minmax(0,1fr)]">
+  <div class="grid items-start gap-2 md:grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)] lg:gap-3 xl:grid-cols-[minmax(0,1fr)_7.5rem_minmax(0,1fr)]">
     <DraftTeamColumn
       team="ally"
       :rows="allyRows"
@@ -76,8 +76,8 @@ const urgent = computed(() => props.secondsLeft > 0 && props.secondsLeft <= 10)
       </template>
     </DraftTeamColumn>
 
-    <div class="flex flex-col items-center justify-center gap-1.5 px-2 text-center lg:mt-6">
-      <div class="relative flex size-[4.25rem] items-center justify-center">
+    <div class="flex flex-col items-center justify-center gap-1 px-1 text-center md:mt-5">
+      <div class="relative flex size-14 items-center justify-center xl:size-16">
         <svg viewBox="0 0 64 64" class="pointer-events-none absolute inset-0 size-full -rotate-90">
           <circle cx="32" cy="32" r="28" fill="none" stroke-width="3" class="stroke-white/10" />
           <circle
@@ -95,7 +95,7 @@ const urgent = computed(() => props.secondsLeft > 0 && props.secondsLeft <= 10)
         </svg>
         <span
           v-if="secondsLeft > 0"
-          class="relative font-display text-base font-bold leading-none tabular-nums"
+          class="relative font-display text-sm font-bold leading-none tabular-nums xl:text-base"
           :class="urgent ? 'text-primary' : 'text-highlighted'"
         >0:{{ String(secondsLeft).padStart(2, '0') }}</span>
         <UIcon v-else name="i-tabler-swords" class="relative size-5 text-dimmed" />

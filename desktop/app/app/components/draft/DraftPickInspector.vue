@@ -122,17 +122,17 @@ const reasonLines = computed(() => props.item.reasons.slice(0, 4).map(r => descr
 </script>
 
 <template>
-  <div class="surface flex min-w-0 flex-col gap-3 rounded-xl p-4">
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-default pb-3">
-      <div class="flex min-w-0 items-center gap-3">
-        <ChampionPortrait :champion-id="item.championId" size="md" class="size-12! rounded-xl! ring-1 ring-white/10" />
+  <div class="@container flex min-w-0 flex-col gap-2 lg:border-l lg:border-default lg:pl-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-default pb-1.5">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <ChampionPortrait :champion-id="item.championId" size="md" class="size-10! rounded-xl! ring-1 ring-white/10" />
         <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="rounded bg-primary/15 px-1.5 py-0.5 text-2xs font-bold tabular-nums text-primary">#{{ rank }}</span>
-            <h3 class="truncate font-display text-lg font-bold text-highlighted">{{ nameOf(item.championId) }}</h3>
-            <TierBadge v-if="entry" :caption="false" :size="20" :tier="entry.tier" />
+          <div class="flex items-center gap-1.5">
+            <span class="rounded bg-primary/15 px-1.5 py-0.5 text-3xs font-bold tabular-nums text-primary">#{{ rank }}</span>
+            <h3 class="truncate font-display text-base font-bold text-highlighted">{{ nameOf(item.championId) }}</h3>
+            <TierBadge v-if="entry" :caption="false" :size="18" :tier="entry.tier" />
           </div>
-          <p class="mt-0.5 text-xs text-muted">
+          <p class="mt-0.5 truncate text-mini text-muted">
             {{ positionLabel(position, { short: true }) ?? position }}
             <template v-if="entry"> · {{ formatPercentage(projection.baseWinRate, 1) }} WR</template>
             <template v-if="comfort"> · {{ comfort }}</template>
@@ -140,12 +140,12 @@ const reasonLines = computed(() => props.item.reasons.slice(0, 4).map(r => descr
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
         <div v-if="entry || draftScore !== null" class="text-right">
-          <p v-if="entry" class="font-display text-xl font-bold leading-none tabular-nums" :class="winRateTone(projection.projectedWinRate)">
+          <p v-if="entry" class="font-display text-lg font-bold leading-none tabular-nums" :class="winRateTone(projection.projectedWinRate)">
             {{ formatPercentage(projection.projectedWinRate, 1) }}
           </p>
-          <p class="mt-1 text-2xs font-semibold tabular-nums text-muted">
+          <p class="mt-0.5 whitespace-nowrap text-3xs font-semibold tabular-nums text-muted">
             <template v-if="entry && Math.abs(projection.netDraftDelta) >= 0.0005">{{ t('draft.inspector.deltaVsAvg', { delta: formatPoints(projection.netDraftDelta) }) }}</template>
             <template v-if="entry && Math.abs(projection.netDraftDelta) >= 0.0005 && draftScore !== null"> · </template>
             <template v-if="draftScore !== null">{{ t('draft.inspector.pickScore') }} {{ draftScore }}</template>
@@ -158,34 +158,34 @@ const reasonLines = computed(() => props.item.reasons.slice(0, 4).map(r => descr
       </div>
     </div>
 
-    <div class="grid items-center gap-4 md:grid-cols-[14rem_minmax(0,1fr)]">
-      <div class="flex items-center justify-center rounded-xl bg-elevated/35 p-2 ring-1 ring-inset ring-white/[0.04]">
+    <div class="grid items-center gap-2.5 @xl:grid-cols-[15rem_minmax(0,1fr)]">
+      <div class="flex items-center justify-center rounded-lg bg-elevated/25 py-0.5">
         <DraftPickRadar :axes="radarAxes" />
       </div>
 
-      <div class="flex min-w-0 flex-col gap-2.5">
-        <div class="grid gap-2 sm:grid-cols-2">
-          <div v-for="bar in factorBars" :key="bar.key" class="flex flex-col gap-1 rounded-lg bg-elevated/45 px-2.5 py-2 ring-1 ring-inset ring-white/[0.04]">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="font-medium text-muted">{{ bar.label }}</span>
-              <span class="font-bold tabular-nums text-highlighted">{{ bar.value }}</span>
+      <div class="flex min-w-0 flex-col gap-1.5">
+        <div class="grid grid-cols-1 gap-1.5 @sm:grid-cols-2">
+          <div v-for="bar in factorBars" :key="bar.key" class="flex flex-col gap-0.5 rounded-md bg-elevated/35 px-2.5 py-1">
+            <div class="flex items-center justify-between gap-2 text-mini">
+              <span class="whitespace-nowrap font-medium text-muted">{{ bar.label }}</span>
+              <span class="shrink-0 font-bold tabular-nums text-highlighted">{{ bar.value }}</span>
             </div>
-            <div class="h-1.5 overflow-hidden rounded-full bg-accented/70">
+            <div class="h-1 overflow-hidden rounded-full bg-accented/70">
               <div class="h-full rounded-full transition-[width] duration-300" :class="bar.tone" :style="{ width: `${Math.max(8, Math.min(100, bar.pct))}%` }" />
             </div>
           </div>
         </div>
 
-        <div v-if="reasonLines.length || note" class="flex flex-wrap items-center gap-1.5">
-          <span class="stat-label mr-1">{{ t('draft.inspector.whyPick') }}:</span>
+        <div v-if="reasonLines.length || note" class="flex flex-wrap items-center gap-1">
+          <span class="stat-label mr-1 text-3xs!">{{ t('draft.inspector.whyPick') }}:</span>
           <span
             v-for="(line, index) in reasonLines"
             :key="index"
-            class="rounded-md bg-elevated/70 px-2 py-0.5 text-mini font-medium ring-1 ring-inset ring-white/[0.06]"
+            class="rounded bg-elevated/60 px-1.5 py-0.5 text-3xs font-medium ring-1 ring-inset ring-white/[0.05]"
             :class="line.tone === 'good' ? 'text-data-good' : line.tone === 'bad' ? 'text-data-bad' : 'text-default'"
             :title="line.full"
           >{{ line.short }}</span>
-          <span v-if="note" class="rounded-md bg-primary/10 px-2 py-0.5 text-mini font-semibold text-primary ring-1 ring-inset ring-primary/25" :title="note.text">
+          <span v-if="note" class="rounded bg-primary/10 px-1.5 py-0.5 text-3xs font-semibold text-primary ring-1 ring-inset ring-primary/25" :title="note.text">
             {{ note.adds === 'magic' ? t('draft.card.addsMagic') : t('draft.card.addsPhysical') }}
           </span>
         </div>
@@ -197,6 +197,7 @@ const reasonLines = computed(() => props.item.reasons.slice(0, 4).map(r => descr
       :wins-against="winsAgainst"
       :counters="counters"
       :pending="matchupsPending"
+      compact
       @preview="emit('preview', $event)"
     />
   </div>

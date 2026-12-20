@@ -121,36 +121,36 @@ const risk = computed(() => {
 <template>
   <div
     v-if="row"
-    class="group relative flex items-center gap-3 rounded-lg bg-elevated/60 px-3 py-2 ring-1 ring-white/[0.06] transition-colors hover:bg-elevated"
+    class="group relative flex items-center gap-2.5 rounded-lg border-b border-white/[0.05] px-2.5 py-1.5 transition-colors hover:bg-elevated/55"
     :title="why"
   >
     <span class="w-4 shrink-0 text-center font-display text-xs font-bold tabular-nums" :class="rank <= 3 ? 'text-primary' : 'text-dimmed'">{{ rank }}</span>
-    <span class="relative size-9 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
+    <span class="relative size-8 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10">
       <img v-if="portraitOf(championId)" :src="portraitOf(championId)!" :alt="nameOf(championId)" class="img-skeleton size-full object-cover" :class="thin && 'opacity-70'">
     </span>
 
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-1.5">
-        <span class="truncate font-display text-sm font-bold text-highlighted">{{ nameOf(championId) }}</span>
-        <TierBadge v-if="entry" :caption="false" :size="16" :tier="entry.tier" class="shrink-0" />
+        <span class="truncate font-display text-compact font-bold text-highlighted">{{ nameOf(championId) }}</span>
+        <TierBadge v-if="entry" :caption="false" :size="15" :tier="entry.tier" class="shrink-0" />
       </div>
-      <div class="mt-0.5 flex flex-wrap items-center gap-1">
+      <div class="mt-0.5 flex flex-nowrap items-center gap-1 overflow-hidden">
         <span
           v-for="(line, lIdx) in texts.slice(0, 2)"
           :key="lIdx"
-          class="rounded bg-default/70 px-1.5 py-px text-2xs font-semibold leading-tight"
+          class="truncate rounded bg-elevated/80 px-1.5 py-px text-3xs font-semibold leading-tight"
           :class="line.tone === 'good' ? 'text-data-good' : line.tone === 'bad' ? 'text-data-bad' : 'text-muted'"
         >{{ line.short }}</span>
-        <span v-if="!texts.length && note" class="rounded bg-primary/10 px-1.5 py-px text-2xs font-semibold text-primary">
+        <span v-if="!texts.length && note" class="truncate rounded bg-primary/10 px-1.5 py-px text-3xs font-semibold text-primary">
           {{ note.adds === 'magic' ? t('draft.card.addsMagic') : t('draft.card.addsPhysical') }}
         </span>
       </div>
     </div>
 
-    <div class="relative z-10 flex shrink-0 items-center gap-2">
+    <div class="relative z-10 flex shrink-0 items-center gap-1.5">
       <div class="text-right leading-tight">
-        <span v-if="entry" class="block font-display text-sm font-bold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate, 0) }}</span>
-        <span v-if="score !== null" class="block text-2xs font-semibold tabular-nums text-dimmed">{{ t('draft.inspector.pickScore') }} {{ Math.round(score * 100) }}</span>
+        <span v-if="entry" class="block font-display text-compact font-bold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate, 0) }}</span>
+        <span v-if="score !== null" class="block text-3xs font-semibold tabular-nums text-dimmed">{{ Math.round(score * 100) }}</span>
       </div>
       <slot name="action" />
     </div>

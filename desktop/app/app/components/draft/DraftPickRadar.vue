@@ -10,16 +10,16 @@ export interface RadarAxis {
 }
 
 /**
- * Clean 5-axis SVG Draft Radar Chart (Meta, Vs Enemy, Synergy, Team Fit, Safety),
- * styled after Invade's Draft Inspector to visualize multi-factor trade-offs at a glance.
+ * Clean 5-axis SVG Draft Radar Chart (Counter, Lane, Synergy, Team Fit, Safety)
+ * with generous viewBox padding (`280x196`) so outer numeric labels never clip.
  */
 const props = defineProps<{
   axes: RadarAxis[]
 }>()
 
-const CX = 110
-const CY = 92
-const R = 56
+const CX = 140
+const CY = 98
+const R = 52
 const RINGS = [0.33, 0.66, 1]
 
 function point(index: number, ratio: number) {
@@ -51,7 +51,7 @@ const dots = computed(() =>
 
 const labelPos = computed(() =>
   props.axes.map((axis, i) => {
-    const p = point(i, 1.32)
+    const p = point(i, 1.34)
     const dx = p.x - CX
     const anchor = Math.abs(dx) < 8 ? 'middle' : dx > 0 ? 'start' : 'end'
     return { ...axis, x: p.x, y: p.y, anchor }
@@ -60,7 +60,7 @@ const labelPos = computed(() =>
 </script>
 
 <template>
-  <svg viewBox="0 0 220 184" class="h-44 w-full select-none overflow-visible" aria-hidden="true">
+  <svg viewBox="0 0 280 196" class="h-40 w-full max-w-[16.5rem] select-none" aria-hidden="true">
     <polygon
       v-for="(pts, rIdx) in gridRings"
       :key="rIdx"
@@ -95,8 +95,8 @@ const labelPos = computed(() =>
       stroke-width="1.25"
     />
     <g v-for="lbl in labelPos" :key="lbl.key" :text-anchor="lbl.anchor">
-      <text :x="lbl.x" :y="lbl.y - 3" class="fill-ink-300 text-[9px] font-semibold">{{ lbl.label }}</text>
-      <text :x="lbl.x" :y="lbl.y + 8" class="fill-white text-[9.5px] font-bold tabular-nums">{{ lbl.display }}</text>
+      <text :x="lbl.x" :y="lbl.y - 3" class="fill-ink-300 text-[9.5px] font-semibold">{{ lbl.label }}</text>
+      <text :x="lbl.x" :y="lbl.y + 9" class="fill-white text-[10px] font-bold tabular-nums">{{ lbl.display }}</text>
     </g>
   </svg>
 </template>

@@ -224,7 +224,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
 
 <template>
   <!-- Invade-inspired two-zone draft layout: 5v5 teams & clock along the top, full-width suggestions/builds below. -->
-  <div class="relative isolate flex h-full flex-col gap-3 overflow-hidden px-4 pb-3 pt-3">
+  <div class="relative isolate flex h-full flex-col gap-2 overflow-y-auto px-3 py-2 lg:overflow-hidden">
     <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
       <ChampionArt v-if="duel.championId" :key="duel.championId" :champion-id="duel.championId" kind="splash" fade="none" position="50% 25%" :skeleton="false" class="absolute inset-0 opacity-[0.04] blur-xl transition-opacity duration-700" />
       <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_35%,var(--ui-bg)_100%)]" />
@@ -272,7 +272,9 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
       >
         <template #panels>
           <UPopover :content="{ align: 'end', sideOffset: 6 }">
-            <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-panel-right" :label="t('draft.panels.button')" />
+            <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-panel-right" :aria-label="t('draft.panels.button')" :title="t('draft.panels.button')">
+              <span class="hidden xl:inline">{{ t('draft.panels.button') }}</span>
+            </UButton>
             <template #content>
               <div class="w-80 max-h-[26rem] overflow-y-auto p-3">
                 <DraftSideLists
@@ -290,30 +292,29 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
         </template>
       </DraftCardHeader>
 
-      <!-- Suggestions: 2-column layout (ranked grid on left + team/enemy score & counters inspector on right). -->
-      <div v-if="tab === 'suggestions'" class="@container min-h-0 flex-1 overflow-y-auto p-4">
-        <div class="min-w-0">
-          <JevStatusAlert v-if="withJev && suggestionKind === 'pick'" class="mb-4" :status="jevPicks.status.value" :failure="jevPicks.failure.value" :partial="jevPicks.partial.value" @retry="jevPicks.ask()" />
-          <DraftSuggestions
-            v-model:my-pool="myPool"
-            :mode="suggestionKind"
-            :has-pool="hasPool"
-            :suggestions="shownPicks"
-            :target="banTarget"
-            :pending="suggestionKind === 'ban' ? banPending : ranking"
-            :error="suggestionKind === 'ban' ? banError : rankError"
-            :position="draft.myPosition"
-            :allies="lockedAllies"
-            :enemies="draft.enemyChampions"
-            :candidates="recommendation?.candidates ?? []"
-            :lane-opponent-confidence="recommendation?.laneOpponentConfidence ?? 1"
-            :elo-bracket="eloBracket"
-            :jev-scores="suggestionKind === 'pick' ? jevScores : null"
-            :weighted="weighted"
-            :subtitle="suggestionKind === 'pick' ? subtitle : null"
-            @preview="previewed = $event"
-          />
-        </div>
+      <!-- Suggestions: 2-column independent scroll layout (ranked list on left + team/enemy radar & counters on right). -->
+      <div v-if="tab === 'suggestions'" class="@container flex min-h-0 flex-1 flex-col overflow-hidden p-3">
+        <JevStatusAlert v-if="withJev && suggestionKind === 'pick'" class="mb-2 shrink-0" :status="jevPicks.status.value" :failure="jevPicks.failure.value" :partial="jevPicks.partial.value" @retry="jevPicks.ask()" />
+        <DraftSuggestions
+          v-model:my-pool="myPool"
+          :mode="suggestionKind"
+          :has-pool="hasPool"
+          :suggestions="shownPicks"
+          :target="banTarget"
+          :pending="suggestionKind === 'ban' ? banPending : ranking"
+          :error="suggestionKind === 'ban' ? banError : rankError"
+          :position="draft.myPosition"
+          :allies="lockedAllies"
+          :enemies="draft.enemyChampions"
+          :candidates="recommendation?.candidates ?? []"
+          :lane-opponent-confidence="recommendation?.laneOpponentConfidence ?? 1"
+          :elo-bracket="eloBracket"
+          :jev-scores="suggestionKind === 'pick' ? jevScores : null"
+          :weighted="weighted"
+          :subtitle="suggestionKind === 'pick' ? subtitle : null"
+          class="min-h-0 flex-1"
+          @preview="previewed = $event"
+        />
       </div>
 
       <!-- Builds: full-width runes, spells & items, plus Wins Against / Counters for the selected champion. -->

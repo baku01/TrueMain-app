@@ -53,10 +53,10 @@ const damageSummary = computed(() => {
       class="flex flex-col gap-1 px-0.5 [--dmg-ad:var(--color-stat-ad)] [--dmg-ap:var(--color-stat-mr)] [--dmg-true:var(--color-stat-true)]"
       :class="team === 'enemy' && 'items-end text-right'"
     >
-      <div class="flex w-full flex-wrap items-center justify-between gap-2" :class="team === 'enemy' && 'flex-row-reverse'">
-        <div class="flex items-center gap-2" :class="team === 'enemy' && 'flex-row-reverse'">
-          <span class="whitespace-nowrap font-display text-mini font-bold uppercase tracking-[0.16em]" :class="team === 'ally' ? 'text-ally' : 'text-enemy'">{{ team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs') }}</span>
-          <span v-if="split" class="flex items-center gap-x-1 whitespace-nowrap text-2xs font-semibold tabular-nums text-muted" :title="damageSummary">
+      <div class="flex min-h-6 w-full items-center justify-between gap-2" :class="team === 'enemy' && 'flex-row-reverse'">
+        <div class="flex min-w-0 items-center gap-1.5 overflow-hidden" :class="team === 'enemy' && 'flex-row-reverse'">
+          <span class="shrink-0 whitespace-nowrap font-display text-mini font-bold uppercase tracking-[0.14em]" :class="team === 'ally' ? 'text-ally' : 'text-enemy'">{{ team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs') }}</span>
+          <span v-if="split" class="hidden items-center gap-x-1 truncate whitespace-nowrap text-2xs font-semibold tabular-nums text-muted xl:flex" :title="damageSummary">
             <span class="text-(--dmg-ad)">{{ percent(split.physicalShare) }} {{ t('draft.damage.unitAd') }}</span>
             <span aria-hidden="true">·</span>
             <span class="text-(--dmg-ap)">{{ percent(split.magicShare) }} {{ t('draft.damage.unitAp') }}</span>
@@ -66,7 +66,7 @@ const damageSummary = computed(() => {
             </template>
           </span>
         </div>
-        <slot name="bans" />
+        <div class="shrink-0"><slot name="bans" /></div>
       </div>
       <div v-if="split" class="flex h-1 w-full overflow-hidden rounded-full bg-accented/40" :class="team === 'enemy' && 'flex-row-reverse'" :title="damageSummary">
         <span class="bg-(--dmg-ad) transition-[width] duration-300" :style="{ width: percent(split.physicalShare) }" />

@@ -30,9 +30,9 @@ const { t } = useT()
         { key: 'counters', label: t('draft.matchups.counters'), icon: 'i-lucide-shield-alert', tone: 'text-data-bad', items: counters, highlight: 'ring-enemy/50 bg-enemy/10' },
       ] as const)"
       :key="group.key"
-      class="surface rounded-xl p-3"
+      class="rounded-lg bg-elevated/35 p-2.5 ring-1 ring-inset ring-white/[0.06]"
     >
-      <div class="mb-2 flex items-center justify-between gap-2">
+      <div class="mb-1.5 flex items-center justify-between gap-2">
         <span class="flex items-center gap-1.5 text-xs font-semibold" :class="group.tone">
           <UIcon :name="group.icon" class="size-3.5" />{{ group.label }}
         </span>
