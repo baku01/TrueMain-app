@@ -218,11 +218,11 @@ function label(row: TeamRow) {
         :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
         @update:open="(open: boolean) => openCard(index, open && !!row.riotId)"
       >
-        <div class="relative w-full">
+        <div class="relative flex w-full justify-center">
           <button
             type="button"
-            class="block h-[5.75rem] w-full rounded-lg outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary xl:h-25"
-            :class="readable(row) ? 'hover:brightness-115' : 'cursor-default'"
+            class="block w-full rounded-xl outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary"
+            :class="readable(row) ? 'hover:brightness-110' : 'cursor-default'"
             :aria-disabled="!readable(row)"
             :draggable="correctable && row.championId !== null"
             :aria-label="label(row)"
@@ -254,11 +254,11 @@ function label(row: TeamRow) {
           >
             <button
               type="button"
-              class="absolute right-1.5 top-1.5 z-20 flex size-5 items-center justify-center rounded bg-ink-950/85 ring-1 ring-white/20 transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              class="absolute right-1 top-1 z-20 flex size-5 items-center justify-center rounded-md bg-ink-950/85 ring-1 ring-white/20 transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               :aria-label="t('draft.team.change', { name: nameOf(row.championId), lane: positionLabel(row.lane, { short: true }) })"
               :title="t('draft.team.clickToChange', { lane: positionLabel(row.lane, { short: true }) })"
             >
-              <img :src="getPositionIconUrl(row.lane)" alt="" class="size-3.5">
+              <img :src="getPositionIconUrl(row.lane)" alt="" class="size-3">
             </button>
           </UDropdownMenu>
         </div>

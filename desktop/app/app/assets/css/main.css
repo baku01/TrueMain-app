@@ -557,7 +557,8 @@ button:not(:disabled, [role="tab"], [role="switch"]):active,
 
   &[data-active] {
     color: var(--ui-text-highlighted);
-    background-color: color-mix(in oklch, var(--ui-primary) 12%, transparent);
+    background: linear-gradient(90deg, color-mix(in oklch, var(--ui-primary) 16%, transparent), color-mix(in oklch, var(--ui-primary) 5%, transparent));
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ui-primary) 24%, transparent);
   }
 
   &[data-active]::before {

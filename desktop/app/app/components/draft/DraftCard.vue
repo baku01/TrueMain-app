@@ -103,57 +103,51 @@ const ring = computed(() => {
 
   <div
     v-else
-    class="relative flex size-full flex-col items-center justify-between overflow-hidden rounded-lg bg-elevated/95 px-1.5 pb-1.5 pt-2 transition-[box-shadow,opacity,filter]"
-    :class="ring"
+    class="group flex w-full flex-col items-center gap-1.5 px-0.5 py-0.5 transition-opacity"
     :title="championId ? nameOf(championId) : undefined"
   >
-    <span class="absolute inset-x-0 bottom-0 z-20 h-0.5" :class="team === 'ally' ? 'bg-ally/85' : 'bg-enemy/85'" aria-hidden="true" />
     <template v-if="championId">
-      <!-- Subtle ambient background only; the face itself lives in the fixed 1:1 Riot square portrait so no champion is ever cropped at any aspect ratio. -->
-      <ChampionArt
-        :champion-id="championId"
-        kind="tile"
-        fade="none"
-        position="50% 25%"
-        class="pointer-events-none absolute inset-0 scale-110 opacity-20 blur-[2px]"
-        :class="tentative && 'grayscale'"
-      />
-      <span class="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink-950/35 via-ink-950/60 to-ink-950/95" aria-hidden="true" />
-
-      <div class="relative z-10 flex w-full items-center justify-between">
-        <TierBadge v-if="tier && !tentative" :caption="false" :size="15" :tier="tier" />
-        <span v-else class="size-3.5" />
-        <span v-if="lane" class="flex size-4.5 items-center justify-center rounded bg-ink-950/85 ring-1 ring-white/15">
-          <img :src="getPositionIconUrl(lane)" alt="" class="size-3">
-        </span>
+      <!-- Clean Invade collection-style bare artwork tile: fixed 1:1 Riot face icon with zero corner overlays, metadata strictly below. -->
+      <div
+        class="relative aspect-square w-full max-w-[4.5rem] overflow-hidden rounded-xl bg-elevated transition-[box-shadow,filter,opacity]"
+        :class="[
+          dropTarget ? 'ring-2 ring-accented' : selected ? 'ring-2 ring-primary shadow-[0_0_14px_-4px_var(--ui-primary)]' : opponent ? 'ring-2 ring-primary/45' : 'ring-1 ring-white/[0.10]',
+          tentative && 'opacity-50 grayscale',
+        ]"
+      >
+        <img v-if="portraitOf(championId)" :src="portraitOf(championId)!" :alt="nameOf(championId)" class="img-skeleton size-full object-cover">
+        <span class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px]" :class="team === 'ally' ? 'bg-ally' : 'bg-enemy'" aria-hidden="true" />
       </div>
 
-      <span class="relative z-10 my-auto block aspect-square size-10 overflow-hidden rounded-lg ring-1 ring-white/20 xl:size-11" :class="tentative && 'opacity-55 grayscale'">
-        <img v-if="portraitOf(championId)" :src="portraitOf(championId)!" :alt="nameOf(championId)" class="img-skeleton size-full object-cover">
-      </span>
-
-      <div class="relative z-10 w-full text-center">
-        <span class="block truncate font-display text-[11px] font-bold leading-tight text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]">{{ nameOf(championId) }}</span>
-        <span v-if="tentative" class="mt-0.5 flex items-center justify-center gap-1 text-3xs font-semibold uppercase tracking-wider text-primary">
+      <div class="flex w-full min-w-0 flex-col items-center text-center leading-tight">
+        <div class="flex max-w-full items-center justify-center gap-1">
+          <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-3 shrink-0 opacity-80">
+          <span class="truncate text-mini font-semibold text-highlighted">{{ nameOf(championId) }}</span>
+        </div>
+        <span v-if="tentative" class="mt-0.5 inline-flex items-center gap-1 text-3xs font-semibold uppercase tracking-wider text-primary">
           <span class="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
           {{ t('draft.card.hovering') }}
         </span>
+        <span v-else-if="tier" class="mt-0.5 text-3xs font-semibold text-dimmed">{{ tier }}</span>
       </div>
     </template>
 
     <template v-else>
-      <span class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgb(255_255_255/0.02)_8px_9px)]" aria-hidden="true" />
-      <span class="relative m-auto flex size-9 items-center justify-center rounded-lg border border-dashed border-default bg-default/35">
-        <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-4 opacity-45">
-      </span>
-      <div v-if="suggested.length" class="relative z-10 flex flex-col items-center gap-1 pb-2">
-        <span class="stat-label text-3xs!">{{ t('draft.card.suggested') }}</span>
+      <div
+        class="relative flex aspect-square w-full max-w-[4.5rem] items-center justify-center overflow-hidden rounded-xl border border-dashed bg-elevated/40 transition-colors"
+        :class="selected ? 'border-primary/80 bg-primary/[0.06]' : 'border-white/[0.12]'"
+      >
+        <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-5 opacity-40">
+      </div>
+      <div v-if="suggested.length" class="flex flex-col items-center gap-0.5">
         <div class="flex -space-x-1">
           <template v-for="id in suggested.slice(0, 3)" :key="id">
-            <img v-if="portraitOf(id)" :src="portraitOf(id)!" :alt="nameOf(id)" class="img-skeleton size-5 rounded-full ring-1 ring-ink-950">
+            <img v-if="portraitOf(id)" :src="portraitOf(id)!" :alt="nameOf(id)" class="img-skeleton size-4 rounded-full ring-1 ring-ink-950">
           </template>
         </div>
+        <span class="text-3xs font-medium text-dimmed">{{ t('draft.card.suggested') }}</span>
       </div>
+      <span v-else-if="lane" class="text-3xs font-medium text-dimmed">{{ positionLabel(lane, { short: true }) }}</span>
     </template>
 
     <slot />
