@@ -50,7 +50,7 @@ jobs:
         working-directory: desktop
         run: |
           mkdir -p app/.output/public
-          cargo test --workspace --locked
+          cargo test --workspace --locked --no-fail-fast
 
   build:
     name: Build (${{ matrix.name }})
