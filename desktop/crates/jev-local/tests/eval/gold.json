@@ -1,0 +1,1865 @@
+{
+ "source": "Data Dragon 16.24.1 (en_US); questions worded as desktop/app/app/utils/jev-read-champions.ts and jev-read-items.ts ask them; expected answers set by hand",
+ "cases": [
+  {
+   "id": "cc:Leona",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Leona have? Read `champion`.",
+     "champion": {
+      "name": "Leona",
+      "classes": "Tank, Support",
+      "abilities": {
+       "P — Sunlight": "Damaging spells afflict enemies with Sunlight for 1.5 seconds. When allied Champions deal damage to those targets, they consume the Sunlight to deal additional magic damage.",
+       "Q — Shield of Daybreak": "Leona uses her shield to perform her next basic attack, dealing bonus magic damage and stunning the target.",
+       "W — Eclipse": "Leona raises her shield to gain Damage Reduction, Armor, and Magic Resist. When the duration first ends, if there are nearby enemies, she will deal magic damage to them and prolong the duration of the effect.",
+       "E — Zenith Blade": "Leona projects a solar image of her sword, dealing magic damage to all enemies in a line. When the image fades, the last enemy champion struck will be briefly immobilized and Leona will dash to them.",
+       "R — Solar Flare": "Leona calls down a beam of solar energy, dealing damage to enemies in an area. Enemies in the center of the area are stunned, while enemies on the outside are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "cc:Nautilus",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Nautilus have? Read `champion`.",
+     "champion": {
+      "name": "Nautilus",
+      "classes": "Tank, Support",
+      "abilities": {
+       "P — Staggering Blow": "Nautilus' first Attack against a target deals increased physical damage and roots them briefly.",
+       "Q — Dredge Line": "Nautilus hurls his anchor forward. Colliding with an enemy pulls them and Nautilus together, dealing magic damage. Colliding with terrain pulls Nautilus towards it.",
+       "W — Titan's Wrath": "Nautilus gains a temporary Shield. While it persists, his Attacks deal damage over time to his target and surrounding enemies.",
+       "E — Riptide": "Nautilus creates three exploding waves around himself. Each explosion damages and slows enemies.",
+       "R — Depth Charge": "Nautilus fires a shockwave into the earth that chases an opponent. This shockwave rips up the earth above it, knocking enemies into the air. When it reaches the opponent, the shockwave erupts, knocking his target into the air and stunning them."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "cc:Malphite",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Malphite have? Read `champion`.",
+     "champion": {
+      "name": "Malphite",
+      "classes": "Tank, Mage",
+      "abilities": {
+       "P — Granite Shield": "Malphite is shielded by a layer of rock which absorbs damage up to 10% of his maximum Health. If Malphite has not been hit for a few seconds, this effect recharges.",
+       "Q — Seismic Shard": "Malphite sends a shard of the earth through the ground at his foe, dealing damage upon impact and stealing Move Speed for 3 seconds.",
+       "W — Thunderclap": "Malphite attacks with such force that it creates a sonic boom. For the next few seconds, his attacks create aftershocks in front of him.",
+       "E — Ground Slam": "Malphite slams the ground, sending out a shockwave that deals magic damage based on his Armor and reduces the Attack Speed of enemies for a short duration.",
+       "R — Unstoppable Force": "Malphite launches himself to a location at high speed, damaging enemies and knocking them into the air."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "cc:Sion",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Sion have? Read `champion`.",
+     "champion": {
+      "name": "Sion",
+      "classes": "Tank, Fighter",
+      "abilities": {
+       "P — Glory in Death": "After being killed, Sion will temporarily reanimate with rapidly decaying Health. His attacks become very rapid, heal him, and deal bonus damage based on his target's maximum Health.",
+       "Q — Decimating Smash": "Sion charges a powerful swing in an area in front of himself that will deal damage to enemies when released. If he charges for enough time, enemies hit by the swing will also be knocked up and stunned.",
+       "W — Soul Furnace": "Sion shields himself and can reactivate after 3 seconds to deal Magic Damage to enemies nearby. When Sion kills enemies, he passively gains maximum Health.",
+       "E — Roar of the Slayer": "Sion fires a short range shockwave that damages and slows and reduces the Armor of the first enemy hit. If the shockwave hits a minion or monster, it will be knocked back, damaging, slowing, and reducing the Armor of all enemies that it passes through.",
+       "R — Unstoppable Onslaught": "Sion charges in a direction, ramping up speed over time. He can steer his charge slightly with the mouse cursor location. When he collides with an enemy he deals damage and knocks them up based on the distance he has charged."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "cc:Master Yi",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Master Yi have? Read `champion`.",
+     "champion": {
+      "name": "Master Yi",
+      "classes": "Fighter, Assassin",
+      "abilities": {
+       "P — Double Strike": "Every few consecutive basic attack, Master Yi strikes twice.",
+       "Q — Alpha Strike": "Master Yi teleports across the battlefield with blinding speed, dealing physical damage to multiple units in his path, while simultaneously becoming untargetable. Alpha Strike can critically strike and deals bonus physical damage to monsters. Basic attacks reduce Alpha Strike's cooldown.",
+       "W — Meditate": "Master Yi rejuvenates his body by focus of mind, restoring Health and taking reduced damage for a short time. In addition, Master Yi will gain stacks of Double Strike and pause the remaining duration on Wuju Style and Highlander for each second he channels.",
+       "E — Wuju Style": "Grants bonus true damage on basic attacks.",
+       "R — Highlander": "Master Yi moves with unparalleled agility, temporarily increasing his Move Speed and Attack Speed as well as making him immune to all slowing effects. While active, Champion kills or assists extend Highlander's duration. Passively reduces cooldown for his other abilities on a kill or assist."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "cc:Zed",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Zed have? Read `champion`.",
+     "champion": {
+      "name": "Zed",
+      "classes": "Assassin",
+      "abilities": {
+       "P — Contempt for the Weak": "Zed's basic attacks against low health targets deals bonus Magic Damage. This effect can only occur once every few seconds against the same enemy champion.",
+       "Q — Razor Shuriken": "Zed and his shadows throw their shurikens. Each shuriken deals damage to every enemy hit.",
+       "W — Living Shadow": "Passive: Zed gains energy whenever he and his shadows strike an enemy with the same ability. Energy can only be gained once per cast ability. Active: Zed's shadow dashes forward, remaining in place for a few seconds. Reactivating Living Shadow will cause Zed to switch positions with this shadow.",
+       "E — Shadow Slash": "Zed and his Shadows slash, dealing damage to nearby enemies. Enemies hit by a Shadow's slash are slowed.",
+       "R — Death Mark": "Zed becomes untargetable and dashes to an enemy champion, marking them. After 3 seconds the mark triggers, repeating a portion of all the damage Zed dealt to the target while they were marked."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "cc:Vladimir",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Vladimir have? Read `champion`.",
+     "champion": {
+      "name": "Vladimir",
+      "classes": "Mage, Fighter",
+      "abilities": {
+       "P — Crimson Pact": "Every 30 points of bonus Health gives Vladimir 1 Ability Power and every 1 point of Ability Power gives Vladimir 1.6 bonus Health (does not stack with itself).",
+       "Q — Transfusion": "Vladimir steals life from the target enemy. When Vladimir's resource is full, Transfusion will benefit from massively increased damage and healing for a brief time.",
+       "W — Sanguine Pool": "Vladimir sinks into a pool of blood, becoming untargetable for 2 seconds. Additionally, enemies on the pool are slowed and Vladimir siphons life from them.",
+       "E — Tides of Blood": "Vladimir pays his own health to charge up a reservoir of blood which, when released, deals damage in the area around him but can be blocked by enemy units.",
+       "R — Hemoplague": "Vladimir infects an area with a virulent plague. Affected enemies take increased damage for the duration. After a few seconds, Hemoplague deals magic damage to infected enemies and heals Vladimir for each enemy Champion hit."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "cc:Jinx",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Jinx have? Read `champion`.",
+     "champion": {
+      "name": "Jinx",
+      "classes": "Marksman",
+      "abilities": {
+       "P — Get Excited!": "Jinx receives massively increased Move Speed and Attack Speed whenever she helps kill or destroy an enemy champions epic jungle monster, or structure.",
+       "Q — Switcheroo!": "Jinx modifies her basic attacks by swapping between Pow-Pow, her minigun and Fishbones, her rocket launcher. Attacks with Pow-Pow grant Attack Speed, while attacks with Fishbones deal area of effect damage, gain increased range, but drain Mana and attack slower.",
+       "W — Zap!": "Jinx uses Zapper, her shock pistol, to fire a blast that deals damage to the first enemy hit, slowing and revealing it.",
+       "E — Flame Chompers!": "Jinx throws out a line of snare grenades that explode after 5 seconds, lighting enemies on fire. Flame Chompers will bite enemy champions who walk over them, rooting them in place.",
+       "R — Super Mega Death Rocket!": "Jinx fires a super rocket across the map that gains damage as it travels. The rocket will explode upon colliding with an enemy champion, dealing damage to it and surrounding enemies based on their missing Health."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 1
+  },
+  {
+   "id": "cc:Darius",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Darius have? Read `champion`.",
+     "champion": {
+      "name": "Darius",
+      "classes": "Fighter, Tank",
+      "abilities": {
+       "P — Hemorrhage": "Darius' attacks and damaging abilities cause enemies to bleed for physical damage over 5 seconds, stacking up to 5 times. Darius enrages and gains massive Attack Damage when his target reaches max stacks.",
+       "Q — Decimate": "Darius winds up and swings his axe in a wide circle. Enemies struck by the blade take more damage than those struck by the handle. Darius heals based on enemy champions and large monsters hit by the blade.",
+       "W — Crippling Strike": "Darius's next attack strikes an enemy's crucial artery. As they bleed out, their Move Speed is slowed.",
+       "E — Apprehend": "Darius hones his axe, passively causing his physical damage to ignore a percentage of his target's Armor. When activated, Darius sweeps up his enemies with his axe's hook and pulls them to him.",
+       "R — Noxian Guillotine": "Darius leaps to an enemy champion and strikes a lethal blow, dealing true damage. This damage is increased for each stack of Hemorrhage on the target. If Noxian Guillotine is a killing blow, its cooldown is refreshed for a brief duration."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 1
+  },
+  {
+   "id": "cc:Ashe",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much hard crowd control does Ashe have? Read `champion`.",
+     "champion": {
+      "name": "Ashe",
+      "classes": "Marksman, Support",
+      "abilities": {
+       "P — Frost Shot": "Ashe's attacks slow their target, causing her to deal increased damage to these targets. Ashe's critical strikes deal no bonus damage but apply an empowered slow to the target.",
+       "Q — Ranger's Focus": "Ashe builds up Focus by attacking. At maximum Focus, Ashe can cast Ranger's Focus to consume all stacks of Focus, temporarily increasing her Attack Speed and transforming her basic attack into a powerful flurry attack for the duration.",
+       "W — Volley": "Ashe fires arrows in a cone for increased damage. Also applies Frost Shot.",
+       "E — Hawkshot": "Ashe sends her Hawk Spirit on a scouting mission anywhere on the map.",
+       "R — Enchanted Crystal Arrow": "Ashe fires a missile of ice in a straight line. If the arrow collides with an enemy Champion, it deals damage and stuns the Champion, stunning for longer the farther arrow has traveled. In addition, surrounding enemy units take damage and are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "No hard crowd control: at most slows",
+     "One hard crowd-control ability on a normal cooldown: a stun, root, knock-up, pull, fear or charm",
+     "Several hard crowd-control abilities, or a long or area lockdown: suppression, chained stuns, area knock-ups"
+    ]
+   },
+   "expect": 1
+  },
+  {
+   "id": "ccReducible:Malphite",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Malphite's hard crowd control can Tenacity shorten? Read `champion`.",
+     "champion": {
+      "name": "Malphite",
+      "classes": "Tank, Mage",
+      "abilities": {
+       "P — Granite Shield": "Malphite is shielded by a layer of rock which absorbs damage up to 10% of his maximum Health. If Malphite has not been hit for a few seconds, this effect recharges.",
+       "Q — Seismic Shard": "Malphite sends a shard of the earth through the ground at his foe, dealing damage upon impact and stealing Move Speed for 3 seconds.",
+       "W — Thunderclap": "Malphite attacks with such force that it creates a sonic boom. For the next few seconds, his attacks create aftershocks in front of him.",
+       "E — Ground Slam": "Malphite slams the ground, sending out a shockwave that deals magic damage based on his Armor and reduces the Attack Speed of enemies for a short duration.",
+       "R — Unstoppable Force": "Malphite launches himself to a location at high speed, damaging enemies and knocking them into the air."
+      }
+     }
+    },
+    "criteria": [
+     "None of it: its hard crowd control is airborne (knock-ups, knock-backs, pulls), suppression, stasis, sleep or nearsight — or it has none",
+     "Part of it: airborne or suppression beside stuns, roots, fears, charms, taunts or silences",
+     "All of it: its hard crowd control is stuns, roots, fears, charms, taunts, silences or blinds"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "ccReducible:Darius",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Darius's hard crowd control can Tenacity shorten? Read `champion`.",
+     "champion": {
+      "name": "Darius",
+      "classes": "Fighter, Tank",
+      "abilities": {
+       "P — Hemorrhage": "Darius' attacks and damaging abilities cause enemies to bleed for physical damage over 5 seconds, stacking up to 5 times. Darius enrages and gains massive Attack Damage when his target reaches max stacks.",
+       "Q — Decimate": "Darius winds up and swings his axe in a wide circle. Enemies struck by the blade take more damage than those struck by the handle. Darius heals based on enemy champions and large monsters hit by the blade.",
+       "W — Crippling Strike": "Darius's next attack strikes an enemy's crucial artery. As they bleed out, their Move Speed is slowed.",
+       "E — Apprehend": "Darius hones his axe, passively causing his physical damage to ignore a percentage of his target's Armor. When activated, Darius sweeps up his enemies with his axe's hook and pulls them to him.",
+       "R — Noxian Guillotine": "Darius leaps to an enemy champion and strikes a lethal blow, dealing true damage. This damage is increased for each stack of Hemorrhage on the target. If Noxian Guillotine is a killing blow, its cooldown is refreshed for a brief duration."
+      }
+     }
+    },
+    "criteria": [
+     "None of it: its hard crowd control is airborne (knock-ups, knock-backs, pulls), suppression, stasis, sleep or nearsight — or it has none",
+     "Part of it: airborne or suppression beside stuns, roots, fears, charms, taunts or silences",
+     "All of it: its hard crowd control is stuns, roots, fears, charms, taunts, silences or blinds"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "ccReducible:Lux",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Lux's hard crowd control can Tenacity shorten? Read `champion`.",
+     "champion": {
+      "name": "Lux",
+      "classes": "Mage, Support",
+      "abilities": {
+       "P — Illumination": "Lux's damaging spells charge the target with energy for a few seconds. Lux's next attack ignites the energy, dealing bonus magic damage (depending on Lux's level) to the target.",
+       "Q — Light Binding": "Lux releases a sphere of light that binds and deals damage to up to two enemy units.",
+       "W — Prismatic Barrier": "Lux throws her wand and bends the light around any friendly target it touches, protecting them from enemy damage.",
+       "E — Lucent Singularity": "Fires an anomaly of twisted light to an area, which slows nearby enemies. Lux can detonate it to damage enemies in the area of effect.",
+       "R — Final Spark": "After gathering energy, Lux fires a beam of light that deals damage to all targets in the area. In addition, triggers Lux's passive ability and refreshes the Illumination debuff duration."
+      }
+     }
+    },
+    "criteria": [
+     "None of it: its hard crowd control is airborne (knock-ups, knock-backs, pulls), suppression, stasis, sleep or nearsight — or it has none",
+     "Part of it: airborne or suppression beside stuns, roots, fears, charms, taunts or silences",
+     "All of it: its hard crowd control is stuns, roots, fears, charms, taunts, silences or blinds"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "ccReducible:Jinx",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Jinx's hard crowd control can Tenacity shorten? Read `champion`.",
+     "champion": {
+      "name": "Jinx",
+      "classes": "Marksman",
+      "abilities": {
+       "P — Get Excited!": "Jinx receives massively increased Move Speed and Attack Speed whenever she helps kill or destroy an enemy champions epic jungle monster, or structure.",
+       "Q — Switcheroo!": "Jinx modifies her basic attacks by swapping between Pow-Pow, her minigun and Fishbones, her rocket launcher. Attacks with Pow-Pow grant Attack Speed, while attacks with Fishbones deal area of effect damage, gain increased range, but drain Mana and attack slower.",
+       "W — Zap!": "Jinx uses Zapper, her shock pistol, to fire a blast that deals damage to the first enemy hit, slowing and revealing it.",
+       "E — Flame Chompers!": "Jinx throws out a line of snare grenades that explode after 5 seconds, lighting enemies on fire. Flame Chompers will bite enemy champions who walk over them, rooting them in place.",
+       "R — Super Mega Death Rocket!": "Jinx fires a super rocket across the map that gains damage as it travels. The rocket will explode upon colliding with an enemy champion, dealing damage to it and surrounding enemies based on their missing Health."
+      }
+     }
+    },
+    "criteria": [
+     "None of it: its hard crowd control is airborne (knock-ups, knock-backs, pulls), suppression, stasis, sleep or nearsight — or it has none",
+     "Part of it: airborne or suppression beside stuns, roots, fears, charms, taunts or silences",
+     "All of it: its hard crowd control is stuns, roots, fears, charms, taunts, silences or blinds"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "ccReducible:Ashe",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Ashe's hard crowd control can Tenacity shorten? Read `champion`.",
+     "champion": {
+      "name": "Ashe",
+      "classes": "Marksman, Support",
+      "abilities": {
+       "P — Frost Shot": "Ashe's attacks slow their target, causing her to deal increased damage to these targets. Ashe's critical strikes deal no bonus damage but apply an empowered slow to the target.",
+       "Q — Ranger's Focus": "Ashe builds up Focus by attacking. At maximum Focus, Ashe can cast Ranger's Focus to consume all stacks of Focus, temporarily increasing her Attack Speed and transforming her basic attack into a powerful flurry attack for the duration.",
+       "W — Volley": "Ashe fires arrows in a cone for increased damage. Also applies Frost Shot.",
+       "E — Hawkshot": "Ashe sends her Hawk Spirit on a scouting mission anywhere on the map.",
+       "R — Enchanted Crystal Arrow": "Ashe fires a missile of ice in a straight line. If the arrow collides with an enemy Champion, it deals damage and stuns the Champion, stunning for longer the farther arrow has traveled. In addition, surrounding enemy units take damage and are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "None of it: its hard crowd control is airborne (knock-ups, knock-backs, pulls), suppression, stasis, sleep or nearsight — or it has none",
+     "Part of it: airborne or suppression beside stuns, roots, fears, charms, taunts or silences",
+     "All of it: its hard crowd control is stuns, roots, fears, charms, taunts, silences or blinds"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "ccReducible:Leona",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Leona's hard crowd control can Tenacity shorten? Read `champion`.",
+     "champion": {
+      "name": "Leona",
+      "classes": "Tank, Support",
+      "abilities": {
+       "P — Sunlight": "Damaging spells afflict enemies with Sunlight for 1.5 seconds. When allied Champions deal damage to those targets, they consume the Sunlight to deal additional magic damage.",
+       "Q — Shield of Daybreak": "Leona uses her shield to perform her next basic attack, dealing bonus magic damage and stunning the target.",
+       "W — Eclipse": "Leona raises her shield to gain Damage Reduction, Armor, and Magic Resist. When the duration first ends, if there are nearby enemies, she will deal magic damage to them and prolong the duration of the effect.",
+       "E — Zenith Blade": "Leona projects a solar image of her sword, dealing magic damage to all enemies in a line. When the image fades, the last enemy champion struck will be briefly immobilized and Leona will dash to them.",
+       "R — Solar Flare": "Leona calls down a beam of solar energy, dealing damage to enemies in an area. Enemies in the center of the area are stunned, while enemies on the outside are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "None of it: its hard crowd control is airborne (knock-ups, knock-backs, pulls), suppression, stasis, sleep or nearsight — or it has none",
+     "Part of it: airborne or suppression beside stuns, roots, fears, charms, taunts or silences",
+     "All of it: its hard crowd control is stuns, roots, fears, charms, taunts, silences or blinds"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "heal:Soraka",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much does Soraka heal? Read `champion`.",
+     "champion": {
+      "name": "Soraka",
+      "classes": "Support, Mage",
+      "abilities": {
+       "P — Salvation": "Soraka runs faster towards nearby low health allies.",
+       "Q — Starcall": "A star falls from the sky at the target location dealing magic damage and slowing enemies. If an enemy champion is hit by Starcall, Soraka recovers Health.",
+       "W — Astral Infusion": "Soraka sacrifices a portion of her own health to heal another friendly champion.",
+       "E — Equinox": "Creates a zone at a location that silences all enemies inside. When the zone expires, all enemies still inside are rooted.",
+       "R — Wish": "Soraka fills her allies with hope, instantly restoring health to herself and all allied champions."
+      }
+     }
+    },
+    "criteria": [
+     "Little or no healing",
+     "Heals itself or allies with one ability or passive",
+     "Healing or lifesteal is central to how it wins fights: it out-heals damage in long fights"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "heal:Vladimir",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much does Vladimir heal? Read `champion`.",
+     "champion": {
+      "name": "Vladimir",
+      "classes": "Mage, Fighter",
+      "abilities": {
+       "P — Crimson Pact": "Every 30 points of bonus Health gives Vladimir 1 Ability Power and every 1 point of Ability Power gives Vladimir 1.6 bonus Health (does not stack with itself).",
+       "Q — Transfusion": "Vladimir steals life from the target enemy. When Vladimir's resource is full, Transfusion will benefit from massively increased damage and healing for a brief time.",
+       "W — Sanguine Pool": "Vladimir sinks into a pool of blood, becoming untargetable for 2 seconds. Additionally, enemies on the pool are slowed and Vladimir siphons life from them.",
+       "E — Tides of Blood": "Vladimir pays his own health to charge up a reservoir of blood which, when released, deals damage in the area around him but can be blocked by enemy units.",
+       "R — Hemoplague": "Vladimir infects an area with a virulent plague. Affected enemies take increased damage for the duration. After a few seconds, Hemoplague deals magic damage to infected enemies and heals Vladimir for each enemy Champion hit."
+      }
+     }
+    },
+    "criteria": [
+     "Little or no healing",
+     "Heals itself or allies with one ability or passive",
+     "Healing or lifesteal is central to how it wins fights: it out-heals damage in long fights"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "heal:Zed",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much does Zed heal? Read `champion`.",
+     "champion": {
+      "name": "Zed",
+      "classes": "Assassin",
+      "abilities": {
+       "P — Contempt for the Weak": "Zed's basic attacks against low health targets deals bonus Magic Damage. This effect can only occur once every few seconds against the same enemy champion.",
+       "Q — Razor Shuriken": "Zed and his shadows throw their shurikens. Each shuriken deals damage to every enemy hit.",
+       "W — Living Shadow": "Passive: Zed gains energy whenever he and his shadows strike an enemy with the same ability. Energy can only be gained once per cast ability. Active: Zed's shadow dashes forward, remaining in place for a few seconds. Reactivating Living Shadow will cause Zed to switch positions with this shadow.",
+       "E — Shadow Slash": "Zed and his Shadows slash, dealing damage to nearby enemies. Enemies hit by a Shadow's slash are slowed.",
+       "R — Death Mark": "Zed becomes untargetable and dashes to an enemy champion, marking them. After 3 seconds the mark triggers, repeating a portion of all the damage Zed dealt to the target while they were marked."
+      }
+     }
+    },
+    "criteria": [
+     "Little or no healing",
+     "Heals itself or allies with one ability or passive",
+     "Healing or lifesteal is central to how it wins fights: it out-heals damage in long fights"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "heal:Lux",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much does Lux heal? Read `champion`.",
+     "champion": {
+      "name": "Lux",
+      "classes": "Mage, Support",
+      "abilities": {
+       "P — Illumination": "Lux's damaging spells charge the target with energy for a few seconds. Lux's next attack ignites the energy, dealing bonus magic damage (depending on Lux's level) to the target.",
+       "Q — Light Binding": "Lux releases a sphere of light that binds and deals damage to up to two enemy units.",
+       "W — Prismatic Barrier": "Lux throws her wand and bends the light around any friendly target it touches, protecting them from enemy damage.",
+       "E — Lucent Singularity": "Fires an anomaly of twisted light to an area, which slows nearby enemies. Lux can detonate it to damage enemies in the area of effect.",
+       "R — Final Spark": "After gathering energy, Lux fires a beam of light that deals damage to all targets in the area. In addition, triggers Lux's passive ability and refreshes the Illumination debuff duration."
+      }
+     }
+    },
+    "criteria": [
+     "Little or no healing",
+     "Heals itself or allies with one ability or passive",
+     "Healing or lifesteal is central to how it wins fights: it out-heals damage in long fights"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "heal:Jinx",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much does Jinx heal? Read `champion`.",
+     "champion": {
+      "name": "Jinx",
+      "classes": "Marksman",
+      "abilities": {
+       "P — Get Excited!": "Jinx receives massively increased Move Speed and Attack Speed whenever she helps kill or destroy an enemy champions epic jungle monster, or structure.",
+       "Q — Switcheroo!": "Jinx modifies her basic attacks by swapping between Pow-Pow, her minigun and Fishbones, her rocket launcher. Attacks with Pow-Pow grant Attack Speed, while attacks with Fishbones deal area of effect damage, gain increased range, but drain Mana and attack slower.",
+       "W — Zap!": "Jinx uses Zapper, her shock pistol, to fire a blast that deals damage to the first enemy hit, slowing and revealing it.",
+       "E — Flame Chompers!": "Jinx throws out a line of snare grenades that explode after 5 seconds, lighting enemies on fire. Flame Chompers will bite enemy champions who walk over them, rooting them in place.",
+       "R — Super Mega Death Rocket!": "Jinx fires a super rocket across the map that gains damage as it travels. The rocket will explode upon colliding with an enemy champion, dealing damage to it and surrounding enemies based on their missing Health."
+      }
+     }
+    },
+    "criteria": [
+     "Little or no healing",
+     "Heals itself or allies with one ability or passive",
+     "Healing or lifesteal is central to how it wins fights: it out-heals damage in long fights"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "heal:Ashe",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much does Ashe heal? Read `champion`.",
+     "champion": {
+      "name": "Ashe",
+      "classes": "Marksman, Support",
+      "abilities": {
+       "P — Frost Shot": "Ashe's attacks slow their target, causing her to deal increased damage to these targets. Ashe's critical strikes deal no bonus damage but apply an empowered slow to the target.",
+       "Q — Ranger's Focus": "Ashe builds up Focus by attacking. At maximum Focus, Ashe can cast Ranger's Focus to consume all stacks of Focus, temporarily increasing her Attack Speed and transforming her basic attack into a powerful flurry attack for the duration.",
+       "W — Volley": "Ashe fires arrows in a cone for increased damage. Also applies Frost Shot.",
+       "E — Hawkshot": "Ashe sends her Hawk Spirit on a scouting mission anywhere on the map.",
+       "R — Enchanted Crystal Arrow": "Ashe fires a missile of ice in a straight line. If the arrow collides with an enemy Champion, it deals damage and stuns the Champion, stunning for longer the farther arrow has traveled. In addition, surrounding enemy units take damage and are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "Little or no healing",
+     "Heals itself or allies with one ability or passive",
+     "Healing or lifesteal is central to how it wins fights: it out-heals damage in long fights"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "healInFight:Vladimir",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "When does Vladimir's healing happen? Read `champion`.",
+     "champion": {
+      "name": "Vladimir",
+      "classes": "Mage, Fighter",
+      "abilities": {
+       "P — Crimson Pact": "Every 30 points of bonus Health gives Vladimir 1 Ability Power and every 1 point of Ability Power gives Vladimir 1.6 bonus Health (does not stack with itself).",
+       "Q — Transfusion": "Vladimir steals life from the target enemy. When Vladimir's resource is full, Transfusion will benefit from massively increased damage and healing for a brief time.",
+       "W — Sanguine Pool": "Vladimir sinks into a pool of blood, becoming untargetable for 2 seconds. Additionally, enemies on the pool are slowed and Vladimir siphons life from them.",
+       "E — Tides of Blood": "Vladimir pays his own health to charge up a reservoir of blood which, when released, deals damage in the area around him but can be blocked by enemy units.",
+       "R — Hemoplague": "Vladimir infects an area with a virulent plague. Affected enemies take increased damage for the duration. After a few seconds, Hemoplague deals magic damage to infected enemies and heals Vladimir for each enemy Champion hit."
+      }
+     }
+    },
+    "criteria": [
+     "Out of combat: regeneration that starts once it stops taking damage (Garen's passive) — or it barely heals",
+     "Both: some healing during fights, some regeneration between them",
+     "During fights: lifesteal, omnivamp or heals from its abilities as it trades and fights"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "healInFight:Soraka",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "When does Soraka's healing happen? Read `champion`.",
+     "champion": {
+      "name": "Soraka",
+      "classes": "Support, Mage",
+      "abilities": {
+       "P — Salvation": "Soraka runs faster towards nearby low health allies.",
+       "Q — Starcall": "A star falls from the sky at the target location dealing magic damage and slowing enemies. If an enemy champion is hit by Starcall, Soraka recovers Health.",
+       "W — Astral Infusion": "Soraka sacrifices a portion of her own health to heal another friendly champion.",
+       "E — Equinox": "Creates a zone at a location that silences all enemies inside. When the zone expires, all enemies still inside are rooted.",
+       "R — Wish": "Soraka fills her allies with hope, instantly restoring health to herself and all allied champions."
+      }
+     }
+    },
+    "criteria": [
+     "Out of combat: regeneration that starts once it stops taking damage (Garen's passive) — or it barely heals",
+     "Both: some healing during fights, some regeneration between them",
+     "During fights: lifesteal, omnivamp or heals from its abilities as it trades and fights"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "burst:Zed",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How quickly can Zed kill a squishy champion? Read `champion`.",
+     "champion": {
+      "name": "Zed",
+      "classes": "Assassin",
+      "abilities": {
+       "P — Contempt for the Weak": "Zed's basic attacks against low health targets deals bonus Magic Damage. This effect can only occur once every few seconds against the same enemy champion.",
+       "Q — Razor Shuriken": "Zed and his shadows throw their shurikens. Each shuriken deals damage to every enemy hit.",
+       "W — Living Shadow": "Passive: Zed gains energy whenever he and his shadows strike an enemy with the same ability. Energy can only be gained once per cast ability. Active: Zed's shadow dashes forward, remaining in place for a few seconds. Reactivating Living Shadow will cause Zed to switch positions with this shadow.",
+       "E — Shadow Slash": "Zed and his Shadows slash, dealing damage to nearby enemies. Enemies hit by a Shadow's slash are slowed.",
+       "R — Death Mark": "Zed becomes untargetable and dashes to an enemy champion, marking them. After 3 seconds the mark triggers, repeating a portion of all the damage Zed dealt to the target while they were marked."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage over several seconds of fighting",
+     "Can bring a squishy champion low with a full combo of abilities",
+     "Kills a squishy champion in one quick combo, often from stealth, a dash or out of sight (an assassin)"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "burst:LeBlanc",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How quickly can LeBlanc kill a squishy champion? Read `champion`.",
+     "champion": {
+      "name": "LeBlanc",
+      "classes": "Assassin, Mage",
+      "abilities": {
+       "P — Mirror Image": "When LeBlanc drops below 40% Health, she becomes invisible for 1 second and creates a Mirror Image that deals no damage and lasts for up to 8 seconds.",
+       "Q — Sigil of Malice": "LeBlanc projects a sigil, dealing damage and marking the target for 3.5 seconds. Damaging the marked target with an ability detonates the sigil, dealing additional damage. If either part kills the target, Leblanc refunds the Mana cost and part of this spell's remaining Cooldown.",
+       "W — Distortion": "LeBlanc dashes to a location, dealing damage to enemies near her destination. For the next 4 seconds, activate Distortion again to return LeBlanc to her starting location.",
+       "E — Ethereal Chains": "LeBlanc launches a chain that shackles the first enemy hit. If the target remains shackled for 1.5 seconds, LeBlanc roots them and deals additional damage.",
+       "R — Mimic": "LeBlanc casts a mimicked version of one of her basic spells."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage over several seconds of fighting",
+     "Can bring a squishy champion low with a full combo of abilities",
+     "Kills a squishy champion in one quick combo, often from stealth, a dash or out of sight (an assassin)"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "burst:Akali",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How quickly can Akali kill a squishy champion? Read `champion`.",
+     "champion": {
+      "name": "Akali",
+      "classes": "Assassin",
+      "abilities": {
+       "P — Assassin's Mark": "Dealing spell damage to a champion creates a ring of energy around them. Exiting that ring empowers Akali's next Attack with bonus range and damage.",
+       "Q — Five Point Strike": "Akali throws out five kunai, dealing damage based on her bonus Attack Damage and Ability Power and slowing.",
+       "W — Twilight Shroud": "Akali drops a cover of smoke and briefly gains Move Speed. While inside the shroud, Akali becomes invisible and unable to be selected by enemy spells and attacks. Attacking or using abilities will briefly reveal her.",
+       "E — Shuriken Flip": "Flip backward and fire a shuriken forward, dealing magic damage. The first enemy or smoke cloud hit is marked. Re-cast to dash to the marked target, dealing additional damage.",
+       "R — Perfect Execution": "Akali leaps in a direction, damaging enemies she strikes. Re-cast: Akali dashes in a direction, executing all enemies she strikes."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage over several seconds of fighting",
+     "Can bring a squishy champion low with a full combo of abilities",
+     "Kills a squishy champion in one quick combo, often from stealth, a dash or out of sight (an assassin)"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "burst:Jinx",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How quickly can Jinx kill a squishy champion? Read `champion`.",
+     "champion": {
+      "name": "Jinx",
+      "classes": "Marksman",
+      "abilities": {
+       "P — Get Excited!": "Jinx receives massively increased Move Speed and Attack Speed whenever she helps kill or destroy an enemy champions epic jungle monster, or structure.",
+       "Q — Switcheroo!": "Jinx modifies her basic attacks by swapping between Pow-Pow, her minigun and Fishbones, her rocket launcher. Attacks with Pow-Pow grant Attack Speed, while attacks with Fishbones deal area of effect damage, gain increased range, but drain Mana and attack slower.",
+       "W — Zap!": "Jinx uses Zapper, her shock pistol, to fire a blast that deals damage to the first enemy hit, slowing and revealing it.",
+       "E — Flame Chompers!": "Jinx throws out a line of snare grenades that explode after 5 seconds, lighting enemies on fire. Flame Chompers will bite enemy champions who walk over them, rooting them in place.",
+       "R — Super Mega Death Rocket!": "Jinx fires a super rocket across the map that gains damage as it travels. The rocket will explode upon colliding with an enemy champion, dealing damage to it and surrounding enemies based on their missing Health."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage over several seconds of fighting",
+     "Can bring a squishy champion low with a full combo of abilities",
+     "Kills a squishy champion in one quick combo, often from stealth, a dash or out of sight (an assassin)"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "burst:Ashe",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How quickly can Ashe kill a squishy champion? Read `champion`.",
+     "champion": {
+      "name": "Ashe",
+      "classes": "Marksman, Support",
+      "abilities": {
+       "P — Frost Shot": "Ashe's attacks slow their target, causing her to deal increased damage to these targets. Ashe's critical strikes deal no bonus damage but apply an empowered slow to the target.",
+       "Q — Ranger's Focus": "Ashe builds up Focus by attacking. At maximum Focus, Ashe can cast Ranger's Focus to consume all stacks of Focus, temporarily increasing her Attack Speed and transforming her basic attack into a powerful flurry attack for the duration.",
+       "W — Volley": "Ashe fires arrows in a cone for increased damage. Also applies Frost Shot.",
+       "E — Hawkshot": "Ashe sends her Hawk Spirit on a scouting mission anywhere on the map.",
+       "R — Enchanted Crystal Arrow": "Ashe fires a missile of ice in a straight line. If the arrow collides with an enemy Champion, it deals damage and stuns the Champion, stunning for longer the farther arrow has traveled. In addition, surrounding enemy units take damage and are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage over several seconds of fighting",
+     "Can bring a squishy champion low with a full combo of abilities",
+     "Kills a squishy champion in one quick combo, often from stealth, a dash or out of sight (an assassin)"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "burst:Soraka",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How quickly can Soraka kill a squishy champion? Read `champion`.",
+     "champion": {
+      "name": "Soraka",
+      "classes": "Support, Mage",
+      "abilities": {
+       "P — Salvation": "Soraka runs faster towards nearby low health allies.",
+       "Q — Starcall": "A star falls from the sky at the target location dealing magic damage and slowing enemies. If an enemy champion is hit by Starcall, Soraka recovers Health.",
+       "W — Astral Infusion": "Soraka sacrifices a portion of her own health to heal another friendly champion.",
+       "E — Equinox": "Creates a zone at a location that silences all enemies inside. When the zone expires, all enemies still inside are rooted.",
+       "R — Wish": "Soraka fills her allies with hope, instantly restoring health to herself and all allied champions."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage over several seconds of fighting",
+     "Can bring a squishy champion low with a full combo of abilities",
+     "Kills a squishy champion in one quick combo, often from stealth, a dash or out of sight (an assassin)"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "autos:Jinx",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Jinx's damage comes from basic attacks? Read `champion`.",
+     "champion": {
+      "name": "Jinx",
+      "classes": "Marksman",
+      "abilities": {
+       "P — Get Excited!": "Jinx receives massively increased Move Speed and Attack Speed whenever she helps kill or destroy an enemy champions epic jungle monster, or structure.",
+       "Q — Switcheroo!": "Jinx modifies her basic attacks by swapping between Pow-Pow, her minigun and Fishbones, her rocket launcher. Attacks with Pow-Pow grant Attack Speed, while attacks with Fishbones deal area of effect damage, gain increased range, but drain Mana and attack slower.",
+       "W — Zap!": "Jinx uses Zapper, her shock pistol, to fire a blast that deals damage to the first enemy hit, slowing and revealing it.",
+       "E — Flame Chompers!": "Jinx throws out a line of snare grenades that explode after 5 seconds, lighting enemies on fire. Flame Chompers will bite enemy champions who walk over them, rooting them in place.",
+       "R — Super Mega Death Rocket!": "Jinx fires a super rocket across the map that gains damage as it travels. The rocket will explode upon colliding with an enemy champion, dealing damage to it and surrounding enemies based on their missing Health."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage almost only with abilities",
+     "Mixes basic attacks and abilities",
+     "Deals most of its damage with basic attacks: on-hit effects, attack speed or critical strikes"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "autos:Ashe",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Ashe's damage comes from basic attacks? Read `champion`.",
+     "champion": {
+      "name": "Ashe",
+      "classes": "Marksman, Support",
+      "abilities": {
+       "P — Frost Shot": "Ashe's attacks slow their target, causing her to deal increased damage to these targets. Ashe's critical strikes deal no bonus damage but apply an empowered slow to the target.",
+       "Q — Ranger's Focus": "Ashe builds up Focus by attacking. At maximum Focus, Ashe can cast Ranger's Focus to consume all stacks of Focus, temporarily increasing her Attack Speed and transforming her basic attack into a powerful flurry attack for the duration.",
+       "W — Volley": "Ashe fires arrows in a cone for increased damage. Also applies Frost Shot.",
+       "E — Hawkshot": "Ashe sends her Hawk Spirit on a scouting mission anywhere on the map.",
+       "R — Enchanted Crystal Arrow": "Ashe fires a missile of ice in a straight line. If the arrow collides with an enemy Champion, it deals damage and stuns the Champion, stunning for longer the farther arrow has traveled. In addition, surrounding enemy units take damage and are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage almost only with abilities",
+     "Mixes basic attacks and abilities",
+     "Deals most of its damage with basic attacks: on-hit effects, attack speed or critical strikes"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "autos:Master Yi",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Master Yi's damage comes from basic attacks? Read `champion`.",
+     "champion": {
+      "name": "Master Yi",
+      "classes": "Fighter, Assassin",
+      "abilities": {
+       "P — Double Strike": "Every few consecutive basic attack, Master Yi strikes twice.",
+       "Q — Alpha Strike": "Master Yi teleports across the battlefield with blinding speed, dealing physical damage to multiple units in his path, while simultaneously becoming untargetable. Alpha Strike can critically strike and deals bonus physical damage to monsters. Basic attacks reduce Alpha Strike's cooldown.",
+       "W — Meditate": "Master Yi rejuvenates his body by focus of mind, restoring Health and taking reduced damage for a short time. In addition, Master Yi will gain stacks of Double Strike and pause the remaining duration on Wuju Style and Highlander for each second he channels.",
+       "E — Wuju Style": "Grants bonus true damage on basic attacks.",
+       "R — Highlander": "Master Yi moves with unparalleled agility, temporarily increasing his Move Speed and Attack Speed as well as making him immune to all slowing effects. While active, Champion kills or assists extend Highlander's duration. Passively reduces cooldown for his other abilities on a kill or assist."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage almost only with abilities",
+     "Mixes basic attacks and abilities",
+     "Deals most of its damage with basic attacks: on-hit effects, attack speed or critical strikes"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "autos:Lux",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Lux's damage comes from basic attacks? Read `champion`.",
+     "champion": {
+      "name": "Lux",
+      "classes": "Mage, Support",
+      "abilities": {
+       "P — Illumination": "Lux's damaging spells charge the target with energy for a few seconds. Lux's next attack ignites the energy, dealing bonus magic damage (depending on Lux's level) to the target.",
+       "Q — Light Binding": "Lux releases a sphere of light that binds and deals damage to up to two enemy units.",
+       "W — Prismatic Barrier": "Lux throws her wand and bends the light around any friendly target it touches, protecting them from enemy damage.",
+       "E — Lucent Singularity": "Fires an anomaly of twisted light to an area, which slows nearby enemies. Lux can detonate it to damage enemies in the area of effect.",
+       "R — Final Spark": "After gathering energy, Lux fires a beam of light that deals damage to all targets in the area. In addition, triggers Lux's passive ability and refreshes the Illumination debuff duration."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage almost only with abilities",
+     "Mixes basic attacks and abilities",
+     "Deals most of its damage with basic attacks: on-hit effects, attack speed or critical strikes"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "autos:Annie",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Annie's damage comes from basic attacks? Read `champion`.",
+     "champion": {
+      "name": "Annie",
+      "classes": "Mage, Support",
+      "abilities": {
+       "P — Pyromania": "After casting 4 spells, Annie's next offensive spell will stun the target. Annie begins the game and respawns with Pyromania available.",
+       "Q — Disintegrate": "Annie hurls a Mana infused fireball, dealing damage and refunding the Mana cost if it destroys the target.",
+       "W — Incinerate": "Annie casts a blazing cone of fire, dealing damage to all enemies in the area.",
+       "E — Molten Shield": "Grants Annie or an ally a shield, a burst of Move Speed, and damages enemies who strike her with attacks or spells.",
+       "R — Summon: Tibbers": "Annie wills her bear Tibbers to life, dealing damage to units in the area. Tibbers can attack and also burns enemies that stand near him."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage almost only with abilities",
+     "Mixes basic attacks and abilities",
+     "Deals most of its damage with basic attacks: on-hit effects, attack speed or critical strikes"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "autos:LeBlanc",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of LeBlanc's damage comes from basic attacks? Read `champion`.",
+     "champion": {
+      "name": "LeBlanc",
+      "classes": "Assassin, Mage",
+      "abilities": {
+       "P — Mirror Image": "When LeBlanc drops below 40% Health, she becomes invisible for 1 second and creates a Mirror Image that deals no damage and lasts for up to 8 seconds.",
+       "Q — Sigil of Malice": "LeBlanc projects a sigil, dealing damage and marking the target for 3.5 seconds. Damaging the marked target with an ability detonates the sigil, dealing additional damage. If either part kills the target, Leblanc refunds the Mana cost and part of this spell's remaining Cooldown.",
+       "W — Distortion": "LeBlanc dashes to a location, dealing damage to enemies near her destination. For the next 4 seconds, activate Distortion again to return LeBlanc to her starting location.",
+       "E — Ethereal Chains": "LeBlanc launches a chain that shackles the first enemy hit. If the target remains shackled for 1.5 seconds, LeBlanc roots them and deals additional damage.",
+       "R — Mimic": "LeBlanc casts a mimicked version of one of her basic spells."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage almost only with abilities",
+     "Mixes basic attacks and abilities",
+     "Deals most of its damage with basic attacks: on-hit effects, attack speed or critical strikes"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "autos:Soraka",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Soraka's damage comes from basic attacks? Read `champion`.",
+     "champion": {
+      "name": "Soraka",
+      "classes": "Support, Mage",
+      "abilities": {
+       "P — Salvation": "Soraka runs faster towards nearby low health allies.",
+       "Q — Starcall": "A star falls from the sky at the target location dealing magic damage and slowing enemies. If an enemy champion is hit by Starcall, Soraka recovers Health.",
+       "W — Astral Infusion": "Soraka sacrifices a portion of her own health to heal another friendly champion.",
+       "E — Equinox": "Creates a zone at a location that silences all enemies inside. When the zone expires, all enemies still inside are rooted.",
+       "R — Wish": "Soraka fills her allies with hope, instantly restoring health to herself and all allied champions."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage almost only with abilities",
+     "Mixes basic attacks and abilities",
+     "Deals most of its damage with basic attacks: on-hit effects, attack speed or critical strikes"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "autos:Vladimir",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How much of Vladimir's damage comes from basic attacks? Read `champion`.",
+     "champion": {
+      "name": "Vladimir",
+      "classes": "Mage, Fighter",
+      "abilities": {
+       "P — Crimson Pact": "Every 30 points of bonus Health gives Vladimir 1 Ability Power and every 1 point of Ability Power gives Vladimir 1.6 bonus Health (does not stack with itself).",
+       "Q — Transfusion": "Vladimir steals life from the target enemy. When Vladimir's resource is full, Transfusion will benefit from massively increased damage and healing for a brief time.",
+       "W — Sanguine Pool": "Vladimir sinks into a pool of blood, becoming untargetable for 2 seconds. Additionally, enemies on the pool are slowed and Vladimir siphons life from them.",
+       "E — Tides of Blood": "Vladimir pays his own health to charge up a reservoir of blood which, when released, deals damage in the area around him but can be blocked by enemy units.",
+       "R — Hemoplague": "Vladimir infects an area with a virulent plague. Affected enemies take increased damage for the duration. After a few seconds, Hemoplague deals magic damage to infected enemies and heals Vladimir for each enemy Champion hit."
+      }
+     }
+    },
+    "criteria": [
+     "Deals its damage almost only with abilities",
+     "Mixes basic attacks and abilities",
+     "Deals most of its damage with basic attacks: on-hit effects, attack speed or critical strikes"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "tank:Malphite",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Malphite play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Malphite",
+      "classes": "Tank, Mage",
+      "abilities": {
+       "P — Granite Shield": "Malphite is shielded by a layer of rock which absorbs damage up to 10% of his maximum Health. If Malphite has not been hit for a few seconds, this effect recharges.",
+       "Q — Seismic Shard": "Malphite sends a shard of the earth through the ground at his foe, dealing damage upon impact and stealing Move Speed for 3 seconds.",
+       "W — Thunderclap": "Malphite attacks with such force that it creates a sonic boom. For the next few seconds, his attacks create aftershocks in front of him.",
+       "E — Ground Slam": "Malphite slams the ground, sending out a shockwave that deals magic damage based on his Armor and reduces the Attack Speed of enemies for a short duration.",
+       "R — Unstoppable Force": "Malphite launches himself to a location at high speed, damaging enemies and knocking them into the air."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "tank:Leona",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Leona play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Leona",
+      "classes": "Tank, Support",
+      "abilities": {
+       "P — Sunlight": "Damaging spells afflict enemies with Sunlight for 1.5 seconds. When allied Champions deal damage to those targets, they consume the Sunlight to deal additional magic damage.",
+       "Q — Shield of Daybreak": "Leona uses her shield to perform her next basic attack, dealing bonus magic damage and stunning the target.",
+       "W — Eclipse": "Leona raises her shield to gain Damage Reduction, Armor, and Magic Resist. When the duration first ends, if there are nearby enemies, she will deal magic damage to them and prolong the duration of the effect.",
+       "E — Zenith Blade": "Leona projects a solar image of her sword, dealing magic damage to all enemies in a line. When the image fades, the last enemy champion struck will be briefly immobilized and Leona will dash to them.",
+       "R — Solar Flare": "Leona calls down a beam of solar energy, dealing damage to enemies in an area. Enemies in the center of the area are stunned, while enemies on the outside are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "tank:Sion",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Sion play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Sion",
+      "classes": "Tank, Fighter",
+      "abilities": {
+       "P — Glory in Death": "After being killed, Sion will temporarily reanimate with rapidly decaying Health. His attacks become very rapid, heal him, and deal bonus damage based on his target's maximum Health.",
+       "Q — Decimating Smash": "Sion charges a powerful swing in an area in front of himself that will deal damage to enemies when released. If he charges for enough time, enemies hit by the swing will also be knocked up and stunned.",
+       "W — Soul Furnace": "Sion shields himself and can reactivate after 3 seconds to deal Magic Damage to enemies nearby. When Sion kills enemies, he passively gains maximum Health.",
+       "E — Roar of the Slayer": "Sion fires a short range shockwave that damages and slows and reduces the Armor of the first enemy hit. If the shockwave hits a minion or monster, it will be knocked back, damaging, slowing, and reducing the Armor of all enemies that it passes through.",
+       "R — Unstoppable Onslaught": "Sion charges in a direction, ramping up speed over time. He can steer his charge slightly with the mouse cursor location. When he collides with an enemy he deals damage and knocks them up based on the distance he has charged."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "tank:Nautilus",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Nautilus play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Nautilus",
+      "classes": "Tank, Support",
+      "abilities": {
+       "P — Staggering Blow": "Nautilus' first Attack against a target deals increased physical damage and roots them briefly.",
+       "Q — Dredge Line": "Nautilus hurls his anchor forward. Colliding with an enemy pulls them and Nautilus together, dealing magic damage. Colliding with terrain pulls Nautilus towards it.",
+       "W — Titan's Wrath": "Nautilus gains a temporary Shield. While it persists, his Attacks deal damage over time to his target and surrounding enemies.",
+       "E — Riptide": "Nautilus creates three exploding waves around himself. Each explosion damages and slows enemies.",
+       "R — Depth Charge": "Nautilus fires a shockwave into the earth that chases an opponent. This shockwave rips up the earth above it, knocking enemies into the air. When it reaches the opponent, the shockwave erupts, knocking his target into the air and stunning them."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 2
+  },
+  {
+   "id": "tank:Zed",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Zed play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Zed",
+      "classes": "Assassin",
+      "abilities": {
+       "P — Contempt for the Weak": "Zed's basic attacks against low health targets deals bonus Magic Damage. This effect can only occur once every few seconds against the same enemy champion.",
+       "Q — Razor Shuriken": "Zed and his shadows throw their shurikens. Each shuriken deals damage to every enemy hit.",
+       "W — Living Shadow": "Passive: Zed gains energy whenever he and his shadows strike an enemy with the same ability. Energy can only be gained once per cast ability. Active: Zed's shadow dashes forward, remaining in place for a few seconds. Reactivating Living Shadow will cause Zed to switch positions with this shadow.",
+       "E — Shadow Slash": "Zed and his Shadows slash, dealing damage to nearby enemies. Enemies hit by a Shadow's slash are slowed.",
+       "R — Death Mark": "Zed becomes untargetable and dashes to an enemy champion, marking them. After 3 seconds the mark triggers, repeating a portion of all the damage Zed dealt to the target while they were marked."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "tank:Jinx",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Jinx play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Jinx",
+      "classes": "Marksman",
+      "abilities": {
+       "P — Get Excited!": "Jinx receives massively increased Move Speed and Attack Speed whenever she helps kill or destroy an enemy champions epic jungle monster, or structure.",
+       "Q — Switcheroo!": "Jinx modifies her basic attacks by swapping between Pow-Pow, her minigun and Fishbones, her rocket launcher. Attacks with Pow-Pow grant Attack Speed, while attacks with Fishbones deal area of effect damage, gain increased range, but drain Mana and attack slower.",
+       "W — Zap!": "Jinx uses Zapper, her shock pistol, to fire a blast that deals damage to the first enemy hit, slowing and revealing it.",
+       "E — Flame Chompers!": "Jinx throws out a line of snare grenades that explode after 5 seconds, lighting enemies on fire. Flame Chompers will bite enemy champions who walk over them, rooting them in place.",
+       "R — Super Mega Death Rocket!": "Jinx fires a super rocket across the map that gains damage as it travels. The rocket will explode upon colliding with an enemy champion, dealing damage to it and surrounding enemies based on their missing Health."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "tank:Lux",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Lux play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Lux",
+      "classes": "Mage, Support",
+      "abilities": {
+       "P — Illumination": "Lux's damaging spells charge the target with energy for a few seconds. Lux's next attack ignites the energy, dealing bonus magic damage (depending on Lux's level) to the target.",
+       "Q — Light Binding": "Lux releases a sphere of light that binds and deals damage to up to two enemy units.",
+       "W — Prismatic Barrier": "Lux throws her wand and bends the light around any friendly target it touches, protecting them from enemy damage.",
+       "E — Lucent Singularity": "Fires an anomaly of twisted light to an area, which slows nearby enemies. Lux can detonate it to damage enemies in the area of effect.",
+       "R — Final Spark": "After gathering energy, Lux fires a beam of light that deals damage to all targets in the area. In addition, triggers Lux's passive ability and refreshes the Illumination debuff duration."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "tank:Ashe",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Ashe play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Ashe",
+      "classes": "Marksman, Support",
+      "abilities": {
+       "P — Frost Shot": "Ashe's attacks slow their target, causing her to deal increased damage to these targets. Ashe's critical strikes deal no bonus damage but apply an empowered slow to the target.",
+       "Q — Ranger's Focus": "Ashe builds up Focus by attacking. At maximum Focus, Ashe can cast Ranger's Focus to consume all stacks of Focus, temporarily increasing her Attack Speed and transforming her basic attack into a powerful flurry attack for the duration.",
+       "W — Volley": "Ashe fires arrows in a cone for increased damage. Also applies Frost Shot.",
+       "E — Hawkshot": "Ashe sends her Hawk Spirit on a scouting mission anywhere on the map.",
+       "R — Enchanted Crystal Arrow": "Ashe fires a missile of ice in a straight line. If the arrow collides with an enemy Champion, it deals damage and stuns the Champion, stunning for longer the farther arrow has traveled. In addition, surrounding enemy units take damage and are slowed."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 0
+  },
+  {
+   "id": "tank:Darius",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Darius play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Darius",
+      "classes": "Fighter, Tank",
+      "abilities": {
+       "P — Hemorrhage": "Darius' attacks and damaging abilities cause enemies to bleed for physical damage over 5 seconds, stacking up to 5 times. Darius enrages and gains massive Attack Damage when his target reaches max stacks.",
+       "Q — Decimate": "Darius winds up and swings his axe in a wide circle. Enemies struck by the blade take more damage than those struck by the handle. Darius heals based on enemy champions and large monsters hit by the blade.",
+       "W — Crippling Strike": "Darius's next attack strikes an enemy's crucial artery. As they bleed out, their Move Speed is slowed.",
+       "E — Apprehend": "Darius hones his axe, passively causing his physical damage to ignore a percentage of his target's Armor. When activated, Darius sweeps up his enemies with his axe's hook and pulls them to him.",
+       "R — Noxian Guillotine": "Darius leaps to an enemy champion and strikes a lethal blow, dealing true damage. This damage is increased for each stack of Hemorrhage on the target. If Noxian Guillotine is a killing blow, its cooldown is refreshed for a brief duration."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 1
+  },
+  {
+   "id": "tank:Garen",
+   "question": {
+    "type": "score",
+    "instructions": {
+     "question": "How tanky does Garen play? Read `champion`; its classes say how it is usually built.",
+     "champion": {
+      "name": "Garen",
+      "classes": "Fighter, Tank",
+      "abilities": {
+       "P — Perseverance": "If Garen has not recently been struck by damage or enemy abilities, he regenerates a percentage of his total health each second.",
+       "Q — Decisive Strike": "Garen gains a burst of Move Speed, breaking free of all slows affecting him. His next attack strikes a vital area of his foe, dealing bonus damage and silencing them.",
+       "W — Courage": "Garen passively increases his Armor and Magic Resist by killing enemies. He may also activate this ability to give him a shield and tenacity for a brief moment followed by a lesser amount of damage reduction for a longer duration.",
+       "E — Judgment": "Garen rapidly spins his sword around his body, dealing physical damage to nearby enemies.",
+       "R — Demacian Justice": "Garen calls upon the might of Demacia to attempt to execute an enemy champion."
+      }
+     }
+    },
+    "criteria": [
+     "Squishy: little health and few resistances",
+     "A durable fighter: some health and resistances beside its damage",
+     "A tank: builds mostly health and resistances to soak damage at the front"
+    ]
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiHeal:Executioner's Calling",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` apply Grievous Wounds to the enemies it damages, cutting their healing?",
+     "item": {
+      "name": "Executioner's Calling",
+      "text": "15 Attack Damage Grievous Wounds Dealing physical damage to champions applies 40% Wounds for 3 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text mentions Grievous Wounds or reduced healing on enemies",
+     "false": "Nothing in it reduces enemy healing"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiHeal:Mortal Reminder",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` apply Grievous Wounds to the enemies it damages, cutting their healing?",
+     "item": {
+      "name": "Mortal Reminder",
+      "text": "35 Attack Damage 30% Armor Penetration 25% Critical Strike Chance Grievous Wounds Dealing physical damage applies 40% Wounds to enemy champions for 3 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text mentions Grievous Wounds or reduced healing on enemies",
+     "false": "Nothing in it reduces enemy healing"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiHeal:Morellonomicon",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` apply Grievous Wounds to the enemies it damages, cutting their healing?",
+     "item": {
+      "name": "Morellonomicon",
+      "text": "75 Ability Power 350 Health 15 Ability Haste Grievous Wounds Dealing magic damage to champions applies 40% Wounds for 3 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text mentions Grievous Wounds or reduced healing on enemies",
+     "false": "Nothing in it reduces enemy healing"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiHeal:Thornmail",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` apply Grievous Wounds to the enemies it damages, cutting their healing?",
+     "item": {
+      "name": "Thornmail",
+      "text": "150 Health 75 Armor Thorns When struck by an Attack, deal magic damage to the attacker and apply 40% Wounds for 3 seconds if they are a champion."
+     }
+    },
+    "criteria": {
+     "true": "Its text mentions Grievous Wounds or reduced healing on enemies",
+     "false": "Nothing in it reduces enemy healing"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiHeal:Rabadon's Deathcap",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` apply Grievous Wounds to the enemies it damages, cutting their healing?",
+     "item": {
+      "name": "Rabadon's Deathcap",
+      "text": "130 Ability Power Magical Opus Increases your total Ability Power by 30% ."
+     }
+    },
+    "criteria": {
+     "true": "Its text mentions Grievous Wounds or reduced healing on enemies",
+     "false": "Nothing in it reduces enemy healing"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "antiHeal:Infinity Edge",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` apply Grievous Wounds to the enemies it damages, cutting their healing?",
+     "item": {
+      "name": "Infinity Edge",
+      "text": "75 Attack Damage 25% Critical Strike Chance 30% Critical Strike Damage"
+     }
+    },
+    "criteria": {
+     "true": "Its text mentions Grievous Wounds or reduced healing on enemies",
+     "false": "Nothing in it reduces enemy healing"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "antiHeal:Sunfire Aegis",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` apply Grievous Wounds to the enemies it damages, cutting their healing?",
+     "item": {
+      "name": "Sunfire Aegis",
+      "text": "350 Health 50 Armor 10 Ability Haste Immolate After taking or dealing damage, deal magic damage per second to nearby enemies for 3 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text mentions Grievous Wounds or reduced healing on enemies",
+     "false": "Nothing in it reduces enemy healing"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "tenacity:Mercury's Treads",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` give its holder Tenacity, or remove or shorten crowd control on it?",
+     "item": {
+      "name": "Mercury's Treads",
+      "text": "20 Magic Resist 45 Move Speed 30% Tenacity"
+     }
+    },
+    "criteria": {
+     "true": "Its text gives Tenacity, or cleanses or shortens crowd control",
+     "false": "It does nothing against crowd control"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "tenacity:Quicksilver Sash",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` give its holder Tenacity, or remove or shorten crowd control on it?",
+     "item": {
+      "name": "Quicksilver Sash",
+      "text": "30 Magic Resist Quicksilver Remove all crowd control debuffs (excluding Airborne )."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives Tenacity, or cleanses or shortens crowd control",
+     "false": "It does nothing against crowd control"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "tenacity:Rabadon's Deathcap",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` give its holder Tenacity, or remove or shorten crowd control on it?",
+     "item": {
+      "name": "Rabadon's Deathcap",
+      "text": "130 Ability Power Magical Opus Increases your total Ability Power by 30% ."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives Tenacity, or cleanses or shortens crowd control",
+     "false": "It does nothing against crowd control"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "tenacity:Plated Steelcaps",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` give its holder Tenacity, or remove or shorten crowd control on it?",
+     "item": {
+      "name": "Plated Steelcaps",
+      "text": "25 Armor 45 Move Speed Plating Reduces incoming damage from Attacks by 10%."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives Tenacity, or cleanses or shortens crowd control",
+     "false": "It does nothing against crowd control"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "tenacity:Infinity Edge",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` give its holder Tenacity, or remove or shorten crowd control on it?",
+     "item": {
+      "name": "Infinity Edge",
+      "text": "75 Attack Damage 25% Critical Strike Chance 30% Critical Strike Damage"
+     }
+    },
+    "criteria": {
+     "true": "Its text gives Tenacity, or cleanses or shortens crowd control",
+     "false": "It does nothing against crowd control"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "antiBurst:Zhonya's Hourglass",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` protect its holder from burst with a shield, a stasis, a spell shield, or a lifeline that triggers at low health?",
+     "item": {
+      "name": "Zhonya's Hourglass",
+      "text": "105 Ability Power 50 Armor Time Stop Enter Stasis for 2.5 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives such a shield, stasis, spell shield or low-health lifeline",
+     "false": "It has no such protection"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiBurst:Guardian Angel",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` protect its holder from burst with a shield, a stasis, a spell shield, or a lifeline that triggers at low health?",
+     "item": {
+      "name": "Guardian Angel",
+      "text": "55 Attack Damage 45 Armor Rebirth Upon taking lethal damage, restores 50% base Health and 100% max Mana after 4 seconds of Stasis ."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives such a shield, stasis, spell shield or low-health lifeline",
+     "false": "It has no such protection"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiBurst:Banshee's Veil",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` protect its holder from burst with a shield, a stasis, a spell shield, or a lifeline that triggers at low health?",
+     "item": {
+      "name": "Banshee's Veil",
+      "text": "105 Ability Power 40 Magic Resist Annul Grants a Spell Shield that blocks the next enemy Ability."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives such a shield, stasis, spell shield or low-health lifeline",
+     "false": "It has no such protection"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiBurst:Sterak's Gage",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` protect its holder from burst with a shield, a stasis, a spell shield, or a lifeline that triggers at low health?",
+     "item": {
+      "name": "Sterak's Gage",
+      "text": "400 Health 20% Tenacity The Claws that Catch Gain bonus Attack Damage . Lifeline Taking damage that would reduce your Health below 30% grants a decaying Shield for 4.5 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives such a shield, stasis, spell shield or low-health lifeline",
+     "false": "It has no such protection"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiBurst:Maw of Malmortius",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` protect its holder from burst with a shield, a stasis, a spell shield, or a lifeline that triggers at low health?",
+     "item": {
+      "name": "Maw of Malmortius",
+      "text": "60 Attack Damage 15 Ability Haste 40 Magic Resist Lifeline Taking magic damage that would reduce your Health below 30% grants a magic damage Shield for 3 seconds and 10% Omnivamp until end of combat."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives such a shield, stasis, spell shield or low-health lifeline",
+     "false": "It has no such protection"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "antiBurst:Rabadon's Deathcap",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` protect its holder from burst with a shield, a stasis, a spell shield, or a lifeline that triggers at low health?",
+     "item": {
+      "name": "Rabadon's Deathcap",
+      "text": "130 Ability Power Magical Opus Increases your total Ability Power by 30% ."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives such a shield, stasis, spell shield or low-health lifeline",
+     "false": "It has no such protection"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "antiBurst:Infinity Edge",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` protect its holder from burst with a shield, a stasis, a spell shield, or a lifeline that triggers at low health?",
+     "item": {
+      "name": "Infinity Edge",
+      "text": "75 Attack Damage 25% Critical Strike Chance 30% Critical Strike Damage"
+     }
+    },
+    "criteria": {
+     "true": "Its text gives such a shield, stasis, spell shield or low-health lifeline",
+     "false": "It has no such protection"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "antiBurst:Thornmail",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` protect its holder from burst with a shield, a stasis, a spell shield, or a lifeline that triggers at low health?",
+     "item": {
+      "name": "Thornmail",
+      "text": "150 Health 75 Armor Thorns When struck by an Attack, deal magic damage to the attacker and apply 40% Wounds for 3 seconds if they are a champion."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives such a shield, stasis, spell shield or low-health lifeline",
+     "false": "It has no such protection"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "vsAutos:Thornmail",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` counter basic attacks — slowing attackers' attack speed, reducing critical-strike damage taken, or reflecting damage to attackers?",
+     "item": {
+      "name": "Thornmail",
+      "text": "150 Health 75 Armor Thorns When struck by an Attack, deal magic damage to the attacker and apply 40% Wounds for 3 seconds if they are a champion."
+     }
+    },
+    "criteria": {
+     "true": "Its text does one of those against attackers",
+     "false": "It does nothing special against basic attacks"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsAutos:Randuin's Omen",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` counter basic attacks — slowing attackers' attack speed, reducing critical-strike damage taken, or reflecting damage to attackers?",
+     "item": {
+      "name": "Randuin's Omen",
+      "text": "350 Health 75 Armor Resilience Receive 30% less damage from Critical Strikes. Humility Slow nearby enemies by 70% for 2 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text does one of those against attackers",
+     "false": "It does nothing special against basic attacks"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsAutos:Frozen Heart",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` counter basic attacks — slowing attackers' attack speed, reducing critical-strike damage taken, or reflecting damage to attackers?",
+     "item": {
+      "name": "Frozen Heart",
+      "text": "75 Armor 400 Mana 20 Ability Haste Winter's Caress Reduce the Attack Speed of nearby champions by 20% ."
+     }
+    },
+    "criteria": {
+     "true": "Its text does one of those against attackers",
+     "false": "It does nothing special against basic attacks"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsAutos:Plated Steelcaps",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` counter basic attacks — slowing attackers' attack speed, reducing critical-strike damage taken, or reflecting damage to attackers?",
+     "item": {
+      "name": "Plated Steelcaps",
+      "text": "25 Armor 45 Move Speed Plating Reduces incoming damage from Attacks by 10%."
+     }
+    },
+    "criteria": {
+     "true": "Its text does one of those against attackers",
+     "false": "It does nothing special against basic attacks"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsAutos:Rabadon's Deathcap",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` counter basic attacks — slowing attackers' attack speed, reducing critical-strike damage taken, or reflecting damage to attackers?",
+     "item": {
+      "name": "Rabadon's Deathcap",
+      "text": "130 Ability Power Magical Opus Increases your total Ability Power by 30% ."
+     }
+    },
+    "criteria": {
+     "true": "Its text does one of those against attackers",
+     "false": "It does nothing special against basic attacks"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "vsAutos:Zhonya's Hourglass",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` counter basic attacks — slowing attackers' attack speed, reducing critical-strike damage taken, or reflecting damage to attackers?",
+     "item": {
+      "name": "Zhonya's Hourglass",
+      "text": "105 Ability Power 50 Armor Time Stop Enter Stasis for 2.5 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text does one of those against attackers",
+     "false": "It does nothing special against basic attacks"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "vsTanks:Lord Dominik's Regards",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` help its holder kill tanks with armor or magic penetration, or damage based on the target's maximum health?",
+     "item": {
+      "name": "Lord Dominik's Regards",
+      "text": "35 Attack Damage 35% Armor Penetration 25% Critical Strike Chance Giant Slayer Deal up to 15% bonus damage against champions based on their bonus Health. Maximum damage bonus reached at 1500 bonus Health."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives penetration or maximum-health damage",
+     "false": "It has neither"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsTanks:Void Staff",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` help its holder kill tanks with armor or magic penetration, or damage based on the target's maximum health?",
+     "item": {
+      "name": "Void Staff",
+      "text": "95 Ability Power 40% Magic Penetration"
+     }
+    },
+    "criteria": {
+     "true": "Its text gives penetration or maximum-health damage",
+     "false": "It has neither"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsTanks:Liandry's Torment",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` help its holder kill tanks with armor or magic penetration, or damage based on the target's maximum health?",
+     "item": {
+      "name": "Liandry's Torment",
+      "text": "60 Ability Power 300 Health Torment Damaging Abilities burn enemies for 2% max Health magic damage per second for 3 seconds. Suffering For each second in combat with enemy champions, deal 2% bonus damage, up to 6%."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives penetration or maximum-health damage",
+     "false": "It has neither"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsTanks:Black Cleaver",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` help its holder kill tanks with armor or magic penetration, or damage based on the target's maximum health?",
+     "item": {
+      "name": "Black Cleaver",
+      "text": "45 Attack Damage 400 Health 20 Ability Haste Carve Dealing physical damage to champions reduces the target's Armor by 6% for 6 seconds. (stacks 5 times). Fervor Dealing physical damage grants Move Speed for 2 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives penetration or maximum-health damage",
+     "false": "It has neither"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsTanks:Blade of The Ruined King",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` help its holder kill tanks with armor or magic penetration, or damage based on the target's maximum health?",
+     "item": {
+      "name": "Blade of The Ruined King",
+      "text": "40 Attack Damage 25% Attack Speed 10% Life Steal Mist's Edge Attacks deal a percentage of enemy's current Health as bonus physical damage On-Hit . Clawing Shadows Attacking a champion 3 times Slows them by 30% for 1 second."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives penetration or maximum-health damage",
+     "false": "It has neither"
+    }
+   },
+   "expect": 1
+  },
+  {
+   "id": "vsTanks:Zhonya's Hourglass",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` help its holder kill tanks with armor or magic penetration, or damage based on the target's maximum health?",
+     "item": {
+      "name": "Zhonya's Hourglass",
+      "text": "105 Ability Power 50 Armor Time Stop Enter Stasis for 2.5 seconds."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives penetration or maximum-health damage",
+     "false": "It has neither"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "vsTanks:Thornmail",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` help its holder kill tanks with armor or magic penetration, or damage based on the target's maximum health?",
+     "item": {
+      "name": "Thornmail",
+      "text": "150 Health 75 Armor Thorns When struck by an Attack, deal magic damage to the attacker and apply 40% Wounds for 3 seconds if they are a champion."
+     }
+    },
+    "criteria": {
+     "true": "Its text gives penetration or maximum-health damage",
+     "false": "It has neither"
+    }
+   },
+   "expect": 0
+  },
+  {
+   "id": "vsTanks:Infinity Edge",
+   "question": {
+    "type": "noul",
+    "instructions": {
+     "question": "Does `item` help its holder kill tanks with armor or magic penetration, or damage based on the target's maximum health?",
+     "item": {
+      "name": "Infinity Edge",
+      "text": "75 Attack Damage 25% Critical Strike Chance 30% Critical Strike Damage"
+     }
+    },
+    "criteria": {
+     "true": "Its text gives penetration or maximum-health damage",
+     "false": "It has neither"
+    }
+   },
+   "expect": 0
+  }
+ ]
+}

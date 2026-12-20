@@ -1,0 +1,308 @@
+[
+ {
+  "schema_version": 1,
+  "name": "decima-agent",
+  "aliases": [
+   "decima:agent"
+  ],
+  "family": "decima",
+  "engine": "candle",
+  "arch": "modernbert",
+  "format": "safetensors",
+  "layout": "decima-late-interaction-v2",
+  "subfolder": "pytorch",
+  "files": [
+   {
+    "path": "decima.json",
+    "role": "decision",
+    "sha256": "fe9f7b1dc698153150f0cef1e281039ba273f0cd060799b7884a2188207cf8c2",
+    "size": 315
+   },
+   {
+    "path": "encoder/config.json",
+    "role": "config",
+    "sha256": "0cf300f2c1b3e3edb4cb2898b3a95520c4feb7c43d6f5440720e72826be5ffaa",
+    "size": 1898
+   },
+   {
+    "path": "encoder/tokenizer.json",
+    "role": "tokenizer",
+    "sha256": "d941237f7b665542273cd22102ae14fdacf54d3aaf0bd45da55022c46b4cc006",
+    "size": 34363440
+   },
+   {
+    "path": "encoder/model.safetensors",
+    "role": "weights",
+    "sha256": "c86fb570cd37a4909bf57f81afbde282bc8d31a9f51db3850a43511432bf439c",
+    "size": 1227771776
+   },
+   {
+    "path": "head.safetensors",
+    "role": "weights",
+    "sha256": "98fc67d8969c9009b5ced9f81a02e6d4d39891cc391ed883d578311f9e26b594",
+    "size": 56748532
+   }
+  ],
+  "calibration_mode": "raw",
+  "capabilities": {
+   "noul": true,
+   "choice": true,
+   "score": true,
+   "box": false,
+   "vision": false,
+   "ordinal": true
+  },
+  "license": "Apache-2.0",
+  "description": "Decima agent late-interaction decision model (mmBERT-base, 8192-token states)",
+  "source": "hf://amyrmahdy/decima-agent",
+  "revision": "652d90ac9d33088edd730692c95f1da381cb9174"
+ },
+ {
+  "schema_version": 1,
+  "name": "decima-base",
+  "aliases": [
+   "decima:base",
+   "decima:latest"
+  ],
+  "family": "decima",
+  "engine": "candle",
+  "arch": "modernbert",
+  "format": "safetensors",
+  "layout": "decima-late-interaction-v1",
+  "subfolder": "pytorch",
+  "files": [
+   {
+    "path": "decima.json",
+    "role": "decision",
+    "sha256": "828024f7f6abad7da87bdc7760fff1f0f845b3b652e46e9caa203392d3691b4e",
+    "size": 305
+   },
+   {
+    "path": "encoder/config.json",
+    "role": "config",
+    "sha256": "0cf300f2c1b3e3edb4cb2898b3a95520c4feb7c43d6f5440720e72826be5ffaa",
+    "size": 1898
+   },
+   {
+    "path": "encoder/tokenizer.json",
+    "role": "tokenizer",
+    "sha256": "d941237f7b665542273cd22102ae14fdacf54d3aaf0bd45da55022c46b4cc006",
+    "size": 34363440
+   },
+   {
+    "path": "encoder/model.safetensors",
+    "role": "weights",
+    "sha256": "62e3530abe9bcc138bce28f6fe0a000be30d94c87d170cdc7925fbb14069ab5d",
+    "size": 1227771776
+   },
+   {
+    "path": "head.safetensors",
+    "role": "weights",
+    "sha256": "a87fec4f206175d039c226c146fb6cf593ceb89204e2a930b5360e1140aba7e8",
+    "size": 56748532
+   }
+  ],
+  "calibration_mode": "raw",
+  "capabilities": {
+   "noul": true,
+   "choice": true,
+   "score": true,
+   "box": false,
+   "vision": false,
+   "ordinal": true
+  },
+  "license": "Apache-2.0",
+  "description": "Decima base late-interaction decision model (mmBERT-base encoder)",
+  "source": "hf://amyrmahdy/decima-base",
+  "revision": "2468005d5e48e95eb74072c32a6d9df164578071"
+ },
+ {
+  "schema_version": 1,
+  "name": "gliclass-large",
+  "aliases": [
+   "gliclass",
+   "gliclass:latest",
+   "gliclass:large"
+  ],
+  "family": "gliclass",
+  "engine": "candle",
+  "arch": "deberta-v3",
+  "format": "safetensors",
+  "layout": "gliclass-uni-v1",
+  "files": [
+   {
+    "path": "model.safetensors",
+    "role": "weights",
+    "sha256": "4b5d4d9cbc202e7c13fc858ee845d2fed5074f0baae5824c848f462268feb825",
+    "size": 1754746792
+   },
+   {
+    "path": "tokenizer.json",
+    "role": "tokenizer",
+    "sha256": "d05acaafc9edfc327f2b7c03576100925d7f69c3085b27a62288958246510677",
+    "size": 8649676
+   },
+   {
+    "path": "config.json",
+    "role": "config",
+    "sha256": "1af587fd4f8d7b5bc4e68792c8a1379efc2f7bb4204866770402ee38a0ef89c9",
+    "size": 4154
+   }
+  ],
+  "calibration_mode": "raw",
+  "capabilities": {
+   "noul": true,
+   "choice": true,
+   "score": true,
+   "box": false,
+   "vision": false,
+   "ordinal": false
+  },
+  "license": "Apache-2.0",
+  "description": "Knowledgator GLiClass instruct-large v1.0 uni-encoder with segment embeddings and average label pooling",
+  "source": "hf://knowledgator/gliclass-instruct-large-v1.0",
+  "revision": "825e5478c1bf4bffbf297690517097ccbdb2e006"
+ },
+ {
+  "schema_version": 1,
+  "name": "laya",
+  "aliases": [
+   "laya:en"
+  ],
+  "family": "laya",
+  "engine": "candle",
+  "arch": "modernbert",
+  "format": "safetensors",
+  "layout": "laya-markers-v1",
+  "files": [
+   {
+    "path": "model.safetensors",
+    "role": "weights",
+    "sha256": "891102d372688fc2a094dac56a384bc537b87c63f21f9f3dac0be2b7cbc8d86c",
+    "size": 842609210
+   },
+   {
+    "path": "tokenizer/tokenizer.json",
+    "role": "tokenizer",
+    "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+    "size": 3583228
+   },
+   {
+    "path": "rl_agent_config.json",
+    "role": "calibration",
+    "sha256": "ae287b56bbcf5f8c4f4541ae9dfd00c914c4c48b940b8398c3058af37ba92bbd",
+    "size": 745
+   },
+   {
+    "path": "encoder/config.json",
+    "role": "config",
+    "sha256": "bf3ab80598fdccf414855a2ce80f22859e4492d06ca8a62ddd1cfb63972f8979",
+    "size": 2083
+   }
+  ],
+  "calibration_mode": "raw",
+  "capabilities": {
+   "noul": true,
+   "choice": true,
+   "score": true,
+   "box": false,
+   "vision": false,
+   "ordinal": false
+  },
+  "license": "Apache-2.0",
+  "description": "Laya decision model",
+  "release_date": "2026-09-18",
+  "source": "hf://convaiinnovations/laya",
+  "revision": "fd4f9dbcf4fde222fd43174bdd4c3b08b789e4e1"
+ },
+ {
+  "schema_version": 1,
+  "name": "nli-modernbert",
+  "aliases": [
+   "nli:modernbert-large"
+  ],
+  "family": "nli",
+  "engine": "candle",
+  "arch": "modernbert",
+  "format": "safetensors",
+  "layout": "nli-pairs-v1",
+  "files": [
+   {
+    "path": "model.safetensors",
+    "role": "weights",
+    "sha256": "9e88e3ba0721cee770645d262f10dbe8125ed592ff349b7ba2eedaaded97230a",
+    "size": 791684972
+   },
+   {
+    "path": "tokenizer.json",
+    "role": "tokenizer",
+    "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+    "size": 3583228
+   },
+   {
+    "path": "config.json",
+    "role": "config",
+    "sha256": "ababd87e19a2c783e08495996e5e32e7d6661ea66686ba41fd02f9e7d46d547f",
+    "size": 1471
+   }
+  ],
+  "calibration_mode": "raw",
+  "capabilities": {
+   "noul": true,
+   "choice": true,
+   "score": true,
+   "box": false,
+   "vision": false,
+   "ordinal": false
+  },
+  "license": "Apache-2.0",
+  "description": "MoritzLaurer ModernBERT-large zeroshot-v2.0 NLI cross-encoder",
+  "source": "hf://MoritzLaurer/ModernBERT-large-zeroshot-v2.0",
+  "revision": "a51e07b524299e309dd2b88d48b0cfa2bd9ec598"
+ },
+ {
+  "schema_version": 1,
+  "name": "nli-modernbert-base",
+  "aliases": [
+   "nli:modernbert-base"
+  ],
+  "family": "nli",
+  "engine": "candle",
+  "arch": "modernbert",
+  "format": "safetensors",
+  "layout": "nli-pairs-v1",
+  "files": [
+   {
+    "path": "model.safetensors",
+    "role": "weights",
+    "sha256": "5af4dac82bf3da16575d0c71c8c96ee7eb6621ae5f4f4726943d0a3583b44b46",
+    "size": 299227092
+   },
+   {
+    "path": "tokenizer.json",
+    "role": "tokenizer",
+    "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+    "size": 3583228
+   },
+   {
+    "path": "config.json",
+    "role": "config",
+    "sha256": "d5c53ad1e5a23066144e958db475b1f8df7e8e45bf0ef6aba8a842c7f6450be1",
+    "size": 1469
+   }
+  ],
+  "calibration_mode": "raw",
+  "capabilities": {
+   "noul": true,
+   "choice": true,
+   "score": true,
+   "box": false,
+   "vision": false,
+   "ordinal": false
+  },
+  "license": "Apache-2.0",
+  "description": "MoritzLaurer ModernBERT-base zeroshot-v2.0 NLI cross-encoder",
+  "source": "hf://MoritzLaurer/ModernBERT-base-zeroshot-v2.0",
+  "revision": "d421c4545a438fd006fb43f8b981c5d908faa1e1"
+ }
+]

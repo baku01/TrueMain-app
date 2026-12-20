@@ -1,0 +1,42 @@
+name: Local Jev model eval
+
+on:
+  push:
+    branches-ignore: [develop, master]
+    paths: ["desktop/crates/jev-local/tests/**", ".github/workflows/jev-local-eval.yml"]
+  workflow_dispatch:
+    inputs:
+      models:
+        description: "Comma-separated model names (empty: every candidate)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    name: Eval (macOS GPU)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: desktop
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/jev-eval
+          key: jev-eval-${{ hashFiles('desktop/crates/jev-local/tests/eval/candidates.json', 'desktop/crates/jev-local/src/verdict.manifest.json') }}
+      - name: Ask every candidate the gold questions
+        working-directory: desktop
+        env:
+          JEV_EVAL_ROOT: ${{ runner.temp }}/jev-eval
+          JEV_EVAL_MODELS: ${{ inputs.models }}
+        run: |
+          mkdir -p app/.output/public
+          if [ -z "$JEV_EVAL_MODELS" ]; then unset JEV_EVAL_MODELS; fi
+          cargo test -p jev-local --release --locked --test eval -- --ignored --nocapture

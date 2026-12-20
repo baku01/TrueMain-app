@@ -14,3 +14,7 @@ sha2 = "0.10"
 # The GPU on macOS: olaya picks Metal when it is there (`device::preferred`), the CPU else.
 [target.'cfg(target_os = "macos")'.dependencies]
 olaya = { version = "=0.2.4", default-features = false, features = ["gliclass", "hub", "metal"] }
+
+# The model families compared in `tests/eval.rs`: test builds only, the app keeps GLiClass alone.
+[dev-dependencies]
+olaya = { version = "=0.2.4", default-features = false, features = ["gliclass", "hub", "laya", "decima", "nli"] }
