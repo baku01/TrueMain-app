@@ -73,22 +73,38 @@ fn decode(bytes: &[u8]) -> Result<Weights, String> {
 pub struct Teacher {
     cpu: Weights,
     gpu: Option<Weights>,
+    warming: Option<std::thread::JoinHandle<Option<Weights>>>,
 }
 
 impl Teacher {
     pub fn load(bytes: &[u8]) -> Result<Self, String> {
         let cpu = decode(bytes)?;
         #[cfg(target_os = "macos")]
-        let gpu = Device::new_metal(0)
-            .and_then(|device| {
-                cpu.iter()
-                    .map(|(key, t)| Ok((key.clone(), t.to_device(&device)?)))
-                    .collect::<candle_core::Result<Weights>>()
-            })
-            .ok();
+        let warming = {
+            // Metal can spend seconds compiling kernels on first use. Use
+            // CPU until one complete, synchronized forward pass succeeds.
+            let weights = cpu.clone();
+            std::thread::Builder::new()
+                .name("teacher-metal".into())
+                .spawn(move || {
+                    let device = Device::new_metal(0).ok()?;
+                    let gpu = weights
+                        .iter()
+                        .map(|(key, t)| Ok((key.clone(), t.to_device(&device)?)))
+                        .collect::<candle_core::Result<Weights>>()
+                        .ok()?;
+                    let output = network::predict(&gpu, &[0.; 4480], &[0.; 38], 0).ok()?;
+                    output.iter().all(|x| x.is_finite()).then_some(gpu)
+                })
+                .ok()
+        };
         #[cfg(not(target_os = "macos"))]
-        let gpu = None;
-        Ok(Self { cpu, gpu })
+        let warming = None;
+        Ok(Self {
+            cpu,
+            gpu: None,
+            warming,
+        })
     }
 
     pub fn rank(
@@ -101,6 +117,16 @@ impl Teacher {
         candidates: &[u32],
     ) -> Result<Vec<u32>, String> {
         let (players, condition, ids) = features::encode(champions, roles, items, runes, slot)?;
+        if self
+            .warming
+            .as_ref()
+            .is_some_and(|worker| worker.is_finished())
+        {
+            self.gpu = self
+                .warming
+                .take()
+                .and_then(|worker| worker.join().ok().flatten());
+        }
         let predict = |weights: &Weights| {
             network::predict(weights, &players, &condition, 0)
                 .ok()
@@ -143,6 +169,13 @@ mod tests {
         let champs = [22, 1, 2, 3, 4, 5, 6, 7, 8, 9];
         let roles = ["BOTTOM".to_owned()];
         let (players, condition, ids) = features::encode(&champs, &roles, &[], &[], 1).unwrap();
+        let first = teacher.rank(&champs, &roles, &[], &[], 1, &ids).unwrap();
+        assert_eq!(first.len(), ids.len());
+        eprintln!("Teacher load + first purchase {:?}", start.elapsed());
+        if let Some(worker) = teacher.warming.take() {
+            teacher.gpu = worker.join().unwrap();
+        }
+        eprintln!("Teacher initialization incl. warmup {:?}", start.elapsed());
         let cpu = network::predict(&teacher.cpu, &players, &condition, 0).unwrap();
         if let Some(gpu) = &teacher.gpu {
             let metal = network::predict(gpu, &players, &condition, 0).unwrap();
