@@ -6150,6 +6150,7 @@ dependencies = [
  "futures-util",
  "gethostname",
  "if-addrs",
+ "jev-local",
  "lcu",
  "live-client",
  "objc2",
