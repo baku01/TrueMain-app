@@ -15,6 +15,7 @@
 //! for as long as both run.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
@@ -36,6 +37,9 @@ pub struct LcuEvent {
     /// The endpoint's new body. `Null` on `Delete` — champ select ends that way.
     pub data: serde_json::Value,
 }
+
+/// How long the socket may take to open.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The message subscribing to one endpoint's changes.
 fn subscription(uri: &str) -> String {
@@ -70,10 +74,16 @@ pub async fn stream_endpoints(
     );
 
     let connector = Connector::Rustls(Arc::new(tls::client_config()?));
-    let (mut socket, _) =
-        tokio_tungstenite::connect_async_tls_with_config(request, None, false, Some(connector))
-            .await
-            .map_err(|e| Error::Transport(e.to_string()))?;
+    // Bounded like every REST call (`LcuClient::new`): a client that takes the
+    // connection and never answers the handshake — one still starting, or
+    // wedged — would otherwise hold the session open, with no event to follow
+    // and no reconnect, for as long as it stays that way.
+    let connect =
+        tokio_tungstenite::connect_async_tls_with_config(request, None, false, Some(connector));
+    let (mut socket, _) = tokio::time::timeout(CONNECT_TIMEOUT, connect)
+        .await
+        .map_err(|_| Error::Transport("the client's event socket did not open".into()))?
+        .map_err(|e| Error::Transport(e.to_string()))?;
 
     for uri in uris {
         socket

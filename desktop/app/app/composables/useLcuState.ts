@@ -1,5 +1,6 @@
 import type { AppState, Screen } from '~/types/lcu'
 import { EMPTY_STATE } from '~/types/lcu'
+import { applyAppState, holdAppState } from '~/utils/lcu-state'
 
 /**
  * Whether the shell is hosting us, rather than a plain browser.
@@ -22,7 +23,8 @@ export function insideTauri() {
 export const SIM_CHANNEL = 'truemain-lcu-sim'
 
 export function useLcuState() {
-  const state = useState<AppState>('lcu-state', () => ({ ...EMPTY_STATE }))
+  // Patched in place on every push (`applyAppState`), so a reader re-runs only when its part moved.
+  const state = useState<AppState>('lcu-state', () => holdAppState({ ...EMPTY_STATE }))
   const ready = useState<boolean>('lcu-ready', () => false)
   // Every component that reads the state calls this; only the first one —
   // `app.vue`, which lives as long as the window — subscribes.
@@ -43,7 +45,7 @@ export function useLcuState() {
         if (window.location.hash.startsWith('#/dev/')) return void (ready.value = true)
         const channel = new BroadcastChannel(SIM_CHANNEL)
         channel.onmessage = (event) => {
-          if (event.data?.state) state.value = markRaw(event.data.state as AppState)
+          if (event.data?.state) applyAppState(state, event.data.state as AppState)
         }
         channel.postMessage({ hello: true })
       }
@@ -57,13 +59,16 @@ export function useLcuState() {
     // Subscribe before the first read, or a change landing between the two
     // would be lost and the shell would sit on a stale state. Never unlistened:
     // the state is the window's, for its whole life, whichever component asked first.
-    // Every push replaces it whole, the draft's timer included, so it is held raw:
-    // no proxy over the draft's slots, and its readers follow the replacement.
+    // A push that lands while the first read is out is newer than its answer,
+    // which is then dropped (as `useLiveGame` drops a read an event overtook).
+    let pushed = false
     await listen<AppState>('lcu://state', (event) => {
-      state.value = markRaw(event.payload)
+      pushed = true
+      applyAppState(state, event.payload)
     })
 
-    state.value = markRaw(await invoke<AppState>('current_state'))
+    const first = await invoke<AppState>('current_state')
+    if (!pushed) applyAppState(state, first)
     ready.value = true
   }
 

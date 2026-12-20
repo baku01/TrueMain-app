@@ -295,8 +295,15 @@ async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> l
     }
 
     poller.stop();
-    stream.abort();
-    Ok(())
+    // The channel closes only once the stream's task has ended, so this does
+    // not wait. A socket that never opened is no session: answered as an
+    // error, it counts as a look without a client and the reconnect slows
+    // down, where an `Ok` would re-read the client every two seconds for as
+    // long as its socket refuses.
+    match stream.await {
+        Ok(Err(error)) => Err(error),
+        _ => Ok(()),
+    }
 }
 
 /// The attached client, lent to the on-demand commands until dropped.
