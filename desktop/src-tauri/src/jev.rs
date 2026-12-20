@@ -321,7 +321,11 @@ mod tests {
         assert_eq!(body["model"], JEV_MODEL);
         let body = checked_body(json!({ "state": { "a": 1 }, "questions": questions(1) }), JEV_MODEL).unwrap();
         assert_eq!(body["model"], JEV_MODEL);
-        let body = checked_body(json!({ "model": "jev-latest", "state": "s", "questions": questions(1) }), jev_local::LOCAL_MODEL).unwrap();
+        let body = checked_body(
+            json!({ "model": "jev-latest", "state": { "a": 1 }, "questions": questions(1) }),
+            jev_local::LOCAL_MODEL,
+        )
+        .unwrap();
         assert_eq!(body["model"], jev_local::LOCAL_MODEL);
         assert_eq!(body["state"], json!({ "a": 1 }));
     }

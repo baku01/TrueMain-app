@@ -28,6 +28,26 @@ export function smoothWinRate(winRate: number, games: number, baselineWr: number
   return (winRate * games + baselineWr * prior) / (games + prior)
 }
 
+/** The games-weighted win rate of a list of builds — what a build's own rate is read against; null without games. */
+export function weightedWinRate(items: { games: number, winRate: number | null }[]): number | null {
+  const measured = items.filter(item => item.games > 0 && item.winRate !== null)
+  const games = measured.reduce((sum, item) => sum + item.games, 0)
+  return games > 0 ? measured.reduce((sum, item) => sum + item.winRate! * item.games, 0) / games : null
+}
+
+/**
+ * The win rate of the build computed for a draft, on the same footing as the
+ * lane's builds: its games are a draft-similar slice of the matchup, so under
+ * a full sample it is shrunk toward `baseline` (the matchup's rate, else the
+ * lane's) and marked as such — never the raw share of a few dozen lucky games.
+ */
+export function draftBuildWinRate(wins: number, games: number, baseline: number | null): { winRate: number | null, lowSample: boolean } {
+  if (!(games > 0)) return { winRate: null, lowSample: false }
+  const raw = wins / games
+  if (games >= MIN_FULL_SAMPLE || baseline === null) return { winRate: raw, lowSample: baseline === null ? games < MIN_FULL_SAMPLE : false }
+  return { winRate: smoothWinRate(raw, games, baseline), lowSample: true }
+}
+
 function laneBaseline(items: { games: number, winRate: number | null }[]): number {
   const top = [...items].sort((a, b) => b.games - a.games)[0]
   return top?.winRate ?? 0.5

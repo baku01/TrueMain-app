@@ -4,7 +4,7 @@ import type { DraftBuild } from '~/composables/useDraftBuild'
 import type { BuildOptions } from '~/utils/sources/model'
 import { playstyleOptions, readBlitzBuild, readBlitzOtpBuilds } from '~/utils/blitz/playstyles'
 import { readPreviousBuild, storePreviousBuild } from '~/utils/previous-build'
-import { normalizeChampionBuilds } from '~/utils/sources/normalize'
+import { draftBuildWinRate, normalizeChampionBuilds, weightedWinRate } from '~/utils/sources/normalize'
 import { rewardApart } from '~/utils/support-quest'
 
 /**
@@ -124,6 +124,10 @@ export function useBuildOptions(
     const list: BuildOption[] = previous.value ? [previous.value] : []
     const draftBuild = draft.value?.build
     if (draftBuild && draftBuild.championId === championId.value) {
+      // Read against the matchup's builds when the opponent is known, else the lane's.
+      const versusBuilds = versusResponse.value?.championId === championId.value && versusOpponent.value ? versusResponse.value.builds : []
+      const baseline = weightedWinRate(versusBuilds) ?? (response.value?.championId === championId.value ? weightedWinRate(response.value.builds) : null)
+      const rate = draftBuildWinRate(draftBuild.wins, draftBuild.games, baseline)
       list.push({
         key: 'draft',
         core: draftBuild.core,
@@ -131,7 +135,8 @@ export function useBuildOptions(
         keystoneId: draftBuild.core.runePage?.primaryKeystoneId ?? null,
         buildTree: draftBuild.buildTree,
         games: draftBuild.games,
-        winRate: draftBuild.games > 0 ? draftBuild.wins / draftBuild.games : null,
+        winRate: rate.winRate,
+        ...(rate.lowSample ? { lowSample: true } : {}),
         standard: draftBuild.source === 'standard',
       })
     }
