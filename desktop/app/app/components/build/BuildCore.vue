@@ -72,7 +72,7 @@ withDefaults(defineProps<{
       <!-- The runes, whole. -->
       <div class="flex flex-col p-4">
         <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 class="text-sm font-semibold text-highlighted">{{ t('build.compact.runes') }}</h3>
+          <h3 class="whitespace-nowrap text-sm font-semibold text-highlighted">{{ t('build.compact.runes') }}</h3>
           <span v-if="runePage && runePage.games > 0" class="whitespace-nowrap text-xs tabular-nums text-muted">{{ formatPercentage(runePage.winRate, 1) }} · {{ t('build.skillGrid.games', { games: formatCount(runePage.games) }) }}</span>
           <BuildRuneImport v-if="runePage && runeTree && championName !== null" :page="runePage" :champion="championName" :closed-hint="t('app.status.clientOff')" labeled class="ml-auto shrink-0" />
         </div>
@@ -84,9 +84,9 @@ withDefaults(defineProps<{
 
       <!-- Spells and the build, top to bottom, each one row. -->
       <div class="flex flex-col gap-4 p-4">
-        <div class="flex items-center gap-3">
-          <h3 class="text-sm font-semibold text-highlighted">{{ t('build.compact.spellsBuilds') }}</h3>
-          <span class="ml-auto"><slot name="itemImport" /></span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="whitespace-nowrap text-sm font-semibold text-highlighted">{{ t('build.compact.spellsBuilds') }}</h3>
+          <span class="ml-auto shrink-0"><slot name="itemImport" /></span>
         </div>
         <div class="grid justify-items-center gap-4" :class="questReward ? 'grid-cols-3' : 'grid-cols-2'">
           <ChampionCoreSpells :summoners="summonerSpells" :summoners-map="summonersMap" :summoners-pending="summonersPending" />

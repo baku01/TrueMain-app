@@ -12,6 +12,7 @@ import { most, readBlitzBuildDoc, readBlitzBuildRows } from '~/utils/blitz/build
 import { playstyleName, playstyleOptions } from '~/utils/blitz/playstyles'
 import { MIN_MATCHUP_GAMES, blitzOptionsOf } from '~/utils/sources/blitz'
 import { activeProvider } from '~/utils/sources'
+import { normalizeBuildOptions } from '~/utils/sources/normalize'
 
 /**
  * The family of builds Jev ranks within — its base. Jev's measured pool is
@@ -82,13 +83,15 @@ export async function lanePlaces(championId: number, position: string): Promise<
 /** Blitz's builds against the lane opponent; none below the games that let them stand on their own. */
 export async function matchupOptions(championId: number, position: string, opponentId: number): Promise<BuildOptions | null> {
   const doc = await readBlitzBuildDoc(championId, position, opponentId)
-  return doc && doc.games >= MIN_MATCHUP_GAMES ? await blitzOptionsOf(doc) : null
+  const options = doc && doc.games >= MIN_MATCHUP_GAMES ? await blitzOptionsOf(doc) : null
+  return options ? normalizeBuildOptions(options) : null
 }
 
 /** The one-tricks' games: their most played playstyle's document. */
 export async function otpOptions(championId: number, position: string): Promise<BuildOptions | null> {
   const doc = most(await readBlitzBuildRows(championId, position, null, true))
-  return doc ? await blitzOptionsOf(doc) : null
+  const options = doc ? await blitzOptionsOf(doc) : null
+  return options ? normalizeBuildOptions(options) : null
 }
 
 /** The bases a champion's lane can offer, before their options are read. */

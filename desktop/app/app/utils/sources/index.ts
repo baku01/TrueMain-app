@@ -21,6 +21,7 @@ import { mobalyticsBuilds, mobalyticsMatchups, mobalyticsOptions, mobalyticsTren
 import { combineMatchups, combineOptions } from '~/utils/sources/combined'
 import { combineTrends } from '~/utils/sources/combined-rows'
 import { buildsFromOptions } from '~/utils/sources/model'
+import { normalizeBuildOptions, normalizeChampionBuilds } from '~/utils/sources/normalize'
 
 /**
  * Every source other than TrueMain answers the same reads, in TrueMain's
@@ -220,8 +221,11 @@ export function activeProvider(): Provider {
   const versus = firstAnswering([blitzVersus, pooledProvider, tencentProvider])
   return {
     ...lane,
-    builds: (championId, position, opponent) => (opponent ? versus : lane).builds(championId, position, opponent),
-    options: (championId, position, opponent) => (opponent ? versus : lane).options(championId, position, opponent),
+    builds: async (championId, position, opponent) => normalizeChampionBuilds(await (opponent ? versus : lane).builds(championId, position, opponent)),
+    options: async (championId, position, opponent) => {
+      const result = await (opponent ? versus : lane).options(championId, position, opponent)
+      return result ? normalizeBuildOptions(result) : null
+    },
   }
 }
 

@@ -63,9 +63,12 @@ const shareOf = (map: Map<number, { pickRate: number }> | undefined, id: number)
         @click="picked = index"
       >
         <GameTooltipPerkIcon :perk="tree.perks[option.page.primaryKeystoneId] ?? null" :width="30" :height="30" class="size-[30px] shrink-0 rounded-full" />
-        <span class="min-w-0 leading-tight">
-          <span class="inline-block rounded px-1 text-[12px] font-bold tabular-nums" :class="chip(option.winRate)">{{ percent(option.winRate) }}</span>
-          <span class="block truncate text-2xs tabular-nums text-dimmed" :title="t('panel.games', { games: compact.format(option.games) })">{{ compact.format(option.games) }}</span>
+        <span class="min-w-0 leading-tight" :title="option.lowSample ? t('build.lowSampleHint') : undefined">
+          <span
+            class="inline-block rounded px-1 text-[12px] font-bold tabular-nums"
+            :class="option.lowSample ? 'bg-accented text-muted' : chip(option.winRate)"
+          ><template v-if="option.lowSample">~</template>{{ percent(option.winRate) }}</span>
+          <span class="block truncate text-2xs tabular-nums text-dimmed" :title="t('panel.games', { games: compact.format(option.games) })">{{ compact.format(option.games) }}<template v-if="option.lowSample"> · {{ t('build.lowSample') }}</template></span>
         </span>
       </button>
     </div>

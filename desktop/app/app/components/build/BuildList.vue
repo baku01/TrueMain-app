@@ -130,16 +130,16 @@ const groups = computed<Group[]>(() => [
           />
         </div>
 
-        <span v-if="option.name" class="min-w-0 flex-1 truncate text-mini font-semibold text-highlighted" :title="option.name">{{ option.name }}</span>
-        <JevFitMark v-if="fits?.get(option.key)" :fit="fits.get(option.key)!" :best="jevPick === option.key" :class="option.name ? '' : 'ml-auto'" />
+        <div v-if="option.name || option.lowSample" class="min-w-0 flex-1 leading-tight">
+          <p v-if="option.name" class="truncate text-mini font-semibold text-highlighted" :title="option.name">{{ option.name }}</p>
+          <span v-if="option.lowSample" class="mt-0.5 inline-block rounded bg-accented/70 px-1 py-px text-3xs font-medium text-muted">{{ t('build.lowSample') }}</span>
+        </div>
+        <JevFitMark v-if="fits?.get(option.key)" :fit="fits.get(option.key)!" :best="jevPick === option.key" :class="option.name || option.lowSample ? '' : 'ml-auto'" />
         <div class="ml-auto shrink-0 text-right leading-tight">
           <p class="text-xs font-semibold tabular-nums" :class="option.lowSample ? 'text-muted' : winRateTone(option.winRate)" :title="option.lowSample ? t('build.lowSampleHint') : undefined">
             <span v-if="option.lowSample" class="mr-0.5 text-2xs font-normal text-dimmed">~</span>{{ formatPercentageOrDash(option.winRate, 0) }}
           </p>
-          <p class="text-2xs tabular-nums text-dimmed">
-            {{ t('build.games', { count: formatCount(option.games) }) }}
-            <span v-if="option.lowSample" class="ml-1 rounded bg-accented/70 px-1 py-px text-3xs font-medium text-muted">{{ t('build.lowSample') }}</span>
-          </p>
+          <p class="text-2xs tabular-nums text-dimmed">{{ t('build.games', { count: formatCount(option.games) }) }}</p>
         </div>
       </button>
     </div>

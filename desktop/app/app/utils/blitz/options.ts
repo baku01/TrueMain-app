@@ -11,7 +11,7 @@ import { questRewardsOf } from '~/utils/support-quest'
  * (`doc.games`) throughout, except a follow-up item's, which is of the games of
  * the core it follows.
  */
-export interface Measure { games: number, pickRate: number, winRate: number }
+export interface Measure { games: number, pickRate: number, winRate: number, lowSample?: boolean }
 
 export interface ItemOption extends Measure { itemIds: number[] }
 export interface SpellOption extends Measure { spellIds: number[] }

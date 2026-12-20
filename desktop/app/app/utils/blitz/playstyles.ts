@@ -8,6 +8,7 @@ import { blitzOptionsOf } from '~/utils/sources/blitz'
 import { measuredPlaces } from '~/utils/item-set'
 import { INVENTORY } from '~/utils/jev-build'
 import { isQuestReward } from '~/utils/support-quest'
+import { normalizeBuildOptions, normalizeChampionBuilds } from '~/utils/sources/normalize'
 
 /**
  * Blitz's builds named as Blitz names them. Its lane answer
@@ -79,7 +80,7 @@ export function buildsFromPlaystyles(championId: number, position: string, docs:
 
 /** The lane's builds as Blitz lists them, by playstyle (`buildsFromPlaystyles`); against the lane opponent when one is given. */
 export async function readBlitzBuild(championId: number, position: string, opponentChampionId: number | null = null): Promise<ChampionBuildResponse> {
-  return buildsFromPlaystyles(championId, position, await readBlitzBuildRows(championId, position, opponentChampionId))
+  return normalizeChampionBuilds(buildsFromPlaystyles(championId, position, await readBlitzBuildRows(championId, position, opponentChampionId)))
 }
 
 /**
@@ -90,7 +91,7 @@ export async function readBlitzBuild(championId: number, position: string, oppon
  * TrueMain's builds are every main's, not the one-tricks' alone.
  */
 export async function readBlitzOtpBuilds(championId: number, position: string): Promise<ChampionBuildResponse> {
-  return buildsFromPlaystyles(championId, position, await readBlitzBuildRows(championId, position, null, true), true)
+  return normalizeChampionBuilds(buildsFromPlaystyles(championId, position, await readBlitzBuildRows(championId, position, null, true), true))
 }
 
 /**
@@ -101,5 +102,6 @@ export async function readBlitzOtpBuilds(championId: number, position: string): 
 export async function playstyleOptions(championId: number, position: string, name: string, otp = false): Promise<BuildOptions | null> {
   const docs = await readBlitzBuildRows(championId, position, null, otp)
   const doc = docs.length > 1 || otp ? docs.find(entry => playstyleName(entry) === name) : most(docs)
-  return doc ? await blitzOptionsOf(doc) : null
+  const options = doc ? await blitzOptionsOf(doc) : null
+  return options ? normalizeBuildOptions(options) : null
 }

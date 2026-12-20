@@ -8,6 +8,7 @@ import { opggAnalytics } from '~/utils/sources/analytics-opgg'
 import { combineAnalytics } from '~/utils/sources/analytics-combined'
 import { settled } from '~/utils/sources'
 import { readItemStats } from '~/utils/blitz/item-stats'
+import { normalizeBuildOptions } from '~/utils/sources/normalize'
 
 type Reader = (championId: number, position: string, eloBracket: unknown, region?: string, opponentId?: number | null) => Promise<ChampionAnalytics>
 
@@ -38,8 +39,14 @@ const answered = (analytics: ChampionAnalytics | null): analytics is ChampionAna
  * measures it (`MATCHUP_SOURCES`). Tencent, China's servers, another
  * population, answers only when none of them did — never TrueMain.
  */
+function withNormalizedOptions(read: AnalyticsRead): AnalyticsRead {
+  return read.analytics.options
+    ? { ...read, analytics: { ...read.analytics, options: normalizeBuildOptions(read.analytics.options) } }
+    : read
+}
+
 export async function readAnalytics(championId: number, position: string, eloBracket: unknown, region = 'all', opponentId: number | null = null): Promise<AnalyticsRead> {
-  if (region !== 'all') return { analytics: await lolalyticsAnalytics(championId, position, eloBracket, region, opponentId), sources: ['lolalytics'] }
+  if (region !== 'all') return withNormalizedOptions({ analytics: await lolalyticsAnalytics(championId, position, eloBracket, region, opponentId), sources: ['lolalytics'] })
   // Blitz's item WPA, read beside the sources: it orders the "winning" lists
   // by what an item adds rather than by who buys it (`combineAnalytics`).
   const [reads, effects] = await Promise.all([
@@ -51,12 +58,12 @@ export async function readAnalytics(championId: number, position: string, eloBra
   if (present.length) {
     const others = present.some(entry => entry.source !== 'blitz' && entry.analytics.options)
     const answers = present.map(entry => (entry.source === 'blitz' && others ? withoutBuilds(entry.analytics) : entry.analytics))
-    return { analytics: combineAnalytics(answers, opponentId, effects?.size ? effects : null), sources: present.map(entry => entry.source) }
+    return withNormalizedOptions({ analytics: combineAnalytics(answers, opponentId, effects?.size ? effects : null), sources: present.map(entry => entry.source) })
   }
   // None read the matchup: the first lane's figures, said so by the page (`versus` null).
   const lane = all[0]
-  if (lane) return { analytics: lane.analytics, sources: [lane.source] }
-  return { analytics: await tencentAnalytics(championId, position), sources: ['tencent'] }
+  if (lane) return withNormalizedOptions({ analytics: lane.analytics, sources: [lane.source] })
+  return withNormalizedOptions({ analytics: await tencentAnalytics(championId, position), sources: ['tencent'] })
 }
 
 /** A source's analytics without its builds: its options and the two builds and skill orders read from them. */

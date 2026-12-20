@@ -11,7 +11,7 @@ import { isQuestReward } from '~/utils/support-quest'
  * them, skill orders — each with its games, its share and its win rate. Rates
  * are fractions (0.53), shares of the lane's games.
  */
-export interface Measure { games: number, pickRate: number, winRate: number }
+export interface Measure { games: number, pickRate: number, winRate: number, lowSample?: boolean }
 
 export interface ItemOption extends Measure {
   itemIds: number[]
