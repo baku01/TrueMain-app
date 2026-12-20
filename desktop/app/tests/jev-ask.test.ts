@@ -3,7 +3,7 @@ import type { Request } from '~/utils/jev-read'
 import { describe, expect, it, vi } from 'vitest'
 import { BACKOFF_MS, MAX_WAIT_MS, RETRIES, answeredBy, askBatches, backoffOf, failureOf, keyFailure, mergeAsked, outcomeOf, retryAfterOf, retryable } from '~/utils/jev-ask'
 
-vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
+vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', LOCAL_MODEL: 'openjev-local', LOCAL_BATCH: 24, jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
 
 const score: JevAnswer = { type: 'score', score: 2, confidence: 1, probabilities: {} }
 const question: JevQuestion = { type: 'score', instructions: 'q', criteria: ['a', 'b', 'c'] }
@@ -37,6 +37,10 @@ describe('failureOf', () => {
     expect(failureOf('Jev answered 429 Too Many Requests: slow down')).toMatchObject({ kind: 'rateLimited', status: 429 })
     expect(failureOf('Jev answered 502 Bad Gateway: ')).toMatchObject({ kind: 'http', status: 502 })
     expect(failureOf('Jev unreachable: error sending request')).toMatchObject({ kind: 'unreachable', status: null })
+    // The local model past its time limit: its own words, retried on the next click.
+    expect(failureOf(new Error('local Jev timed out'))).toMatchObject({ kind: 'slow', retryable: true })
+    // A request the local model refuses as it is (too long, malformed): a 400, not asked again.
+    expect(failureOf({ status: 400, message: 'local Jev refused the request: part of the state was dropped' })).toMatchObject({ kind: 'http', status: 400, retryable: false })
     expect(failureOf(new Error('our champion is not known yet'))).toMatchObject({ kind: 'other' })
     // The shell's own error object, when it passes the status on (`jev.rs`).
     expect(failureOf({ status: 529, retryAfter: '2', message: 'Jev answered 529: overloaded' })).toMatchObject({ kind: 'http', status: 529, message: 'Jev answered 529: overloaded' })

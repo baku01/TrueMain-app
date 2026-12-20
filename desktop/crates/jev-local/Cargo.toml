@@ -9,3 +9,8 @@ description = "OpenJev Verdict run in-process with olaya: the download, the weig
 olaya = { version = "=0.2.4", default-features = false, features = ["gliclass", "hub"] }
 serde_json.workspace = true
 thiserror.workspace = true
+sha2 = "0.10"
+
+# The GPU on macOS: olaya picks Metal when it is there (`device::preferred`), the CPU else.
+[target.'cfg(target_os = "macos")'.dependencies]
+olaya = { version = "=0.2.4", default-features = false, features = ["gliclass", "hub", "metal"] }

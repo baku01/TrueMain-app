@@ -6,7 +6,8 @@
 //! ModernBERT of 151M), pinned to one commit with every file checked against
 //! its SHA-256 (`verdict.manifest.json`), and its engine answers System One
 //! requests — Jev's own `{ model, state, questions }` in, `{ model, answers,
-//! usage }` out — with candle, on the CPU, in this process.
+//! usage }` out — with candle, in this process: on the GPU where one is
+//! compiled in and answers (Metal on macOS), else on the CPU.
 //!
 //! What differs from Verdict's Python runtime: olaya lays the labels and the
 //! question out its own way (`<<LABEL>>label: meaning … <<SEP>>question state`,
@@ -14,23 +15,39 @@
 //! ones, without Verdict's per-option-count temperatures. The checkpoint is
 //! the same; its calibration is not.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
-use olaya::{BuiltinFamilies, Engine, HubConfig, Questions, RepoManifest, SystemOneRequest};
+use olaya::candle_core::Device;
+use olaya::{BuiltinFamilies, Engine, HubConfig, Questions, RepoManifest, RuntimeError, SystemOneRequest};
+use sha2::{Digest, Sha256};
 
 /// The name the model goes by here, and its folder under `models/`.
 pub const MODEL: &str = "openjev-verdict";
 const MANIFEST: &str = include_str!("verdict.manifest.json");
 /// The official endpoint: olaya's default is a third-party mirror.
 const HF_ENDPOINT: &str = "https://huggingface.co";
+/// Beside the model's folder once every file matched its SHA-256: the pinned
+/// revision, so a manifest bump checks its files again.
+const VERIFIED: &str = "openjev-verdict.verified";
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum LocalError {
     #[error("the local Jev model is not downloaded")]
     NotInstalled,
-    /// The request itself is wrong: asked again, it fails again.
+    /// Its files did not match their SHA-256 and were deleted. The message
+    /// says "not downloaded" too: the page sends both to Settings.
+    #[error("the local Jev model is not downloaded: its files were damaged and are deleted, download it again")]
+    Damaged,
+    /// The request itself is wrong, or too long for the model: asked again,
+    /// it fails again.
     #[error("local Jev refused the request: {0}")]
     Invalid(String),
+    /// Dropped from the queue by `cancel`: the page gave up on it.
+    #[error("local Jev ask cancelled")]
+    Cancelled,
     #[error("local Jev failed: {0}")]
     Runtime(String),
 }
@@ -58,7 +75,22 @@ fn hub_config(root: &Path) -> HubConfig {
     }
 }
 
-/// Every byte under `dir`, its subfolders included; nothing for a missing one.
+/// The bytes a file holds on disk: its allocated blocks where the system
+/// tells them, so a file the downloader created at its full length and is
+/// still filling counts what it got so far.
+fn stored(meta: &std::fs::Metadata) -> u64 {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        meta.len().min(meta.blocks() * 512)
+    }
+    #[cfg(not(unix))]
+    {
+        meta.len()
+    }
+}
+
+/// Every byte stored under `dir`, its subfolders included; nothing for a missing one.
 fn bytes_under(dir: &Path) -> u64 {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return 0;
@@ -67,52 +99,131 @@ fn bytes_under(dir: &Path) -> u64 {
         .flatten()
         .map(|entry| match entry.file_type() {
             Ok(kind) if kind.is_dir() => bytes_under(&entry.path()),
-            Ok(_) => entry.metadata().map(|meta| meta.len()).unwrap_or(0),
+            Ok(_) => entry.metadata().map(|meta| stored(&meta)).unwrap_or(0),
             Err(_) => 0,
         })
         .sum()
 }
 
+fn sha256_of(path: &Path) -> std::io::Result<String> {
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0u8; 1 << 20];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+/// What olaya's failure means for the page: a request the model cannot read
+/// as asked — too long, malformed, an unsupported question — is refused
+/// (asked again, it fails again); anything else failed while reading.
+fn local_error(error: olaya::Error) -> LocalError {
+    let message = error.to_string();
+    let refused = match &error {
+        olaya::Error::Validation(_) | olaya::Error::Decision(_) => true,
+        olaya::Error::Model { source, .. } => matches!(
+            source,
+            RuntimeError::InvalidRequest { .. }
+                | RuntimeError::TooManyOptions { .. }
+                | RuntimeError::InputTooLong { .. }
+                | RuntimeError::StateTruncated { .. }
+                | RuntimeError::Unsupported { .. }
+        ),
+        _ => false,
+    };
+    if refused {
+        LocalError::Invalid(message)
+    } else {
+        LocalError::Runtime(message)
+    }
+}
+
+/// The engine and where it reads.
+struct Reader {
+    engine: Engine,
+    gpu: bool,
+}
+
+fn open_reader(root: &Path, device: Device) -> Result<Reader, LocalError> {
+    let config = hub_config(root);
+    config
+        .validate_layout()
+        .map_err(|error| LocalError::Runtime(error.to_string()))?;
+    let gpu = !matches!(device, Device::Cpu);
+    let engine = Engine::builder()
+        .builtin_families(BuiltinFamilies::all())
+        .hub(config)
+        .manifest(manifest())
+        // One model, kept loaded once read: the first ask after a launch pays the load.
+        .max_loaded(1)
+        .device(device)
+        .build()
+        .map_err(|error| LocalError::Runtime(error.to_string()))?;
+    Ok(Reader { engine, gpu })
+}
+
 pub struct LocalJev {
     root: PathBuf,
-    engine: Engine,
-    /// One ask reads at a time. The page sends its batches together, and olaya
-    /// loads a model unlocked: the first asks after a launch would each load
-    /// the ~600 MB weights, then share the CPU — one after the other they
-    /// finish no later, in a fraction of the memory.
-    asking: std::sync::Mutex<()>,
+    /// Behind a lock, so one ask reads at a time: the page sends its batches
+    /// together, and olaya loads a model unlocked — the first asks after a
+    /// launch would each load the ~600 MB weights, then share the device. One
+    /// after the other they finish no later, in a fraction of the memory.
+    reader: Mutex<Reader>,
+    /// Asks numbered as they come (`ticket`); those at or under `cancelled`
+    /// are dropped when their turn comes (`cancel`).
+    issued: AtomicU64,
+    cancelled: AtomicU64,
 }
 
 impl LocalJev {
-    /// The engine over `root`, the app's own folder for the model: nothing is
-    /// read or downloaded until asked.
+    /// The engine over `root`, the app's own folder for the model, on the
+    /// GPU when one is compiled in and found: nothing is read or downloaded
+    /// until asked.
     pub fn new(root: impl Into<PathBuf>) -> Result<Self, LocalError> {
+        Self::on(root, olaya::olaya_candle::device::preferred())
+    }
+
+    /// The engine over `root` on the CPU alone.
+    pub fn on_cpu(root: impl Into<PathBuf>) -> Result<Self, LocalError> {
+        Self::on(root, Device::Cpu)
+    }
+
+    fn on(root: impl Into<PathBuf>, device: Device) -> Result<Self, LocalError> {
         let root = root.into();
-        let config = hub_config(&root);
-        config
-            .validate_layout()
-            .map_err(|error| LocalError::Runtime(error.to_string()))?;
-        let engine = Engine::builder()
-            .builtin_families(BuiltinFamilies::all())
-            .hub(config)
-            .manifest(manifest())
-            // One model, kept loaded once read: the first ask after a launch pays the load.
-            .max_loaded(1)
-            .build()
-            .map_err(|error| LocalError::Runtime(error.to_string()))?;
+        let reader = open_reader(&root, device)?;
         Ok(Self {
             root,
-            engine,
-            asking: std::sync::Mutex::new(()),
+            reader: Mutex::new(reader),
+            issued: AtomicU64::new(0),
+            cancelled: AtomicU64::new(0),
         })
+    }
+
+    fn reader(&self) -> std::sync::MutexGuard<'_, Reader> {
+        // A panicked ask leaves nothing half-done to guard: the lock is taken back.
+        self.reader.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Where the model reads: "gpu" or "cpu".
+    pub fn device(&self) -> &'static str {
+        if self.reader().gpu { "gpu" } else { "cpu" }
     }
 
     fn model_dir(&self) -> PathBuf {
         self.root.join("models").join(MODEL)
     }
 
-    /// Whether every file is in place at its expected size (their hashes were
-    /// checked when they were downloaded).
+    fn verified_path(&self) -> PathBuf {
+        self.root.join("models").join(VERIFIED)
+    }
+
+    /// Whether every file is in place at its expected size; their SHA-256 is
+    /// checked once, before the first read (`verify`).
     pub fn installed(&self) -> bool {
         let dir = self.model_dir();
         manifest().files.iter().all(|file| {
@@ -134,29 +245,72 @@ impl LocalJev {
         seen.min(total_bytes())
     }
 
-    /// Download and check the model (blocking: run it off the async runtime).
-    /// olaya's content store keeps a second copy of every file; it is dropped
-    /// once the files are in place, with the staging folders, so the model
-    /// weighs its own size on disk and no more.
-    pub fn download(&self) -> Result<(), LocalError> {
-        let manifest = manifest();
-        self.engine
-            .hub()
-            .pull(MODEL, Some(&manifest))
-            .map_err(|error| LocalError::Runtime(error.to_string()))?;
-        for spare in ["store", "cache", "tmp"] {
-            let _ = std::fs::remove_dir_all(self.root.join(spare));
-        }
+    /// Bytes on disk that are not a usable model: what a download cut short
+    /// left behind, for Settings to offer deleting. Nothing once installed.
+    pub fn leftover_bytes(&self) -> u64 {
         if self.installed() {
-            Ok(())
+            0
         } else {
-            Err(LocalError::Runtime("the download did not complete".into()))
+            bytes_under(&self.root)
         }
     }
 
-    /// Unload the model and delete everything downloaded.
+    /// Every file against its SHA-256, once: a match is written down
+    /// (`VERIFIED`, the revision), a mismatch deletes the model.
+    fn verify(&self) -> Result<(), LocalError> {
+        let manifest = manifest();
+        let revision = manifest.revision.clone().unwrap_or_default();
+        let marker = self.verified_path();
+        if std::fs::read_to_string(&marker).is_ok_and(|seen| seen == revision) {
+            return Ok(());
+        }
+        let dir = self.model_dir();
+        let sound = manifest.files.iter().all(|file| match &file.sha256 {
+            Some(expected) => sha256_of(&dir.join(&file.path)).is_ok_and(|seen| seen.eq_ignore_ascii_case(expected)),
+            None => true,
+        });
+        if !sound {
+            let _ = std::fs::remove_dir_all(&dir);
+            let _ = std::fs::remove_file(&marker);
+            return Err(LocalError::Damaged);
+        }
+        std::fs::write(&marker, revision).map_err(|error| LocalError::Runtime(error.to_string()))
+    }
+
+    /// Download and check the model (blocking: run it off the async runtime).
+    /// olaya's content store keeps a second copy of every file; it is dropped
+    /// once the files are in place, with the staging folders, so the model
+    /// weighs its own size on disk and no more. A download that fails leaves
+    /// nothing behind.
+    pub fn download(&self) -> Result<(), LocalError> {
+        let manifest = manifest();
+        let pulled = self
+            .reader()
+            .engine
+            .hub()
+            .pull(MODEL, Some(&manifest))
+            .map(|_| ())
+            .map_err(|error| LocalError::Runtime(error.to_string()));
+        for spare in ["store", "cache", "tmp"] {
+            let _ = std::fs::remove_dir_all(self.root.join(spare));
+        }
+        let checked = pulled.and_then(|()| {
+            if self.installed() {
+                self.verify()
+            } else {
+                Err(LocalError::Runtime("the download did not complete".into()))
+            }
+        });
+        if checked.is_err() {
+            let _ = std::fs::remove_dir_all(self.model_dir());
+            let _ = std::fs::remove_file(self.verified_path());
+        }
+        checked
+    }
+
+    /// Unload the model and delete everything downloaded, a cut-short download included.
     pub fn remove(&self) -> Result<(), LocalError> {
-        self.engine.unload(MODEL);
+        self.reader().engine.unload(MODEL);
         match std::fs::remove_dir_all(&self.root) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -164,25 +318,45 @@ impl LocalJev {
         }
     }
 
+    /// Free the loaded weights (~600 MB); the next ask loads them again.
+    pub fn unload(&self) {
+        self.reader().engine.unload(MODEL);
+    }
+
+    /// A number for an ask about to queue (`answer`), so `cancel` can drop it.
+    pub fn ticket(&self) -> u64 {
+        self.issued.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Drop every ask queued so far when its turn comes; the one reading
+    /// finishes (a forward pass cannot be stopped halfway).
+    pub fn cancel(&self) {
+        self.cancelled.store(self.issued.load(Ordering::SeqCst), Ordering::SeqCst);
+    }
+
     /// One System One request answered here (blocking: run it off the async
     /// runtime), the reply's `model` set to `model` — the name the page keeps
-    /// its reads under.
-    pub fn answer(&self, body: &serde_json::Value, model: &str) -> Result<serde_json::Value, LocalError> {
+    /// its reads under. `ticket` from `ticket`, taken before it queued. When
+    /// the GPU fails to read, the engine moves to the CPU and reads again.
+    pub fn answer(&self, body: &serde_json::Value, model: &str, ticket: u64) -> Result<serde_json::Value, LocalError> {
         let request: SystemOneRequest = serde_json::from_value(body.clone())
             .map_err(|error| LocalError::Invalid(error.to_string()))?;
         if !self.installed() {
             return Err(LocalError::NotInstalled);
         }
         let questions = Questions::from(request.questions);
-        // A panicked ask leaves nothing half-done to guard: the lock is taken back.
-        let _turn = self.asking.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let response = self
-            .engine
-            .ask(MODEL, &request.state, &questions)
-            .map_err(|error| match error {
-                olaya::Error::Validation(report) => LocalError::Invalid(report.to_string()),
-                other => LocalError::Runtime(other.to_string()),
-            })?;
+        let mut reader = self.reader();
+        if ticket <= self.cancelled.load(Ordering::SeqCst) {
+            return Err(LocalError::Cancelled);
+        }
+        self.verify()?;
+        let mut asked = reader.engine.ask(MODEL, &request.state, &questions).map_err(local_error);
+        if reader.gpu && matches!(asked, Err(LocalError::Runtime(_))) {
+            reader.engine.unload(MODEL);
+            *reader = open_reader(&self.root, Device::Cpu)?;
+            asked = reader.engine.ask(MODEL, &request.state, &questions).map_err(local_error);
+        }
+        let response = asked?;
         let mut reply = serde_json::to_value(&response).map_err(|error| LocalError::Runtime(error.to_string()))?;
         reply["model"] = model.into();
         Ok(reply)
@@ -217,9 +391,77 @@ mod tests {
         assert!(!local.installed());
         assert_eq!(local.received_bytes(), 0);
         let body = json!({ "model": "openjev-local", "state": "s", "questions": { "q": { "type": "noul", "instructions": "?" } } });
-        assert_eq!(local.answer(&body, "openjev-local"), Err(LocalError::NotInstalled));
-        assert!(matches!(local.answer(&json!({ "state": "s" }), "m"), Err(LocalError::Invalid(_))));
+        assert_eq!(local.answer(&body, "openjev-local", local.ticket()), Err(LocalError::NotInstalled));
+        assert!(matches!(local.answer(&json!({ "state": "s" }), "m", local.ticket()), Err(LocalError::Invalid(_))));
+        assert_eq!(local.leftover_bytes(), 0);
         local.remove().unwrap();
+    }
+
+    #[test]
+    fn a_request_the_model_cannot_read_is_refused_not_failed() {
+        let truncated = olaya::Error::Model { model: MODEL.into(), source: RuntimeError::StateTruncated { model: MODEL.into() } };
+        assert!(matches!(local_error(truncated), LocalError::Invalid(_)));
+        let options = olaya::Error::Model { model: MODEL.into(), source: RuntimeError::TooManyOptions { question: "q".into(), options: 40, limit: 25 } };
+        assert!(matches!(local_error(options), LocalError::Invalid(_)));
+        let load = olaya::Error::Model { model: MODEL.into(), source: RuntimeError::LoadFailed { message: "no weights".into() } };
+        assert!(matches!(local_error(load), LocalError::Runtime(_)));
+    }
+
+    #[test]
+    fn files_are_hashed_whole() {
+        let dir = scratch("hash");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("abc");
+        std::fs::write(&file, "abc").unwrap();
+        assert_eq!(sha256_of(&file).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_model_reads_as_not_downloaded() {
+        // The page sends both to Settings by these words (`failureOf` in `jev-ask.ts`).
+        assert!(LocalError::NotInstalled.to_string().contains("local Jev model is not downloaded"));
+        assert!(LocalError::Damaged.to_string().contains("local Jev model is not downloaded"));
+    }
+
+    /// A lane read as the page sends it: both kits in the state (~700 tokens
+    /// a row), one question a rune page. Timed on `local`'s device.
+    fn time_a_lane_batch(local: &LocalJev, rows: usize) -> (u64, u128) {
+        let ability = "Deals magic damage to enemies in a line, then returns, dealing true damage on the way back. Each hit heals her for a part of the damage dealt, more against champions. Cooldown 7 seconds, 65 mana, range 970. ";
+        let kit = |name: &str| json!({ "name": name, "classes": "Mage, Assassin", "abilities": {
+            "P — Essence Theft": ability, "Q — Orb of Deception": ability, "W — Fox-Fire": ability, "E — Charm": ability, "R — Spirit Rush": ability } });
+        let questions: serde_json::Map<String, serde_json::Value> = (0..rows)
+            .map(|row| (format!("r_{row}"), json!({ "type": "score",
+                "instructions": format!("How well does `runePage` suit ourChampion laning against Viego? runePage: page {row}: Electrocute, Taste of Blood, Eyeball Collection, Ultimate Hunter, Manaflow Band, Transcendence"),
+                "criteria": ["It does little for this lane", "Workable in this lane", "Made for this lane"] })))
+            .collect();
+        let body = json!({ "model": "openjev-local", "state": { "ourChampion": kit("Ahri"), "laneOpponent": kit("Viego") }, "questions": questions });
+        let started = std::time::Instant::now();
+        let reply = local.answer(&body, "openjev-local", local.ticket()).unwrap();
+        let elapsed = started.elapsed().as_millis();
+        assert_eq!(reply["answers"].as_object().unwrap().len(), rows);
+        (reply["usage"]["input_tokens"].as_u64().unwrap_or(0), elapsed)
+    }
+
+    /// How long a batch takes, on the GPU where there is one and on the CPU:
+    /// `JEV_LOCAL_ROOT=<dir> cargo test -p jev-local --release -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn the_real_model_reads_a_batch_in_time() {
+        let root = std::env::var("JEV_LOCAL_ROOT").map(PathBuf::from).unwrap_or_else(|_| scratch("real"));
+        for local in [LocalJev::new(&root).unwrap(), LocalJev::on_cpu(&root).unwrap()] {
+            if !local.installed() {
+                local.download().unwrap();
+            }
+            // The first ask loads the weights: timed apart.
+            let (_, load) = time_a_lane_batch(&local, 1);
+            let (tokens, ms) = time_a_lane_batch(&local, 24);
+            println!(
+                "device {}: first ask (load) {load} ms; 24 lane rows, {tokens} tokens, {ms} ms, {:.0} tokens/s",
+                local.device(),
+                tokens as f64 * 1000.0 / ms.max(1) as f64
+            );
+        }
     }
 
     /// The real model, downloaded (~610 MB) and asked: `JEV_LOCAL_ROOT=<dir>
@@ -245,7 +487,7 @@ mod tests {
             }
         });
         let started = std::time::Instant::now();
-        let reply = local.answer(&body, "openjev-local").unwrap();
+        let reply = local.answer(&body, "openjev-local", local.ticket()).unwrap();
         println!("{} ms\n{}", started.elapsed().as_millis(), serde_json::to_string_pretty(&reply).unwrap());
         assert_eq!(reply["model"], "openjev-local");
         let noul = reply["answers"]["armor"]["noul"].as_f64().unwrap();

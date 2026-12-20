@@ -29,7 +29,7 @@ watch(() => props.championId, id => void loadChampion(id).catch(() => {}), { imm
       <UIcon name="i-tabler-chess-knight" class="size-5 text-primary" />
       <div class="min-w-0 flex-1">
         <h2 class="text-sm font-semibold text-highlighted">{{ t('jev.card.title') }}</h2>
-        <p class="text-xs text-muted">{{ t('jev.card.description') }}</p>
+        <p class="text-xs text-muted">{{ t(jevText('jev.card.description')) }}</p>
       </div>
       <span v-if="status === 'ready' && elapsedMs !== null" class="text-xs tabular-nums text-dimmed">{{ t('jev.card.elapsed', { ms: elapsedMs }) }}</span>
       <UButton icon="i-tabler-chess-knight" :label="status === 'ready' ? t('jev.card.again') : t('jev.card.ask')" :loading="status === 'loading'" size="sm" @click="ask()" />

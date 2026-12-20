@@ -67,7 +67,7 @@ const request = computed<CompositionBuildRequest | null>(() => {
         </span>
         <div class="min-w-0 flex-1">
           <p class="text-sm font-semibold text-highlighted">{{ following ? t('jev.client.reading') : t('jev.client.paused') }}</p>
-          <p class="text-xs text-muted">{{ t('jev.client.hint') }}</p>
+          <p class="text-xs text-muted">{{ t(jevText('jev.client.hint')) }}</p>
         </div>
         <USwitch v-model="following" :label="t('jev.client.follow')" />
       </div>

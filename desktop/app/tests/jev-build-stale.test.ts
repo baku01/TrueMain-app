@@ -1,7 +1,7 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), jevKeyStatus: vi.fn(async () => ({ set: false })), JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
+vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), jevKeyStatus: vi.fn(async () => ({ set: false })), JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', LOCAL_MODEL: 'openjev-local', LOCAL_BATCH: 24, jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
 
 beforeEach(async () => {
   vi.stubGlobal('useJevAnswer', (await import('~/composables/useJevAnswer')).useJevAnswer)

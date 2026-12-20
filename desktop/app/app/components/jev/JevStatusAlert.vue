@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { JevAnswerStatus } from '~/utils/jev-answers'
 import type { JevCoverage, JevFailure } from '~/utils/jev-ask'
-import { keyFailure, retryable } from '~/utils/jev-ask'
+import { jevText } from '~/utils/jev'
+import { keyFailure, REFUSED_STATUSES, retryable } from '~/utils/jev-ask'
 
 /**
  * How a Jev ask ended when that is not only its answer: no key, or one Jev
@@ -24,7 +25,8 @@ const cause = computed(() => {
   if (!failure) return undefined
   if (failure.kind === 'badKey') return t('jev.error.badKey', { status: failure.status ?? '' })
   if (failure.kind === 'noKey') return t('jev.card.noKey')
-  if (failure.kind === 'http') return t('jev.error.http', { status: failure.status ?? '' })
+  // A refused request (400, 413, 422) is not retried: its reason is what the player can act on.
+  if (failure.kind === 'http') return [t('jev.error.http', { status: failure.status ?? '' }), REFUSED_STATUSES.has(failure.status ?? 0) && failure.message ? `(${failure.message})` : ''].filter(Boolean).join(' ')
   // An unclassified failure says what failed too, in the shell's words: the local model's load or read errors land here.
   if (failure.kind === 'other' && failure.message) return `${t('jev.error.other')} (${failure.message})`
   return t(`jev.error.${failure.kind}`)
@@ -59,7 +61,7 @@ const canRetry = computed(() => !props.failure || retryable(props.failure))
     variant="subtle"
     icon="i-lucide-circle-dashed"
     :title="t('jev.partial.title', { answered: partial.answered, asked: partial.asked })"
-    :description="[t('jev.partial.description'), cause].filter(Boolean).join(' ')"
+    :description="[t(jevText('jev.partial.description')), cause].filter(Boolean).join(' ')"
     :actions="canRetry ? [{ label: t('jev.partial.retry'), color: 'warning', variant: 'outline', onClick: () => emit('retry') }] : undefined"
     data-jev-partial
   />

@@ -12,6 +12,8 @@
  * (`jev_local.rs`). In `npm run dev` there is no shell, so no local model.
  */
 
+import { readonly, ref } from 'vue'
+
 export type JevProvider = 'typesafe' | 'local'
 
 export interface JevKeyStatus {
@@ -30,6 +32,8 @@ export interface JevLocalStatus {
   installed: boolean
   downloading: boolean
   totalBytes: number
+  /** What a download cut short left on disk, for Settings to offer deleting; absent from an older shell. */
+  leftoverBytes?: number
   /** What is downloaded, to show in Settings. */
   model: string
 }
@@ -126,16 +130,32 @@ export const LOCAL_MODEL = 'openjev-local'
 const DEV_KEY = 'truemain-jev-key'
 
 /** Who answered last time the status was read: every ask reads it first (`jevReady`), so the cache keys follow a switch at once. */
-let provider: JevProvider = 'typesafe'
+const provider = ref<JevProvider>('typesafe')
+
+/** Who answers, as last read: the texts that speak of what an ask costs follow it (`jevText`). */
+export const jevProvider = readonly(provider)
 
 /** The model the reads of this session are kept under: the pinned TypeSafe version, or the local model's. */
-export const jevModel = () => (provider === 'local' ? LOCAL_MODEL : JEV_MODEL)
+export const jevModel = () => (provider.value === 'local' ? LOCAL_MODEL : JEV_MODEL)
+
+/** A text that says what an ask costs, in its local model's version (`<key>Local`: free, read on this computer) when that one answers. */
+export const jevText = <K extends string>(key: K): K | `${K}Local` => (provider.value === 'local' ? `${key}Local` as const : key)
+
+/**
+ * The local model's asks: a batch of `LOCAL_BATCH` questions at most, so one
+ * read stays short and a time limit can drop what is still queued; and no
+ * call waits more than `LOCAL_TIMEOUT_MS` — the shell reads one at a time, so
+ * the wait counts the batches ahead of it. What came back is kept; the rest
+ * is asked again on the next click (`askBatches`' memo).
+ */
+export const LOCAL_BATCH = 24
+export const LOCAL_TIMEOUT_MS = 120_000
 
 /** Whether a call can go out, the provider noted for `jevModel`. */
 export const jevReady = (status: JevKeyStatus) => status.ready ?? status.set
 
 function noted(status: JevKeyStatus): JevKeyStatus {
-  provider = status.provider ?? 'typesafe'
+  provider.value = status.provider ?? 'typesafe'
   return status
 }
 
@@ -170,7 +190,14 @@ export async function downloadJevLocal(onProgress: (progress: JevLocalProgress) 
   }
 }
 
-/** Delete the downloaded local model. */
+/** Follow a download already running (Settings opened again while it runs): the stop function. */
+export async function followJevLocal(onProgress: (progress: JevLocalProgress) => void): Promise<() => void> {
+  if (!insideTauri()) return () => {}
+  const { listen } = await import('@tauri-apps/api/event')
+  return await listen<JevLocalProgress>('jev-local-progress', event => onProgress(event.payload))
+}
+
+/** Delete the downloaded local model, or what a cut-short download left. */
 export async function removeJevLocal(): Promise<JevLocalStatus> {
   if (!insideTauri()) throw new Error('the local Jev model runs in the desktop app only')
   return await invoke<JevLocalStatus>('jev_local_remove')
@@ -226,13 +253,34 @@ export function replyOf(raw: unknown, questions: Record<string, JevQuestion>): J
   }
 }
 
+/**
+ * A local call bounded by `LOCAL_TIMEOUT_MS`: past it, the shell drops every
+ * local ask still queued (`jev_local_cancel`) and the call fails as too slow
+ * (`failureOf`'s `slow`).
+ */
+async function withinLocalTime<T>(call: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      invoke('jev_local_cancel').catch(() => {})
+      reject(new Error('local Jev timed out'))
+    }, LOCAL_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([call, late])
+  }
+  finally {
+    clearTimeout(timer)
+  }
+}
+
 /** Ask every question about `state` in one call: the answers by question name, checked (`replyOf`). */
 export async function askJev(state: JevState, questions: Record<string, JevQuestion>): Promise<JevReply> {
   const started = performance.now()
   const model = jevModel()
   const body = { model, state, questions }
   const raw = insideTauri()
-    ? await invoke<unknown>('jev_system_one', { body })
+    ? await (model === LOCAL_MODEL ? withinLocalTime(invoke<unknown>('jev_system_one', { body })) : invoke<unknown>('jev_system_one', { body }))
     : await $fetch<unknown>('/__jev/v1/systemone', {
         method: 'POST',
         body,

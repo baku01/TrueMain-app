@@ -24,6 +24,7 @@ const COMMANDS: &[&str] = &[
     "jev_local_status",
     "jev_local_download",
     "jev_local_remove",
+    "jev_local_cancel",
     "opgg_call",
     "clear_source_cache",
     "open_on_site",

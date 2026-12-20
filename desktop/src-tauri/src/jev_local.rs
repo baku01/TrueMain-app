@@ -77,6 +77,11 @@ impl LocalState {
     pub fn downloading(&self) -> bool {
         self.downloading.load(Ordering::SeqCst)
     }
+
+    /// The engine if it was ever built, without building it.
+    pub fn built(&self) -> Option<Arc<LocalJev>> {
+        self.engine.get().and_then(|engine| engine.as_ref().ok().cloned())
+    }
 }
 
 /// The local model's state for Settings: downloaded or not, its size, a download running.
@@ -86,14 +91,22 @@ pub struct LocalStatus {
     pub installed: bool,
     pub downloading: bool,
     pub total_bytes: u64,
+    /// What a download cut short left on disk, for Settings to offer deleting.
+    pub leftover_bytes: u64,
     pub model: &'static str,
 }
 
 pub fn local_status(state: &LocalState, identifier: &str) -> LocalStatus {
+    let engine = state.engine(identifier).ok();
+    let downloading = state.downloading();
     LocalStatus {
-        installed: state.engine(identifier).map(|engine| engine.installed()).unwrap_or(false),
-        downloading: state.downloading(),
+        installed: engine.as_ref().is_some_and(|engine| engine.installed()),
+        downloading,
         total_bytes: jev_local::total_bytes(),
+        leftover_bytes: match &engine {
+            Some(engine) if !downloading => engine.leftover_bytes(),
+            _ => 0,
+        },
         model: "OpenJev Verdict 1.4 (heman10x/rlcd-modernbert-151m)",
     }
 }
@@ -139,7 +152,23 @@ pub async fn jev_local_download(app: tauri::AppHandle) -> Result<LocalStatus, St
     Ok(local_status(&state, &identifier))
 }
 
-/// Delete the downloaded model; refused while it downloads.
+/// Drop every local ask still queued: the page gave up on them (its time
+/// limit), so the model does not read on for nobody. The one reading ends.
+#[tauri::command]
+pub fn jev_local_cancel(app: tauri::AppHandle) {
+    if let Some(engine) = app.state::<LocalState>().built() {
+        engine.cancel();
+    }
+}
+
+/// Free the loaded weights off the main thread: an ask may hold the engine.
+pub fn unload_later(state: &LocalState) {
+    if let Some(engine) = state.built() {
+        std::thread::spawn(move || engine.unload());
+    }
+}
+
+/// Delete the downloaded model, or what a cut-short download left; refused while it downloads.
 #[tauri::command]
 pub async fn jev_local_remove(app: tauri::AppHandle) -> Result<LocalStatus, String> {
     let identifier = app.config().identifier.clone();

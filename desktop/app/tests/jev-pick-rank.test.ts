@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PICK_WEIGHTS, rankPicks, rankSlot } from '~/utils/jev-recommend'
 import { askBatches } from '~/utils/jev-ask'
 
-vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
+vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', LOCAL_MODEL: 'openjev-local', LOCAL_BATCH: 24, jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
 
 describe('a part Jev read for the others but not this one', () => {
   it('counts as neutral for a pick, so an unread candidate does not rank on the source alone', () => {

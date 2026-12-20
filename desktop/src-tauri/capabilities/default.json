@@ -28,6 +28,7 @@
     "allow-jev-local-status",
     "allow-jev-local-download",
     "allow-jev-local-remove",
+    "allow-jev-local-cancel",
     "allow-opgg-call",
     "allow-clear-source-cache",
     "allow-open-on-site",

@@ -135,6 +135,7 @@ pub fn run() {
             jev_local::jev_local_status,
             jev_local::jev_local_download,
             jev_local::jev_local_remove,
+            jev_local::jev_local_cancel,
             sources::opgg_call,
             sources::clear_source_cache,
             open_on_site,

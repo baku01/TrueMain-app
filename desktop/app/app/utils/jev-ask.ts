@@ -1,6 +1,6 @@
 import type { JevAnswer, JevReply, JevState, JevQuestion } from '~/utils/jev'
 import type { Request } from '~/utils/jev-read'
-import { askJev } from '~/utils/jev'
+import { askJev, jevModel } from '~/utils/jev'
 
 /**
  * Jev's batches asked so that one failing does not lose the others: each is
@@ -9,7 +9,7 @@ import { askJev } from '~/utils/jev'
  * Settings, not a call to retry.
  */
 
-export type JevFailureKind = 'noKey' | 'badKey' | 'rateLimited' | 'http' | 'unreachable' | 'noTexts' | 'other'
+export type JevFailureKind = 'noKey' | 'badKey' | 'rateLimited' | 'http' | 'unreachable' | 'slow' | 'noTexts' | 'other'
 
 export interface JevFailure {
   kind: JevFailureKind
@@ -50,6 +50,8 @@ export const MAX_WAIT_MS = 10_000
 const RETRIED = new Set([429, 529])
 /** Refused for what was sent: asked again, it fails again. */
 const REFUSED = new Set([400, 413, 415, 422])
+/** The statuses of a request refused as it is, whatever asks it again (`retryable`). */
+export const REFUSED_STATUSES: ReadonlySet<number> = REFUSED
 
 /** What a failed call carries: the shell's `{ status, retryAfter, message }`, the dev proxy's fetch error, or a message. */
 type Carried = { statusCode?: unknown, status?: unknown, retryAfter?: unknown, message?: unknown, response?: { headers?: { get?: (name: string) => string | null } } }
@@ -89,6 +91,8 @@ export function failureOf(error: unknown): JevFailure {
   if (status === 401 || status === 403) return { kind: 'badKey', status, message, retryable: false }
   if (status === 429) return { kind: 'rateLimited', status, message, retryable: true }
   if (status !== null) return { kind: 'http', status, message, retryable: !REFUSED.has(status) }
+  // The local model past its time limit (`withinLocalTime` in `jev.ts`): what it read is kept, the rest asked on the next click.
+  if (/local Jev timed out/i.test(message)) return { kind: 'slow', status, message, retryable: true }
   if (/unreachable|timed? ?out|network|fetch/i.test(message)) return { kind: 'unreachable', status, message, retryable: true }
   return { kind: 'other', status, message, retryable: true }
 }
@@ -149,7 +153,8 @@ async function askOne(part: Request, ask: Ask, wait: (ms: number) => Promise<voi
 export async function askBatches(parts: Request[], options: AskOptions = {}): Promise<Asked> {
   const { ask = askJev, wait = pause, random = Math.random, memo } = options
   const settled = await Promise.allSettled(parts.map(async (part) => {
-    const key = memo ? JSON.stringify(part) : ''
+    // Keyed by the model too: after a switch, a batch the other one answered is not served for this one.
+    const key = memo ? `${jevModel()}|${JSON.stringify(part)}` : ''
     const known = memo?.get(key)
     if (known) return known
     const reply = await askOne(part, ask, wait, random)

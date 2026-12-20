@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { JevKeyStatus, JevLocalProgress, JevProvider } from '~/utils/jev'
-import { downloadJevLocal, jevKeyStatus, removeJevLocal, setJevKey, setJevProvider } from '~/utils/jev'
+import { downloadJevLocal, followJevLocal, jevKeyStatus, removeJevLocal, setJevKey, setJevProvider } from '~/utils/jev'
 
 /**
  * Who answers Jev's questions: TypeSafe's API, with the player's key — saved
@@ -22,7 +22,31 @@ const confirmingDelete = ref(false)
 
 onMounted(async () => {
   status.value = await jevKeyStatus().catch(() => null)
+  if (status.value?.local?.downloading) await follow()
 })
+
+// A download started before this page opened (Settings left and opened again):
+// its progress followed, its end seen by reading the status until it says so.
+let unfollow: (() => void) | null = null
+let watching: ReturnType<typeof setInterval> | null = null
+function stopFollowing() {
+  unfollow?.()
+  unfollow = null
+  if (watching) clearInterval(watching)
+  watching = null
+}
+async function follow() {
+  progress.value = { received: 0, total: status.value?.local?.totalBytes ?? 0 }
+  unfollow = await followJevLocal((next) => { progress.value = next })
+  watching = setInterval(async () => {
+    const next = await jevKeyStatus().catch(() => null)
+    if (next?.local?.downloading) return
+    stopFollowing()
+    progress.value = null
+    if (next) status.value = next
+  }, 2000)
+}
+onBeforeUnmount(stopFollowing)
 
 const provider = computed<JevProvider>(() => status.value?.provider ?? 'typesafe')
 const local = computed(() => status.value?.local ?? null)
@@ -168,7 +192,11 @@ async function deleteModel() {
           </template>
           <UButton v-else :label="t('jev.settings.localRemove')" color="neutral" variant="soft" size="sm" :disabled="busy" @click="confirmingDelete = true" />
         </template>
-        <UButton v-else icon="i-lucide-download" :label="t('jev.settings.download', { size: megabytes(local.totalBytes) })" size="sm" :disabled="busy" @click="download()" />
+        <template v-else>
+          <UButton icon="i-lucide-download" :label="t('jev.settings.download', { size: megabytes(local.totalBytes) })" size="sm" :disabled="busy" @click="download()" />
+          <!-- What a download cut short left on disk: deletable without finishing it. -->
+          <UButton v-if="local.leftoverBytes" :label="t('jev.settings.localLeftover', { size: megabytes(local.leftoverBytes) })" color="neutral" variant="ghost" size="sm" :disabled="busy" :loading="busy" @click="deleteModel()" />
+        </template>
       </div>
       <p v-if="localError" class="text-sm text-error">{{ t('jev.settings.localFailed', { message: localError }) }}</p>
     </template>

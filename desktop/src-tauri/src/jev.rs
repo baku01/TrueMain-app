@@ -96,6 +96,10 @@ pub fn jev_key_status(app: tauri::AppHandle) -> KeyStatus {
 #[tauri::command]
 pub fn jev_set_provider(app: tauri::AppHandle, kind: ProviderKind) -> Result<KeyStatus, String> {
     jev_local::write_provider(&app.config().identifier, &Provider { kind })?;
+    if kind == ProviderKind::Typesafe {
+        // ~600 MB the player no longer asks: loaded again if they come back.
+        jev_local::unload_later(&app.state::<jev_local::LocalState>());
+    }
     Ok(current_status(&app))
 }
 
@@ -234,8 +238,10 @@ pub async fn jev_system_one(
         let engine = app
             .state::<jev_local::LocalState>()
             .engine(&app.config().identifier)?;
-        // The model reads on the CPU: off the async runtime, a batch at a time.
-        return tokio::task::spawn_blocking(move || engine.answer(&body, jev_local::LOCAL_MODEL))
+        // The model reads off the async runtime, a batch at a time; numbered
+        // before it queues, so `jev_local_cancel` can drop it.
+        let ticket = engine.ticket();
+        return tokio::task::spawn_blocking(move || engine.answer(&body, jev_local::LOCAL_MODEL, ticket))
             .await
             .map_err(|error| error.to_string())?
             .map_err(jev_local::http_of);
@@ -286,6 +292,7 @@ mod tests {
             installed,
             downloading: false,
             total_bytes: 1,
+            leftover_bytes: 0,
             model: "m",
         }
     }

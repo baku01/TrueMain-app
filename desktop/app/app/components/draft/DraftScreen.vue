@@ -215,7 +215,7 @@ const jevReadings = computed(() => (!withJev.value ? null : tab.value === 'build
 const subtitle = computed(() => {
   if (!withJev.value) return t('draft.weights.subtitle')
   if (jevPick.value && !jevPicks.canAsk.value) return t('jev.pick.nothing')
-  return jevStatus.value !== 'ready' ? t('draft.sugg.askJev') : t(jevPicks.stale.value ? 'jev.card.stale' : 'draft.sugg.fromJev')
+  return jevStatus.value !== 'ready' ? t(jevText('draft.sugg.askJev')) : t(jevPicks.stale.value ? 'jev.card.stale' : 'draft.sugg.fromJev')
 })
 
 const suggested = computed(() => (recommendation.value?.candidates ?? []).filter(candidate => !candidate.thinSample).map(candidate => candidate.championId))
