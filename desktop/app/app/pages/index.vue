@@ -113,14 +113,15 @@ const insightsPlayer = computed(() => {
 })
 const { stats: detailed, opgg, loading: detailLoading } = useProfileInsights(insightsPlayer, insightsQueue)
 
-// The page's tabs, Blitz's; another player opens on the overview.
-type ProfileView = 'overview' | 'champions' | 'lp'
+// The page's tabs, Blitz's + plain-language Insights folded from Nerd Stats.
+type ProfileView = 'overview' | 'champions' | 'lp' | 'insights'
 const view = ref<ProfileView>('overview')
 watch(viewedTarget, () => (view.value = 'overview'))
 const viewTabs = computed(() => [
   { value: 'overview' as const, label: t('dash.tab.overview') },
   { value: 'champions' as const, label: t('dash.tab.champions') },
   { value: 'lp' as const, label: t('dash.tab.lp') },
+  ...(!viewing.value ? [{ value: 'insights' as const, label: t('dash.tab.insights') }] : []),
 ])
 
 // LP over time in the queue picked on the ranked card or the LP tab — one choice for both.
@@ -234,6 +235,7 @@ function closePostMatch() {
             :champions="champions"
             :queues="queueTabs"
           />
+          <DashboardInsights v-else-if="view === 'insights' && !viewing" />
           <DashboardLpHistory v-else v-model:queue="lpQueue" :history="league" :loading="leagueLoading" :cutoffs="apexCutoffs.cutoffs" />
         </template>
 
@@ -324,9 +326,10 @@ function closePostMatch() {
     <template v-else>
       <section class="on-art relative flex min-h-60 items-end overflow-hidden rounded-2xl bg-[var(--tm-pane)] p-7">
         <!-- The art on the right, fading into the text on its left: at the banner's whole width a splash shows only a quarter of its height, rarely the face. Each backdrop is framed on its own subject (`backdropFraming`). -->
-        <div class="absolute inset-y-0 right-0 w-[62%] [mask-image:linear-gradient(to_right,transparent,black_30%)]">
+        <div class="absolute inset-y-0 right-0 w-[58%] [mask-image:linear-gradient(to_right,transparent_5%,black_55%)]">
           <ChampionArt :alias="backdrop.alias" fade="none" :position="backdrop.position" />
         </div>
+        <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-[var(--tm-pane)] via-[var(--tm-pane)]/80 via-45% to-transparent" aria-hidden="true" />
         <div class="relative flex max-w-lg flex-col gap-3">
           <span class="flex items-center gap-2">
             <span class="relative flex size-2">

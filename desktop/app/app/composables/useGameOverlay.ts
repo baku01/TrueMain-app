@@ -64,6 +64,9 @@ export function useGameOverlay() {
       await reload()
     })
   }
+  else if (!view.value) {
+    onMounted(() => void reload())
+  }
 
   /** Save one change on top of the current settings; the shell's answer is what then shows. */
   async function save(change: Partial<OverlaySettings>) {

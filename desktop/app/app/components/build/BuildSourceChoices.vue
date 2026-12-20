@@ -73,16 +73,19 @@ const lit = (index: number, option: { note?: string }) => !!option.note || (prop
             <GameTooltipSummonerSpellIcon v-for="id in option.spellIds ?? []" :key="`s-${id}`" :spell="summoners?.[id] ?? null" :width="size" :height="size" class="shrink-0 rounded-md" :style="icon" />
           </span>
           <!-- A row reads like Blitz's: the win rate in a chip, then the games and the share — under the chip, never past the card, where a narrow pane (a zoomed one) leaves no room beside it. -->
-          <span v-if="layout === 'rows'" class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1">
-            <span class="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold tabular-nums" :class="chip(option.winRate)">{{ percent(option.winRate) }}</span>
+          <span v-if="layout === 'rows'" class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1" :title="option.lowSample ? t('build.lowSampleHint') : undefined">
+            <span
+              class="whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-bold tabular-nums"
+              :class="option.lowSample ? 'bg-accented text-muted' : chip(option.winRate)"
+            ><template v-if="option.lowSample">~</template>{{ percent(option.winRate) }}</span>
             <span class="min-w-[4.75rem] whitespace-nowrap text-right text-mini leading-tight tabular-nums text-muted">
               {{ t('panel.games', { games: compact.format(option.games) }) }}
-              <span class="block text-2xs text-dimmed">{{ percent(option.pickRate, 0) }}</span>
+              <span class="block text-2xs text-dimmed">{{ percent(option.pickRate, 0) }}<template v-if="option.lowSample"> · {{ t('build.lowSample') }}</template></span>
             </span>
           </span>
-          <span v-else class="whitespace-nowrap text-center leading-tight">
-            <span class="block text-compact font-semibold tabular-nums" :class="tone(option.winRate)">{{ percent(option.winRate) }}</span>
-            <span class="block text-2xs tabular-nums text-dimmed">{{ percent(option.pickRate, 0) }} · {{ compact.format(option.games) }}</span>
+          <span v-else class="whitespace-nowrap text-center leading-tight" :title="option.lowSample ? t('build.lowSampleHint') : undefined">
+            <span class="block text-compact font-semibold tabular-nums" :class="option.lowSample ? 'text-muted' : tone(option.winRate)"><template v-if="option.lowSample">~</template>{{ percent(option.winRate) }}</span>
+            <span class="block text-2xs tabular-nums text-dimmed">{{ percent(option.pickRate, 0) }} · {{ compact.format(option.games) }}<template v-if="option.lowSample"> · {{ t('build.lowSample') }}</template></span>
           </span>
         </component>
       </li>

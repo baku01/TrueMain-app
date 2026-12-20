@@ -124,9 +124,13 @@ const BASIC_BOOTS = 1001
 const SUPPORT_UPGRADE = 3867
 /** How many items the final build lists, boots included. */
 const FINAL = 6
-const SITUATIONAL = 7
-/** The most blocks a set carries, as a kit's (`lcu::item_sets` `MAX_BLOCKS`): the last places give way. */
-const MAX_BLOCKS = 16
+const SITUATIONAL = 6
+/** Cap blocks per set so the in-game shop stays clean and scannable (unlike 16-block walls). */
+const MAX_BLOCKS = 8
+/** Cap enemy-threat blocks to the top 3 priorities. */
+const MAX_DRAFT_BLOCKS = 3
+/** Cap imported sets to the selected build plus at most one distinct alternative. */
+const MAX_SETS = 2
 
 /** An item's components when no order is measured: its recipe, the dearer first (Blitz's own fallback). */
 export function componentsOf(itemId: number, items: Record<number, StaticItemData>): number[] {
@@ -187,8 +191,8 @@ export function recommendedSet(build: ImportBuild, championKey: string, titles: 
   const reward = [...new Set(known([...(build.questReward ?? []), ...build.starter.filter(isQuestReward)]))].slice(0, 1)
   const starter = [...new Set(known(build.starter.filter(id => !isQuestReward(id))))]
   const final = known(finalBuild(build))
-  const draft = (build.draft ?? []).map(entry => block(titles.against?.(entry) ?? entry.need, [...new Set(known(entry.items))]))
-  const answering = new Set((build.draft ?? []).flatMap(entry => entry.items))
+  const draft = (build.draft ?? []).slice(0, MAX_DRAFT_BLOCKS).map(entry => block(titles.against?.(entry) ?? entry.need, [...new Set(known(entry.items))]))
+  const answering = new Set((build.draft ?? []).slice(0, MAX_DRAFT_BLOCKS).flatMap(entry => entry.items))
   const situational = known(build.situational).filter(id => !final.includes(id) && !answering.has(id) && !isBoots(id)).slice(0, SITUATIONAL)
   const places = build.places ?? []
   // The boots to choose from, the basic pair apart: a step on the way, not a choice (Ashe's 1.4 % of boots bought).
@@ -235,4 +239,5 @@ export function recommendedSets(selected: ImportBuild, others: ImportBuild[], ch
       seen.add(key)
       return true
     })
+    .slice(0, MAX_SETS)
 }

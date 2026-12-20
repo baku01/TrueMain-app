@@ -11,7 +11,7 @@ import { isQuestReward } from '~/utils/support-quest'
  * them, skill orders — each with its games, its share and its win rate. Rates
  * are fractions (0.53), shares of the lane's games.
  */
-export interface Measure { games: number, pickRate: number, winRate: number }
+export interface Measure { games: number, pickRate: number, winRate: number, lowSample?: boolean }
 
 export interface ItemOption extends Measure {
   itemIds: number[]
@@ -218,10 +218,12 @@ export function buildsFromOptions(championId: number, position: string, options:
     questReward: reward ? { itemIds: reward.itemIds, games: reward.games, pickRate: reward.pickRate, winRate: reward.winRate } : null,
   }
   const laneBoots = top(options.boots)
-  // Cores equal once their boots are drawn apart are one build: games summed, wins weighted.
+  // Group cores sharing the same 2-item core prefix (and boots) so secondary builds aren't fragmented into small 3rd-item tails.
   const merged = new Map<string, ItemOption>()
   for (const core of options.cores) {
-    const key = `${core.itemIds.filter(id => !isBoots(id) && !isQuestReward(id)).join(',')}|${core.itemIds.filter(isBoots).join(',')}`
+    const completed = core.itemIds.filter(id => !isBoots(id) && !isQuestReward(id))
+    const prefix = completed.slice(0, 2)
+    const key = `${prefix.join(',')}|${core.itemIds.filter(isBoots).join(',')}`
     const known = merged.get(key)
     if (!known) merged.set(key, core)
     else {

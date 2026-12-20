@@ -43,17 +43,25 @@ const allRows = computed(() => gameRows(deep.games.value, own.rankHistory.value)
 const rows = computed(() => filterRows(allRows.value, filter.value))
 const report = computed(() => (rows.value.length >= MIN_GAMES ? analyse(rows.value, id => items.value[id]?.totalGold) : null))
 
-type Tab = 'overview' | 'picks' | 'time' | 'metrics' | 'games' | 'methods'
-const TABS: { value: Tab, icon: string }[] = [
+type Tab = 'overview' | 'picks' | 'time' | 'games' | 'metrics' | 'methods'
+const showMath = ref(false)
+const BASE_TABS: { value: Tab, icon: string }[] = [
   { value: 'overview', icon: 'i-tabler-bulb' },
   { value: 'picks', icon: 'i-tabler-swords' },
   { value: 'time', icon: 'i-tabler-clock-hour-4' },
-  { value: 'metrics', icon: 'i-tabler-chart-dots-3' },
   { value: 'games', icon: 'i-tabler-table' },
+]
+const MATH_TABS: { value: Tab, icon: string }[] = [
+  { value: 'metrics', icon: 'i-tabler-chart-dots-3' },
   { value: 'methods', icon: 'i-tabler-book-2' },
 ]
+const ALL_TABS = [...BASE_TABS, ...MATH_TABS]
+watch(() => route.query.tab, (requested) => {
+  if (MATH_TABS.some(entry => entry.value === requested)) showMath.value = true
+}, { immediate: true })
+const TABS = computed(() => (showMath.value ? ALL_TABS : BASE_TABS))
 const tab = computed<Tab>({
-  get: () => TABS.find(entry => entry.value === route.query.tab)?.value ?? 'overview',
+  get: () => ALL_TABS.find(entry => entry.value === route.query.tab)?.value ?? 'overview',
   set: value => void router.replace({ query: { ...route.query, tab: value === 'overview' ? undefined : value } }),
 })
 </script>
@@ -115,7 +123,7 @@ const tab = computed<Tab>({
         />
 
         <template v-else>
-          <nav class="flex flex-wrap gap-x-6 border-b border-default" :aria-label="t('nerd.tabs')">
+          <nav class="flex flex-wrap items-center gap-x-6 border-b border-default" :aria-label="t('nerd.tabs')">
             <button
               v-for="entry in TABS"
               :key="entry.value"
@@ -128,6 +136,16 @@ const tab = computed<Tab>({
               <UIcon :name="entry.icon" class="size-4" :class="tab === entry.value ? 'text-primary' : ''" />
               {{ t(`nerd.tab.${entry.value}`) }}
             </button>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              class="mb-1 ml-auto"
+              icon="i-tabler-math-function"
+              :label="showMath ? '−' : '+'"
+              :aria-pressed="showMath"
+              @click="showMath = !showMath"
+            />
           </nav>
 
           <Transition mode="out-in" enter-active-class="nerd-tab-enter" leave-active-class="nerd-tab-leave">
@@ -162,38 +180,6 @@ const tab = computed<Tab>({
 </template>
 
 <style>
-/* A reference line on the page's charts — the player's own average — dashed, beside the solid coin flip. */
-.nerd-dash {
-  display: block;
-  height: 0;
-  border-top: 1.5px dashed var(--ui-text-muted);
-}
-
-.nerd-dash-v {
-  display: block;
-  width: 0;
-  border-left: 1.5px dashed var(--ui-text-muted);
-}
-
-/*
- * The page's two outcome colours and its diverging midpoint. A win is the
- * app's accent, a loss red, as the pro games' rows have them (`pro-win`,
- * `pro-loss`) — one step deeper than the text tones, so the pair passes the
- * colour-vision and contrast checks on both themes' panes. The midpoint is a
- * grey with no hue of its own, so "at par" reads as neither side.
- */
-.nerd {
-  --nerd-win: var(--color-data-good, var(--color-rosegold-500));
-  --nerd-loss: var(--ui-error, #ef4444);
-  --nerd-mid: var(--ui-bg-accented, #2c3038);
-}
-
-:root:not(.dark) .nerd {
-  --nerd-win: var(--color-data-good, var(--color-rosegold-600));
-  --nerd-loss: var(--ui-error, #e03131);
-  --nerd-mid: var(--ui-bg-accented, #e4e6ea);
-}
-
 .nerd-tab-enter {
   animation: tm-rise 300ms var(--tm-ease) backwards;
 }

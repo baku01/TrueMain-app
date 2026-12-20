@@ -50,8 +50,8 @@ function chooseOpponent(championId: number) {
 </script>
 
 <template>
-  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-default px-4">
-    <div class="flex gap-5 self-stretch" role="tablist">
+  <header class="flex items-center justify-between gap-2 border-b border-default px-3">
+    <div class="flex shrink-0 gap-4 self-stretch" role="tablist">
       <button
         v-for="entry in ([{ key: 'suggestions', icon: 'i-lucide-sparkle', label: t('draft.tab.suggestions'), disabled: !byLane }, { key: 'builds', icon: 'i-lucide-scroll-text', label: t('draft.tab.builds'), disabled: !hasSubject && draft.myChampion === null }] as const)"
         :key="entry.key"
@@ -59,7 +59,7 @@ function chooseOpponent(championId: number) {
         role="tab"
         :aria-selected="tab === entry.key"
         :disabled="entry.disabled"
-        class="-mb-px flex h-11 items-center gap-1.5 border-b-2 font-display text-compact font-bold uppercase tracking-[0.12em] transition-colors disabled:opacity-40"
+        class="-mb-px flex h-10 items-center gap-1.5 border-b-2 font-display text-compact font-bold uppercase tracking-[0.12em] transition-colors disabled:opacity-40"
         :class="tab === entry.key ? 'border-primary text-highlighted' : 'border-transparent text-muted hover:text-highlighted'"
         @click="emit('openTab', entry.key)"
       >
@@ -67,7 +67,7 @@ function chooseOpponent(championId: number) {
       </button>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2 py-2">
+    <div class="flex flex-wrap items-center justify-end gap-1.5 py-1.5">
       <!-- Who ranks and builds: the source, or Jev. -->
       <div class="flex overflow-hidden rounded-lg ring-1 ring-inset ring-default" role="group">
         <button
@@ -97,15 +97,17 @@ function chooseOpponent(championId: number) {
       />
 
       <!-- Our lane: us against the one we face, and how often the lane is won. -->
-      <div v-if="duel.position" class="flex h-8 items-center gap-1.5 rounded-lg bg-elevated/45 px-2 ring-1 ring-inset ring-default">
-        <ChampionPortrait v-if="duel.championId" :champion-id="duel.championId" size="sm" class="size-6! rounded-md! ring-1 ring-ally/60" />
-        <span v-else class="size-6 rounded-md border border-dashed border-default" />
-        <span class="stat-label">{{ t('draft.duel.vs') }}</span>
+      <div v-if="duel.position && (duel.championId || duel.opponentId)" class="flex h-8 items-center gap-1.5 rounded-lg bg-elevated/45 px-2 ring-1 ring-inset ring-default">
+        <template v-if="duel.championId">
+          <ChampionPortrait :champion-id="duel.championId" size="sm" class="size-5! rounded! ring-1 ring-ally/60" />
+          <span class="stat-label text-3xs!">{{ t('draft.duel.vs') }}</span>
+        </template>
+        <span v-else class="stat-label text-3xs!">{{ t('draft.duel.vs') }}</span>
         <!-- The guessed opponent, changeable: any enemy put on our lane by hand. -->
         <UPopover v-if="correctable && draft.enemyChampions.length" v-model:open="opponentOpen" :content="{ align: 'end', sideOffset: 6 }">
           <button type="button" class="flex items-center gap-0.5 rounded-md transition-colors hover:bg-accented/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" :title="t('draft.duel.pickOpponent')" :aria-label="t('draft.duel.pickOpponent')">
-            <ChampionPortrait v-if="duel.opponentId" :champion-id="duel.opponentId" size="sm" class="size-6! rounded-md! ring-1 ring-enemy/60" />
-            <span v-else class="size-6 rounded-md border border-dashed border-default" />
+            <ChampionPortrait v-if="duel.opponentId" :champion-id="duel.opponentId" size="sm" class="size-5! rounded! ring-1 ring-enemy/60" />
+            <span v-else class="size-5 rounded border border-dashed border-default" />
             <UIcon name="i-lucide-chevron-down" class="size-3 text-dimmed" />
           </button>
           <template #content>
@@ -151,6 +153,7 @@ function chooseOpponent(championId: number) {
         <UIcon name="i-lucide-check" class="size-3.5" />{{ t('draft.autoImport.done') }}
       </span>
 
+      <slot name="panels" />
       <DraftLockButton />
     </div>
   </header>

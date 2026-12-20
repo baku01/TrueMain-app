@@ -54,7 +54,7 @@ const progress = computed(() => (props.total && props.total > 0 ? Math.min(100, 
       <!-- The bar slides rather than grows (`transform`, the GPU's work): the same look, no layout every frame over the game. -->
       <span
         class="block h-full w-full rounded-full transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform"
-        :class="ready ? 'bg-stat-gold shadow-[0_0_8px] shadow-stat-gold/80' : 'bg-stat-gold/65'"
+        :class="ready ? 'bg-stat-gold' : 'bg-stat-gold/70'"
         :style="{ transform: `translateX(${progress - 100}%)` }"
       />
     </div>

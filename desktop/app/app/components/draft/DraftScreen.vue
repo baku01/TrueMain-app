@@ -4,6 +4,7 @@ import type { DraftState } from '~/types/lcu'
 import type { ViewedPick } from '~/composables/useDraftSubject'
 import type { PickSubject } from '~/composables/useJevPick'
 import type { EnemyCounter } from '~/utils/draft-counters'
+import { useSubjectMatchups } from '~/composables/useSubjectMatchups'
 
 /**
  * Champion select on one screen, no page scroll: each side's bans and the
@@ -157,10 +158,14 @@ const enemyCounters = useEnemyCounters(draft, enemyRows, eloBracket)
 
 // The side lists' fixed props, built once: an inline array is a new prop on every render, and the
 // draft re-renders this screen on every client push.
-const ALLY_SIDE_GROUPS: ('favorites' | 'tiers')[] = ['favorites', 'tiers']
-const ENEMY_SIDE_GROUPS: ('counters' | 'jev')[] = ['counters', 'jev']
+const ALL_SIDE_GROUPS: ('favorites' | 'counters' | 'tiers' | 'jev')[] = ['favorites', 'counters', 'tiers', 'jev']
 const NO_COUNTERS: EnemyCounter[] = []
 const opponentCounters = computed(() => (duel.value.opponentId !== null ? enemyCounters.value.get(duel.value.opponentId) ?? NO_COUNTERS : NO_COUNTERS))
+
+const buildSubjectId = computed(() => subject.value?.championId ?? null)
+const buildSubjectPos = computed(() => subject.value?.request.position ?? props.draft.myPosition ?? null)
+const enemyIdsRef = computed(() => props.draft.enemyChampions)
+const { winsAgainst: subjectWins, counters: subjectCounters, pending: subjectMatchupsPending } = useSubjectMatchups(buildSubjectId, buildSubjectPos, eloBracket, enemyIdsRef)
 
 const { allyDamagePicks, enemyDamagePicks, lockedAllies } = useDraftDamagePicks(draft, allyRows, enemyRows, previewed)
 
@@ -218,143 +223,149 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
 </script>
 
 <template>
-  <!-- One screen, no page scroll: the bans and clock over three columns — our team, the card, theirs. -->
-  <div class="relative isolate flex h-full flex-col gap-3 overflow-hidden px-4 pb-3 pt-3">
-    <!-- The room: our champion's splash far behind, the two sides' colours rising from their edges. -->
+  <!-- Invade-inspired two-zone draft layout: 5v5 teams & clock along the top, full-width suggestions/builds below. -->
+  <div class="relative isolate flex h-full flex-col gap-2 overflow-y-auto px-3 py-2 lg:overflow-hidden">
     <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
-      <ChampionArt v-if="duel.championId" :key="duel.championId" :champion-id="duel.championId" kind="splash" fade="none" position="50% 25%" :skeleton="false" class="absolute inset-0 scale-110 opacity-[0.09] blur-2xl transition-opacity duration-700" />
-      <div class="absolute inset-y-0 left-0 w-2/5 bg-gradient-to-r from-ally/[0.09] to-transparent" />
-      <div class="absolute inset-y-0 right-0 w-2/5 bg-gradient-to-l from-enemy/[0.09] to-transparent" />
-      <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,var(--ui-bg)_100%)]" />
+      <ChampionArt v-if="duel.championId" :key="duel.championId" :champion-id="duel.championId" kind="splash" fade="none" position="50% 25%" :skeleton="false" class="absolute inset-0 opacity-[0.04] blur-xl transition-opacity duration-700" />
+      <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_35%,var(--ui-bg)_100%)]" />
     </div>
-      <DraftTopStrip :ally-bans="draft.allyBans" :enemy-bans="draft.enemyBans" :seconds-left="draft.secondsLeft" :label="turnLabel ?? label ?? t('draft.screen.title')" />
 
-    <div class="grid min-h-0 flex-1 grid-cols-[minmax(12rem,19%)_minmax(0,1fr)_minmax(12rem,19%)] gap-3">
-      <aside class="flex min-h-0 flex-col gap-3">
-        <DraftTeamColumn
-          team="ally"
-          vertical
-          :rows="allyRows"
-          :selected-cell="selectedCell.ally"
-          :opponent-cell="opponentCell.ally"
-          :suggested="suggested"
-          :counters="null"
-          :damage-picks="allyDamagePicks"
-          @view="view('ally', $event)"
-        />
-        <DraftSideLists class="min-h-0 flex-1" :groups="ALLY_SIDE_GROUPS" :position="draft.myPosition" :opponent-id="duel.opponentId" :opponent-counters="NO_COUNTERS" :jev-readings="null" @preview="previewed = $event" />
-      </aside>
+    <DraftTopStage
+      :ally-rows="allyRows"
+      :enemy-rows="enemyRows"
+      :ally-bans="draft.allyBans"
+      :enemy-bans="draft.enemyBans"
+      :seconds-left="draft.secondsLeft"
+      :label="turnLabel ?? label ?? t('draft.screen.title')"
+      :selected-cell="selectedCell"
+      :opponent-cell="opponentCell"
+      :suggested="suggested"
+      :correctable="recommendation !== null"
+      :has-corrections="hasCorrections"
+      :enemy-counters="enemyCounters"
+      :ally-damage-picks="allyDamagePicks"
+      :enemy-damage-picks="enemyDamagePicks"
+      @view="view"
+      @preview="previewed = $event"
+      @swap="swap"
+      @reset="reset"
+    />
 
-      <!-- The card the draft is for, as Blitz tabs it: suggestions while our pick or ban is open, the build once there is one. -->
-      <section class="flex min-h-0 flex-col rounded-xl bg-default/60 ring-1 ring-default">
-        <DraftCardHeader
-          v-model:with-jev="withJev"
-          :draft="draft"
-          :tab="tab"
-          :by-lane="byLane"
-          :has-subject="!!subject"
-          :suggestion-kind="suggestionKind"
-          :jev-status="jevStatus"
-          :ask-disabled="tab === 'builds' ? !jevBuildSubject : !jevPicks.canAsk.value"
-          :duel="duel"
-          :correctable="recommendation !== null"
-          :lane-win-rate="laneWinRate"
-          :auto-import="autoImport"
-          @open-tab="openTab"
-          @ask="askJev()"
-          @choose-opponent="chooseOpponent"
-        />
-
-        <!-- Suggestions: the grid; the side lists live under the teams. -->
-        <div v-if="tab === 'suggestions'" class="@container min-h-0 flex-1 overflow-y-auto p-4">
-          <div class="min-w-0">
-            <JevStatusAlert v-if="withJev && suggestionKind === 'pick'" class="mb-4" :status="jevPicks.status.value" :failure="jevPicks.failure.value" :partial="jevPicks.partial.value" @retry="jevPicks.ask()" />
-            <DraftSuggestions
-              v-model:my-pool="myPool"
-              :mode="suggestionKind"
-              :has-pool="hasPool"
-              :suggestions="shownPicks"
-              :target="banTarget"
-              :pending="suggestionKind === 'ban' ? banPending : ranking"
-              :error="suggestionKind === 'ban' ? banError : rankError"
-              :position="draft.myPosition"
-              :allies="lockedAllies"
-              :jev-scores="suggestionKind === 'pick' ? jevScores : null"
-              :weighted="weighted"
-              :subtitle="suggestionKind === 'pick' ? subtitle : null"
-              @preview="previewed = $event"
-            />
-          </div>
-        </div>
-
-        <!-- Builds: Jev's, or the source's. -->
-        <div v-else class="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-          <!-- Jev's: the family it ranks within, then its answer, told to the automatic import like a picked row. -->
-          <DraftJevBuild v-if="withJev" :subject="subject" :jev="jevBuild" :bases="jevBases" @selection="importSelection = shownView === null && previewed === null ? $event : importSelection" />
-
-          <BuildView
-            v-else-if="subject"
-            :kit-id="kitId"
-            :champion-id="subject.championId"
-            :position="subject.request.position"
-            :draft="buildDraft"
-            :kits="kits"
-            :item-advice="itemAdvice"
-            :jev-needs="jevBuild.status.value === 'ready' ? jevBuild.needs.value?.team ?? null : null"
-            :draft-optionals="jevBuild.status.value === 'ready' ? jevBuild.optionals.value : null"
-            compact
-            class="flex-1"
-            @update:kit-id="pickKit"
-            @selection="importSelection = shownView === null && previewed === null ? $event : importSelection"
-          >
-            <template #advice>
-              <DraftItemAdvice :pushes="itemAdvice" :build="draftBuild" :pending="draftBuildPending" />
+    <!-- Full-width workspace card: Suggestions 2-column inspector or full-width Builds + Matchups. -->
+    <section class="surface flex min-h-0 flex-1 flex-col rounded-xl">
+      <DraftCardHeader
+        v-model:with-jev="withJev"
+        :draft="draft"
+        :tab="tab"
+        :by-lane="byLane"
+        :has-subject="!!subject"
+        :suggestion-kind="suggestionKind"
+        :jev-status="jevStatus"
+        :ask-disabled="tab === 'builds' ? !jevBuildSubject : !jevPicks.canAsk.value"
+        :duel="duel"
+        :correctable="recommendation !== null"
+        :lane-win-rate="laneWinRate"
+        :auto-import="autoImport"
+        @open-tab="openTab"
+        @ask="askJev()"
+        @choose-opponent="chooseOpponent"
+      >
+        <template #panels>
+          <UPopover :content="{ align: 'end', sideOffset: 6 }">
+            <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-panel-right" :aria-label="t('draft.panels.button')" :title="t('draft.panels.button')">
+              <span class="hidden xl:inline">{{ t('draft.panels.button') }}</span>
+            </UButton>
+            <template #content>
+              <div class="w-80 max-h-[26rem] overflow-y-auto p-3">
+                <DraftSideLists
+                  :groups="ALL_SIDE_GROUPS"
+                  :default-open="true"
+                  :position="draft.myPosition"
+                  :opponent-id="duel.opponentId"
+                  :opponent-counters="opponentCounters"
+                  :jev-readings="jevReadings"
+                  @preview="previewed = $event"
+                />
+              </div>
             </template>
-            <template #header>
-              <DraftBuildHeader
-                :champion-id="subject.championId"
-                :position="subject.request.position"
-                :can-go-back="canGoBack"
-                @back="back"
-              />
-            </template>
-          </BuildView>
+          </UPopover>
+        </template>
+      </DraftCardHeader>
 
-          <div v-else class="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
-            <UIcon name="i-lucide-scroll-text" class="size-6 text-dimmed" />
-            <p class="text-sm text-muted">{{ t('draft.screen.buildEmpty') }}</p>
-          </div>
-          <!-- A jungler's paths under the build (op.gg), the clear to open the game on. -->
-          <JunglePaths v-if="subject && subject.request.position === 'JUNGLE'" :champion-id="subject.championId" class="mt-3" />
-        </div>
-      </section>
-
-      <aside class="flex min-h-0 flex-col gap-3">
-        <DraftTeamColumn
-          team="enemy"
-          vertical
-          :rows="enemyRows"
-          :selected-cell="selectedCell.enemy"
-          :opponent-cell="opponentCell.enemy"
-          :correctable="recommendation !== null"
-          :has-corrections="hasCorrections"
-          :counters="enemyCounters"
-          :damage-picks="enemyDamagePicks"
-          @view="view('enemy', $event)"
-          @preview="previewed = $event"
-          @swap="swap"
-          @reset="reset"
-        />
-        <DraftSideLists
-          class="min-h-0 flex-1"
-          :groups="ENEMY_SIDE_GROUPS"
+      <!-- Suggestions: 2-column independent scroll layout (ranked list on left + team/enemy radar & counters on right). -->
+      <div v-if="tab === 'suggestions'" class="@container flex min-h-0 flex-1 flex-col overflow-hidden p-3">
+        <JevStatusAlert v-if="withJev && suggestionKind === 'pick'" class="mb-2 shrink-0" :status="jevPicks.status.value" :failure="jevPicks.failure.value" :partial="jevPicks.partial.value" @retry="jevPicks.ask()" />
+        <DraftSuggestions
+          v-model:my-pool="myPool"
+          :mode="suggestionKind"
+          :has-pool="hasPool"
+          :suggestions="shownPicks"
+          :target="banTarget"
+          :pending="suggestionKind === 'ban' ? banPending : ranking"
+          :error="suggestionKind === 'ban' ? banError : rankError"
           :position="draft.myPosition"
-          :opponent-id="duel.opponentId"
-          :opponent-counters="opponentCounters"
-          :jev-readings="jevReadings"
+          :allies="lockedAllies"
+          :enemies="draft.enemyChampions"
+          :candidates="recommendation?.candidates ?? []"
+          :lane-opponent-confidence="recommendation?.laneOpponentConfidence ?? 1"
+          :elo-bracket="eloBracket"
+          :jev-scores="suggestionKind === 'pick' ? jevScores : null"
+          :weighted="weighted"
+          :subtitle="suggestionKind === 'pick' ? subtitle : null"
+          class="min-h-0 flex-1"
           @preview="previewed = $event"
         />
-      </aside>
-    </div>
+      </div>
+
+      <!-- Builds: full-width runes, spells & items, plus Wins Against / Counters for the selected champion. -->
+      <div v-else class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <DraftJevBuild v-if="withJev" :subject="subject" :jev="jevBuild" :bases="jevBases" @selection="importSelection = shownView === null && previewed === null ? $event : importSelection" />
+
+        <BuildView
+          v-else-if="subject"
+          :kit-id="kitId"
+          :champion-id="subject.championId"
+          :position="subject.request.position"
+          :draft="buildDraft"
+          :kits="kits"
+          :item-advice="itemAdvice"
+          :jev-needs="jevBuild.status.value === 'ready' ? jevBuild.needs.value?.team ?? null : null"
+          :draft-optionals="jevBuild.status.value === 'ready' ? jevBuild.optionals.value : null"
+          compact
+          class="flex-1"
+          @update:kit-id="pickKit"
+          @selection="importSelection = shownView === null && previewed === null ? $event : importSelection"
+        >
+          <template #advice>
+            <DraftItemAdvice :pushes="itemAdvice" :build="draftBuild" :pending="draftBuildPending" />
+          </template>
+          <template #header>
+            <DraftBuildHeader
+              :champion-id="subject.championId"
+              :position="subject.request.position"
+              :can-go-back="canGoBack"
+              @back="back"
+            />
+          </template>
+        </BuildView>
+
+        <div v-else class="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
+          <UIcon name="i-lucide-scroll-text" class="size-6 text-dimmed" />
+          <p class="text-sm text-muted">{{ t('draft.screen.buildEmpty') }}</p>
+        </div>
+
+        <DraftMatchupRelations
+          v-if="subject"
+          :champion-id="subject.championId"
+          :wins-against="subjectWins"
+          :counters="subjectCounters"
+          :pending="subjectMatchupsPending"
+          @preview="previewed = $event"
+        />
+
+        <!-- A jungler's paths under the build (op.gg), the clear to open the game on. -->
+        <JunglePaths v-if="subject && subject.request.position === 'JUNGLE'" :champion-id="subject.championId" />
+      </div>
+    </section>
   </div>
 </template>

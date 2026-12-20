@@ -20,7 +20,7 @@ Sugestões de campeão para o draft, builds importadas em um clique, ficha de ca
 
 <br>
 
-<img src="docs/screenshots/draft.png" alt="Seleção de campeões: os dois times nas laterais e as sugestões de campeão no centro" width="900">
+<img src="docs/screenshots/draft.png" alt="Seleção de campeões: os dois times 5v5 no topo e as sugestões com inspetor de draft embaixo" width="900">
 
 </div>
 
@@ -35,15 +35,20 @@ O TrueMain roda no seu computador ao lado do cliente do League of Legends. Ele p
 está (lobby, seleção de campeões, partida, pós-partida) e troca de tela junto. Não precisa de chave da API da Riot
 nem de servidor intermediário: o cliente é lido localmente, e as estatísticas vêm de fontes públicas.
 
-- **Seleção de campeões:** sugestões de campeão com uma nota de 0 a 100 (meta, confronto, composição e
-  conforto), counters da rota, divisão de dano dos dois times e a build completa do campeão escolhido.
-- **Builds em um clique:** runas, feitiços e conjunto de itens importados direto no cliente, num clique ou
-  automaticamente ao confirmar o campeão.
+- **Seleção de campeões:** os dois times 5v5 lado a lado no topo com relógio circular central, lista ranqueada de
+  sugestões (nota de 0 a 100 por meta, confronto, composição e conforto), inspetor com **radar de 5 eixos**,
+  projeção em *log-odds* com experiência fixa, listas confiáveis de *Ganha de* e *Counters* e a aba **Builds** em
+  largura cheia.
+- **Builds em um clique e pipeline unificado:** extração e normalização centralizadas (núcleo de 2 itens, piso
+  proporcional por amostra e suavização Bayesiana para amostras baixas), importando runas, feitiços e conjuntos
+  limpos de itens direto no cliente em um clique ou automaticamente ao travar o campeão.
 - **Partida ao vivo:** dano dos times, próximo item com a receita, ordem de habilidades e a ficha de cada jogador
   (elo, duo, maestria, forma recente).
 - **Overlay sobre o jogo:** painéis transparentes a cliques, posicionados por você, com dicas faladas.
-- **Painel e estatísticas:** seu perfil ou o de qualquer jogador, histórico com badges, histórico de LP e
-  *Estatísticas para nerds*, que mostram o que de fato mexe na sua taxa de vitória.
+- **Painel e estatísticas:** seu perfil ou o de qualquer jogador, histórico com badges, histórico de LP e cards
+  diretos de insights (com *Estatísticas para nerds* e fórmulas completas disponíveis sob demanda).
+- **Guias e navegação enxuta:** barra lateral com 12 rotas em 4 grupos (*Ao vivo*, *Você*, *Campeões* e
+  *Biblioteca*), mantendo a aba separada **Guias** com guias completos do MOBAFire.
 - **Várias fontes de dados:** TrueMain, Blitz, op.gg, lolalytics e Tencent, sempre com a origem indicada.
 - **App Android companheiro:** entra na fila, aceita a partida e faz o draft pelo celular, pareado por QR Code e
   com criptografia ponta a ponta.
@@ -101,9 +106,9 @@ O app do macOS é assinado em modo ad hoc, sem certificado da Apple, e não é n
    se encontram.
 2. **Escolha a fonte de dados** em **Configurações → Dados** (TrueMain, Blitz, op.gg, lolalytics ou Tencent). Todas
    as telas de estatísticas passam a usá-la.
-3. **Entre numa fila.** Na seleção de campeões, o app abre a tela **Seleção de campeões**: as sugestões ficam no
-   centro e, na aba **Builds**, a build do campeão escolhido, com **Importar runas para o cliente** e **Importar
-   itens para o cliente**.
+3. **Entre numa fila.** Na seleção de campeões, o app abre a tela **Seleção de campeões**: os dois times ficam no
+   topo, as sugestões e o inspetor de confronto/sinergia ficam logo abaixo e, na aba **Builds**, a build do campeão
+   escolhido com **Importar runas para o cliente** e **Importar itens para o cliente**.
 4. **Jogue.** A tela **Partida** mostra a ficha de cada jogador e o próximo item. Ligue o overlay em
    **Overlay → Mostrar na partida** para ver os painéis por cima do jogo.
 5. **Depois da partida**, o pós-partida abre sozinho com o resumo "Como foi".
@@ -139,17 +144,17 @@ flowchart TB
 
 ### Seleção de campeões
 
-- **Sugestões com nota de 0 a 100**, ordenadas por quatro categorias: **meta** (força do campeão no patch),
-  **confronto** (contra o oponente de rota e o time inimigo inteiro), **composição** (o que falta ao seu time:
-  dano, linha de frente, controle) e **conforto** (sua maestria e o seu pool). Ao passar o mouse na nota, o card
-  mostra a conta, categoria por categoria.
-- O confronto mede quanto o campeão rende **acima do esperado** contra aquele oponente, e não a taxa de vitória
-  bruta: um campeão forte não parece bom em todos os confrontos só por ser forte.
-- **Times nas laterais** com a divisão de dano (físico, mágico e verdadeiro), counters do oponente de rota, seus
-  favoritos e a tier list da sua rota.
-- **Aba Builds:** runas, feitiços, itens iniciais, ordem de itens e de habilidades, com a variação para o draft
-  atual, builds de pros e de one-tricks.
-- **Modo Jev:** com a sua chave do Jev, as builds são avaliadas contra os kits do time inimigo.
+- **Topo 5v5 compacto e responsivo:** os dois times ficam lado a lado no topo com retratos centrados em `1:1` (sem
+  cortes em nenhuma resolução), divisão de dano (AD, AP e verdadeiro), banimentos e relógio circular central.
+- **Sugestões com nota de 0 a 100 e inspetor ao vivo:** lista ranqueada por quatro categorias (**meta** com ajuste
+  de experiência fixa, **confronto**, **composição** e **conforto**) ao lado do painel inspetor com **radar SVG de
+  5 eixos** e projeção em *log-odds* combinando o time inimigo e seu time.
+- **Ganha de e Counters confiáveis:** filtros com piso proporcional de amostra (`0,5%` da rota) e intervalo de
+  Wilson de 95% para exibir apenas vantagens e counters estatisticamente consistentes (com destaque para inimigos já
+  no draft). O botão **Painéis** no cabeçalho abre favoritos, tier list da rota e leituras do Jev sob demanda.
+- **Aba Builds:** runas, feitiços, itens iniciais, ordem de itens e de habilidades em largura cheia, com a variação
+  para o draft atual, estilos de jogo, builds de pros, one-tricks e os cards de *Ganha de* / *Counters*.
+- **Modo Jev:** com a sua chave do Jev, as builds e picks são avaliados contra os kits do time inimigo.
 - **Lobby do Swiftplay:** configura e importa as builds dos dois campeões escolhidos.
 
 ### Importação de runas e itens
@@ -175,12 +180,13 @@ importação; os conjuntos que você criou não são tocados, e o TrueMain confe
 - **Painel de qualquer jogador:** o seu (lido do cliente) ou o de quem você buscar com `⌘K` / `Ctrl+K`
   (`Nome#TAG`). Tem abas *Visão geral*, *Pool de campeões* e *Histórico de LP*, histórico com badges (MVP,
   multiabates, mestre do CS…) e o painel completo de cada partida.
-- **Estatísticas para nerds:** junta o histórico do cliente com o do Blitz (até centenas de partidas) e mostra,
-  em frases diretas, o que acompanha suas vitórias e derrotas, com intervalo de confiança e a matemática a um
-  clique.
-- **Campeões:** página por campeão com builds por estilo, counters, sinergias, rotas da selva e habilidades
-  nível a nível; tier list, confronto, análise por item e runa, classes, builds de pros, guias, itens e runas,
-  notas da atualização e **Meus kits** (suas próprias builds, usadas no draft e no overlay).
+- **Insights e Estatísticas para nerds:** o resumo em linguagem direta fica integrado ao **Painel** (junto ao
+  histórico do cliente e do Blitz), enquanto a página completa mostra intervalos de confiança e fórmulas detalhadas
+  sob demanda.
+- **Campeões e Biblioteca:** página por campeão com pipeline único de normalização (agrupamento por núcleo de 2
+  itens, filtro de amostras mínimas e selo de *Baixa amostra*), counters, sinergias, rotas da selva e habilidades;
+  tier list, **Confronto · Jev**, **Guias** (MOBAFire, isolado), **Itens e runas**, **Notas da atualização** e
+  **Meus kits** (suas próprias builds, usadas no draft e no overlay).
 
 ### Temas e idioma
 
@@ -300,7 +306,11 @@ Em relação ao [projeto original](https://github.com/ilyanfraimbault/TrueMain):
 - **App Android e Phone Link**, com criptografia ponta a ponta e tema sincronizado com o desktop.
 - **Estatísticas para nerds**, overlay com dicas por voz e a tela de partida com a ficha dos jogadores.
 - **Várias fontes de dados** (TrueMain, Blitz, op.gg, lolalytics e Tencent), sem chave da API da Riot.
-- **Confronto · Jev, Meus kits, Análise, Builds de pros, Classes, Itens e runas, Notas da atualização e Swiftplay.**
+- **Pipeline unificado de normalização e arsenal enxuto**, consolidando builds pelo núcleo de 2 itens, aplicando
+  suavização Bayesiana em amostras baixas e mantendo conjuntos de itens objetivos no cliente.
+- **Seleção de campeões em duas zonas** com retratos `1:1`, inspetor de radar de 5 eixos, projeção em *log-odds*
+  para o draft e filtros proporcionais de *Ganha de* e *Counters*.
+- **Confronto · Jev, Meus kits, Guias (MOBAFire), Itens e runas, Notas da atualização e Swiftplay.**
 - **Português do Brasil**, identidade visual própria e temas.
 - **Atualização automática** pelas releases deste repositório.
 

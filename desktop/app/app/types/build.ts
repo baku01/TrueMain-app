@@ -73,6 +73,7 @@ export interface ChampionBuild {
   name?: string | null
   /** Each place of its buying order with the items to choose from there, measured on its playstyle's own games (`playstyleMeasures`); absent where the lane's measures stand in. */
   places?: PlaceItemBlock[]
+  lowSample?: boolean
 }
 
 export interface ChampionBuildResponse {
@@ -151,10 +152,13 @@ export interface BuildOption {
   buildTree: BuildTreeNode[]
   games: number
   winRate: number | null
+  /** True when sample size is small relative to the lane; winRate is shrunk toward lane baseline. */
+  lowSample?: boolean
   /** The draft's build fell back to the lane's standard one: the matchup was never recorded. */
   standard?: boolean
   /** The playstyle the source names the build by (`ChampionBuild.name`). */
   name?: string | null
   /** Its item set's place blocks, its playstyle's own (`ChampionBuild.places`). */
   places?: PlaceItemBlock[]
+  lowSample?: boolean
 }

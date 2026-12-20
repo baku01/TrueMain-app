@@ -46,11 +46,11 @@ const { perk, perkStyle, item } = useBuildResolvers(runeTree, items)
 
 const draftOption = computed(() => props.options.find(option => option.key === 'draft') ?? null)
 const previousOption = computed(() => props.options.find(option => option.key === 'previous') ?? null)
-const versusOptions = computed(() => props.options.filter(option => option.key.startsWith('versus-')))
-const otpOptions = computed(() => props.options.filter(option => option.key.startsWith('otp-')))
-const styleOptions = computed(() => props.options.filter(option => option.key.startsWith('style-')))
-const laneOptions = computed(() => props.options.filter(option => option.key.startsWith('lane-')))
-const mainOptions = computed(() => props.options.filter(option => option.key.startsWith('main-')))
+const versusOptions = computed(() => props.options.filter(option => option.key.startsWith('versus-')).slice(0, 2))
+const otpOptions = computed(() => props.options.filter(option => option.key.startsWith('otp-')).slice(0, 3))
+const styleOptions = computed(() => props.options.filter(option => option.key.startsWith('style-')).slice(0, 3))
+const laneOptions = computed(() => props.options.filter(option => option.key.startsWith('lane-')).slice(0, 4))
+const mainOptions = computed(() => props.options.filter(option => option.key.startsWith('main-')).slice(0, 3))
 
 interface Group { label: string, opponent: number | null, versus: string, options: BuildOption[], badge?: string, icon?: string }
 const groups = computed<Group[]>(() => [
@@ -130,11 +130,14 @@ const groups = computed<Group[]>(() => [
           />
         </div>
 
-        <span v-if="option.name" class="min-w-0 flex-1 truncate text-mini font-semibold text-highlighted" :title="option.name">{{ option.name }}</span>
-        <JevFitMark v-if="fits?.get(option.key)" :fit="fits.get(option.key)!" :best="jevPick === option.key" :class="option.name ? '' : 'ml-auto'" />
+        <div v-if="option.name || option.lowSample" class="min-w-0 flex-1 leading-tight">
+          <p v-if="option.name" class="truncate text-mini font-semibold text-highlighted" :title="option.name">{{ option.name }}</p>
+          <span v-if="option.lowSample" class="mt-0.5 inline-block rounded bg-accented/70 px-1 py-px text-3xs font-medium text-muted">{{ t('build.lowSample') }}</span>
+        </div>
+        <JevFitMark v-if="fits?.get(option.key)" :fit="fits.get(option.key)!" :best="jevPick === option.key" :class="option.name || option.lowSample ? '' : 'ml-auto'" />
         <div class="ml-auto shrink-0 text-right leading-tight">
-          <p class="text-xs font-semibold tabular-nums" :class="winRateTone(option.winRate)">
-            {{ formatPercentageOrDash(option.winRate, 0) }}
+          <p class="text-xs font-semibold tabular-nums" :class="option.lowSample ? 'text-muted' : winRateTone(option.winRate)" :title="option.lowSample ? t('build.lowSampleHint') : undefined">
+            <span v-if="option.lowSample" class="mr-0.5 text-2xs font-normal text-dimmed">~</span>{{ formatPercentageOrDash(option.winRate, 0) }}
           </p>
           <p class="text-2xs tabular-nums text-dimmed">{{ t('build.games', { count: formatCount(option.games) }) }}</p>
         </div>

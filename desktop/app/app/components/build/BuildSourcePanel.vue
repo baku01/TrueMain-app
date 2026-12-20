@@ -97,10 +97,7 @@ watch([rawCores, () => props.initialCore, () => pushOf('build')?.itemId], ([list
  */
 const followUps = computed(() => {
   const picked = cores.value[core.value] ?? null
-  const floor = Math.max(20, (picked?.games ?? 0) * 0.02)
-  return (options.value?.followUps(picked) ?? [])
-    .map(group => ({ ...group, options: group.options.filter(option => option.games >= floor) }))
-    .filter(group => group.options.length > 0)
+  return options.value?.followUps(picked) ?? []
 })
 const skills = computed(() => options.value?.skills ?? [])
 const skill = ref(0)

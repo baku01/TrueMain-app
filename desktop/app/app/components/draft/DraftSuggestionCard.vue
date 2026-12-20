@@ -31,7 +31,7 @@ import { riskLevel } from '~/utils/draft-risk'
  * and — picked before the lane opponent — the points its counter-pick risk
  * takes off, with LoLTheory's word for how much.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   championId: number
   /** The facts behind the suggestion, strongest first. */
   reasons: DraftReason[]
@@ -50,9 +50,11 @@ const props = defineProps<{
   comfort?: string | null
   /** Its score under the player's suggestion weights, when those order the picks. */
   weighted?: WeightedScore | null
-}>()
+  /** Compact scannable list row layout (Invade-style ranked list) vs vertical poster card. */
+  row?: boolean
+}>(), { row: false })
 
-const { nameOf } = useChampionStatics()
+const { nameOf, portraitOf } = useChampionStatics()
 const { t } = useT()
 
 const texts = computed(() => props.reasons.map(reason => describeReason(reason, nameOf, props.position)))
@@ -118,6 +120,45 @@ const risk = computed(() => {
 
 <template>
   <div
+    v-if="row"
+    class="group relative flex items-center gap-2.5 rounded-lg border-b border-white/[0.05] px-2.5 py-1.5 transition-colors hover:bg-elevated/55"
+    :title="why"
+  >
+    <span class="w-4 shrink-0 text-center font-display text-xs font-bold tabular-nums" :class="rank <= 3 ? 'text-primary' : 'text-dimmed'">{{ rank }}</span>
+    <span class="relative size-8 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10">
+      <img v-if="portraitOf(championId)" :src="portraitOf(championId)!" :alt="nameOf(championId)" class="img-skeleton size-full object-cover" :class="thin && 'opacity-70'">
+    </span>
+
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-1.5">
+        <span class="truncate font-display text-compact font-bold text-highlighted">{{ nameOf(championId) }}</span>
+        <TierBadge v-if="entry" :caption="false" :size="15" :tier="entry.tier" class="shrink-0" />
+      </div>
+      <div class="mt-0.5 flex flex-nowrap items-center gap-1 overflow-hidden">
+        <span
+          v-for="(line, lIdx) in texts.slice(0, 2)"
+          :key="lIdx"
+          class="truncate rounded bg-elevated/80 px-1.5 py-px text-3xs font-semibold leading-tight"
+          :class="line.tone === 'good' ? 'text-data-good' : line.tone === 'bad' ? 'text-data-bad' : 'text-muted'"
+        >{{ line.short }}</span>
+        <span v-if="!texts.length && note" class="truncate rounded bg-primary/10 px-1.5 py-px text-3xs font-semibold text-primary">
+          {{ note.adds === 'magic' ? t('draft.card.addsMagic') : t('draft.card.addsPhysical') }}
+        </span>
+      </div>
+    </div>
+
+    <div class="relative z-10 flex shrink-0 items-center gap-1.5">
+      <div class="text-right leading-tight">
+        <span v-if="entry" class="block font-display text-compact font-bold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate, 0) }}</span>
+        <span v-if="score !== null" class="block text-3xs font-semibold tabular-nums text-dimmed">{{ Math.round(score * 100) }}</span>
+      </div>
+      <slot name="action" />
+    </div>
+    <slot />
+  </div>
+
+  <div
+    v-else
     class="group relative h-52 overflow-hidden rounded-lg @5xl:h-64 bg-elevated ring-1 ring-white/8 transition-[box-shadow,transform] duration-300 [animation:tm-rise_420ms_var(--tm-ease)_backwards] hover:-translate-y-0.5"
     :style="{ animationDelay: `${(rank - 1) * 55}ms` }"
     :title="why"
@@ -128,7 +169,7 @@ const risk = computed(() => {
       portrait cut the face for half the roster. Lazy, the grid scrolling past the fold.
     -->
     <ChampionArt :champion-id="championId" kind="tile" loading="lazy" fade="none" position="50% 35%" class="absolute inset-0 transition duration-500 group-hover:scale-[1.04]" :class="thin && 'opacity-70'" />
-    <div class="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/55 via-40% to-transparent to-75%" />
+    <div class="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/75 via-45% to-transparent to-80%" />
 
     <!-- The score: Jev's in its ring, its breakdown on hover; else the leading reason's figure. -->
     <div class="absolute right-2 top-2 z-10">

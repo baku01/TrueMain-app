@@ -4,6 +4,7 @@ import type { DraftBuild } from '~/composables/useDraftBuild'
 import type { BuildOptions } from '~/utils/sources/model'
 import { playstyleOptions, readBlitzBuild, readBlitzOtpBuilds } from '~/utils/blitz/playstyles'
 import { readPreviousBuild, storePreviousBuild } from '~/utils/previous-build'
+import { normalizeChampionBuilds } from '~/utils/sources/normalize'
 import { rewardApart } from '~/utils/support-quest'
 
 /**
@@ -18,6 +19,8 @@ export const REMEMBER_BUILD: InjectionKey<() => void> = Symbol('remember-build')
  * on the same item with the same keystone (another source's cores do) — and
  * its name, two of Blitz's playstyles often sharing their most played path.
  */
+export const THIN_LANE_GAMES = 300
+
 function rowOf(group: string, build: ChampionBuild): BuildOption {
   const path = `${build.firstItemId}-${build.primaryKeystoneId}-${(build.core.itemPath?.itemIds ?? []).join('_')}-${(build.core.boots?.itemIds ?? []).join('_')}`
   return {
@@ -28,19 +31,11 @@ function rowOf(group: string, build: ChampionBuild): BuildOption {
     buildTree: build.buildTree,
     games: build.games,
     winRate: build.winRate,
+    ...(build.lowSample ? { lowSample: true } : {}),
     name: build.name ?? null,
     ...(build.places ? { places: build.places } : {}),
   }
 }
-
-/**
- * Below this many games a lane's builds stand for too few players to be its
- * build: Buildzcrank lists no option under 342 games and falls back to the
- * champion's most common build ("Not enough games analyzed for {champion} in
- * {role}"); LoLTheory models any rate under 30. Then the champion's main
- * lane's builds are offered too, and opened first.
- */
-export const THIN_LANE_GAMES = 300
 
 /**
  * Builds of the lane read from Blitz alone — what only it measures: the
@@ -140,13 +135,25 @@ export function useBuildOptions(
         standard: draftBuild.source === 'standard',
       })
     }
-    const versus = versusResponse.value?.championId === championId.value && versusOpponent.value ? versusResponse.value.builds : []
-    list.push(...versus.filter(build => build.games > 0).map(build => rowOf('versus', build)))
-    list.push(...(response.value?.builds ?? []).map(build => rowOf('lane', build)))
-    if (mainPosition.value && mainResponse.value?.championId === championId.value) list.push(...mainResponse.value.builds.map(build => rowOf('main', build)))
+    const totalLane = laneGames.value ?? 0
+    const laneOverride = totalLane > 0 ? totalLane : undefined
+    const versus = versusResponse.value?.championId === championId.value && versusOpponent.value
+      ? normalizeChampionBuilds(versusResponse.value).builds
+      : []
+    const laneBuilds = response.value ? normalizeChampionBuilds(response.value, laneOverride).builds : []
+    list.push(...versus.map(build => rowOf('versus', build)))
+    list.push(...laneBuilds.map(build => rowOf('lane', build)))
+    if (mainPosition.value && mainResponse.value?.championId === championId.value) {
+      list.push(...normalizeChampionBuilds(mainResponse.value).builds.map(build => rowOf('main', build)))
+    }
     // A lane Blitz answers with one document has no playstyle: its builds are the lane's own, unnamed.
-    if (styles.value?.championId === championId.value) list.push(...styles.value.builds.filter(build => build.name).map(build => rowOf('style', build)))
-    if (otp.value?.championId === championId.value) list.push(...otp.value.builds.map(build => rowOf('otp', build)))
+    if (styles.value?.championId === championId.value) {
+      const namedStyles = { ...styles.value, builds: styles.value.builds.filter(build => build.name) }
+      list.push(...normalizeChampionBuilds(namedStyles, laneOverride).builds.map(build => rowOf('style', build)))
+    }
+    if (otp.value?.championId === championId.value) {
+      list.push(...normalizeChampionBuilds(otp.value, laneOverride).builds.map(build => rowOf('otp', build)))
+    }
     // A support's quest reward on its own, wherever a source wrote it (`rewardApart`).
     return list.map(option => ({ ...option, core: rewardApart(option.core) }))
   })
