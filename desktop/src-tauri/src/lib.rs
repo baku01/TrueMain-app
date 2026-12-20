@@ -270,7 +270,7 @@ mod tests {
     #[test]
     fn every_registered_command_has_a_permission() {
         let registered = registered();
-        assert_eq!(registered.len(), 57);
+        assert_eq!(registered.len(), 58);
         assert_eq!(registered, listed());
     }
 
