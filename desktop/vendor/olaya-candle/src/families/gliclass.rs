@@ -626,7 +626,13 @@ fn pool_labels(
     }
 }
 
-const BATCH_TOKEN_BUDGET: usize = 32_768;
+/// Padded tokens a forward pass may carry. TrueMain: 4096, not olaya's 32 768 —
+/// at 32 768 a pass held ~1.2 GB of F32 attention scores per layer, which on a
+/// 16 GB Mac, its memory shared with the GPU, swapped the whole system and
+/// froze the screen (#23). A few rows a pass, the GPU handed back between them.
+const BATCH_TOKEN_BUDGET: usize = 4_096;
+/// The pause between two passes on a GPU: the window server draws in it.
+const GPU_BREATHER: std::time::Duration = std::time::Duration::from_millis(4);
 
 impl GliclassFamily {
     fn predict_rows(&self, rows: &[GliclassRow]) -> Result<Vec<(Vec<f32>, usize)>, ModelError> {
@@ -669,6 +675,10 @@ impl GliclassFamily {
                 };
                 out[range.start + offset] =
                     (logits.to_dtype(DType::F32)?.to_vec1::<f32>()?, length);
+            }
+            // The pass is read back above (`to_vec1` waits for the GPU): let the screen draw before the next.
+            if !matches!(self.device, Device::Cpu) {
+                std::thread::sleep(GPU_BREATHER);
             }
         }
         Ok(out)
