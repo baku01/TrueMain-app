@@ -1,7 +1,7 @@
 import type { JevAnswer } from '~/utils/jev'
 import type { ChampionRead, ItemRead, Request } from '~/utils/jev-read'
 import type { FactSet } from '~/utils/jev-read-items'
-import { JEV_MODEL } from '~/utils/jev'
+import { jevModel } from '~/utils/jev'
 
 /** A short, stable hash (FNV-1a) of what a request sent: two boards that read the same texts share it. */
 export function hashOf(text: string): string {
@@ -22,16 +22,16 @@ const itemFits = new Map<string, number>()
 const itemReads = new Map<string, ItemRead>()
 const laneReads = new Map<string, Record<string, JevAnswer>>()
 
-export const championReadKey = (patch: string, id: number, model = JEV_MODEL) => `${model}:${patch}:${id}`
+export const championReadKey = (patch: string, id: number, model = jevModel()) => `${model}:${patch}:${id}`
 /** The item questions' version: a read asked before the class itemization was sent with them (1), or with every item in the state (2), is not reused. */
 const ITEM_QUESTIONS = 3
-export const itemReadKey = (patch: string, championId: number, position: string, itemId: number, model = JEV_MODEL) => `${model}:${patch}:${championId}:${position}:${itemId}:${ITEM_QUESTIONS}`
+export const itemReadKey = (patch: string, championId: number, position: string, itemId: number, model = jevModel()) => `${model}:${patch}:${championId}:${position}:${itemId}:${ITEM_QUESTIONS}`
 /** An item's facts of one set: the same for every champion. */
-export const itemFactsKey = (patch: string, itemId: number, set: FactSet, model = JEV_MODEL) => `${model}:${patch}:${itemId}:${set}`
+export const itemFactsKey = (patch: string, itemId: number, set: FactSet, model = jevModel()) => `${model}:${patch}:${itemId}:${set}`
 /** An item's fit on our champion: its own, the question's version with it. */
 export const itemFitKey = itemReadKey
 /** The lane choices, by what was sent of them (`hashOf` the request): the same options against the same opponent are not asked again. */
-export const laneReadKey = (patch: string, championId: number, position: string, opponentId: number | null, request: Request, model = JEV_MODEL) =>
+export const laneReadKey = (patch: string, championId: number, position: string, opponentId: number | null, request: Request, model = jevModel()) =>
   `${model}:${patch}:${championId}:${position}:${opponentId ?? '-'}:${hashOf(JSON.stringify(request))}`
 
 export const knownChampionRead = (key: string) => championReads.get(key)

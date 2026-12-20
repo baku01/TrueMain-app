@@ -2,7 +2,9 @@
 //! build and rune picks: the request goes out from here, with the player's API
 //! key, so the key never reaches the webview once saved. It is kept in the
 //! app's config folder, readable by the user alone, and the frontend only ever
-//! learns whether one is set and its last four characters.
+//! learns whether one is set and its last four characters. The same questions
+//! can go to OpenJev Verdict run in this process instead, free and without a
+//! key (`jev_local.rs`).
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -10,20 +12,26 @@ use std::time::Duration;
 
 use serde::Serialize;
 
+use tauri::Manager;
+
+use crate::jev_local::{self, Provider, ProviderKind};
+
 const KEY_FILE: &str = "jev-key";
 const ENDPOINT: &str = "https://api.typesafe.ai/v1/systemone";
 /// A draft's questions answer in well under a second; a stalled call must not hold the page.
 const TIMEOUT: Duration = Duration::from_secs(15);
 
-static CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(|| {
+fn client(timeout: Duration) -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .timeout(TIMEOUT)
-        // An unreachable host fails fast instead of holding the page the full `TIMEOUT`.
+        .timeout(timeout)
+        // An unreachable host fails fast instead of holding the page the full timeout.
         .connect_timeout(Duration::from_secs(5))
         .user_agent(concat!("TrueMain-Desktop/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|error| error.to_string())
-});
+}
+
+static CLIENT: LazyLock<Result<reqwest::Client, String>> = LazyLock::new(|| client(TIMEOUT));
 
 /// The key's file, in the app's config folder. No folder, no key: a shared
 /// temporary folder is no place for it.
@@ -40,27 +48,55 @@ fn read_key(identifier: &str) -> Option<String> {
         .filter(|key| !key.is_empty())
 }
 
-/// Whether a key is saved, and its last four characters to recognise it by.
+/// Whether a key is saved, and its last four characters to recognise it by;
+/// who answers, and whether a call can go out at all (`ready`: a key for
+/// TypeSafe, the model downloaded for the local one).
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyStatus {
     pub set: bool,
     pub hint: Option<String>,
+    pub provider: ProviderKind,
+    pub local: jev_local::LocalStatus,
+    pub ready: bool,
 }
 
-fn status_of(key: Option<&str>) -> KeyStatus {
+fn status_of(key: Option<&str>, provider: &Provider, local: jev_local::LocalStatus) -> KeyStatus {
     KeyStatus {
         set: key.is_some(),
         hint: key.map(|key| {
             let tail: String = key.chars().rev().take(4).collect();
             tail.chars().rev().collect()
         }),
+        provider: provider.kind,
+        ready: match provider.kind {
+            ProviderKind::Local => local.installed,
+            ProviderKind::Typesafe => key.is_some(),
+        },
+        local,
     }
+}
+
+fn current_status(app: &tauri::AppHandle) -> KeyStatus {
+    let identifier = &app.config().identifier;
+    status_of(
+        read_key(identifier).as_deref(),
+        &jev_local::read_provider(identifier),
+        jev_local::local_status(&app.state::<jev_local::LocalState>(), identifier),
+    )
 }
 
 #[tauri::command]
 pub fn jev_key_status(app: tauri::AppHandle) -> KeyStatus {
-    status_of(read_key(&app.config().identifier).as_deref())
+    current_status(&app)
+}
+
+/// Choose who answers: TypeSafe, or OpenJev Verdict in this process (which
+/// answers once downloaded, `jev_local_download`).
+#[tauri::command]
+pub fn jev_set_provider(app: tauri::AppHandle, kind: ProviderKind) -> Result<KeyStatus, String> {
+    jev_local::write_provider(&app.config().identifier, &Provider { kind })?;
+    Ok(current_status(&app))
 }
 
 /// Save the key, or forget it with `None` or an empty one.
@@ -80,7 +116,7 @@ pub fn jev_set_key(app: tauri::AppHandle, key: Option<String>) -> Result<KeyStat
             crate::private_file::write(&path, key.as_bytes()).map_err(|error| error.to_string())?;
         }
     }
-    Ok(status_of(key.as_deref()))
+    Ok(current_status(&app))
 }
 
 /// The version every call asks for, pinned: `JEV_MODEL` in `app/utils/jev.ts`.
@@ -137,8 +173,9 @@ fn too_large(message: String) -> JevError {
 /// The body that goes out: `model`, `state` and `questions` alone, the model
 /// pinned, the questions an object of at most `MAX_QUESTIONS`, the whole at
 /// most `MAX_BODY_BYTES`. A refusal reads as Jev's own 400 or 413 would, so
-/// the page does not ask the same request again.
-fn checked_body(body: serde_json::Value) -> Result<serde_json::Value, JevError> {
+/// the page does not ask the same request again. `model` is `JEV_MODEL` for
+/// TypeSafe, `jev_local::LOCAL_MODEL` for a local model.
+fn checked_body(body: serde_json::Value, model: &str) -> Result<serde_json::Value, JevError> {
     let refused = |message: String| {
         JevError::Http(JevHttpError {
             status: 400,
@@ -164,7 +201,7 @@ fn checked_body(body: serde_json::Value) -> Result<serde_json::Value, JevError> 
             "Jev request refused: {questions} questions, {MAX_QUESTIONS} at most"
         )));
     }
-    fields.insert("model".into(), JEV_MODEL.into());
+    fields.insert("model".into(), model.into());
     let body = serde_json::Value::Object(fields);
     let size = serde_json::to_vec(&body)
         .map_err(|error| refused(error.to_string()))?
@@ -185,17 +222,29 @@ pub async fn jev_system_one(
     app: tauri::AppHandle,
     body: serde_json::Value,
 ) -> Result<serde_json::Value, JevError> {
-    let body = checked_body(body)?;
     // Off the async runtime: a file read blocks its thread.
     let identifier = app.config().identifier.clone();
-    let key = tokio::task::spawn_blocking(move || read_key(&identifier))
-        .await
-        .map_err(|error| error.to_string())?
-        .ok_or("no Jev API key is set")?;
+    let (provider, key) = tokio::task::spawn_blocking(move || {
+        (jev_local::read_provider(&identifier), read_key(&identifier))
+    })
+    .await
+    .map_err(|error| error.to_string())?;
+    if provider.kind == ProviderKind::Local {
+        let body = checked_body(body, jev_local::LOCAL_MODEL)?;
+        let engine = app
+            .state::<jev_local::LocalState>()
+            .engine(&app.config().identifier)?;
+        // The model reads on the CPU: off the async runtime, a batch at a time.
+        return tokio::task::spawn_blocking(move || engine.answer(&body, jev_local::LOCAL_MODEL))
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(jev_local::http_of);
+    }
+    let body = checked_body(body, JEV_MODEL)?;
     let response = CLIENT
         .clone()?
         .post(ENDPOINT)
-        .bearer_auth(key)
+        .bearer_auth(key.ok_or("no Jev API key is set")?)
         .json(&body)
         .send()
         .await
@@ -225,20 +274,31 @@ mod tests {
 
     #[test]
     fn the_status_shows_the_last_four_characters_only() {
-        assert_eq!(
-            status_of(Some("ts-secret-1234")),
-            KeyStatus {
-                set: true,
-                hint: Some("1234".into())
-            }
-        );
-        assert_eq!(
-            status_of(None),
-            KeyStatus {
-                set: false,
-                hint: None
-            }
-        );
+        let typesafe = Provider::default();
+        let status = status_of(Some("ts-secret-1234"), &typesafe, local(false));
+        assert_eq!((status.set, status.hint.as_deref(), status.ready), (true, Some("1234"), true));
+        let status = status_of(None, &typesafe, local(true));
+        assert_eq!((status.set, status.hint, status.ready), (false, None, false));
+    }
+
+    fn local(installed: bool) -> jev_local::LocalStatus {
+        jev_local::LocalStatus {
+            installed,
+            downloading: false,
+            total_bytes: 1,
+            model: "m",
+        }
+    }
+
+    #[test]
+    fn the_local_model_is_ready_once_downloaded_without_a_key() {
+        let chosen = Provider {
+            kind: ProviderKind::Local,
+        };
+        assert!(!status_of(Some("key"), &chosen, local(false)).ready);
+        let status = status_of(None, &chosen, local(true));
+        assert!(status.ready && !status.set);
+        assert_eq!(status.provider, ProviderKind::Local);
     }
 
     fn questions(count: usize) -> serde_json::Value {
@@ -256,33 +316,35 @@ mod tests {
     #[test]
     fn the_model_is_pinned_whatever_the_page_sent() {
         let body =
-            checked_body(json!({ "model": "jev-latest", "state": "s", "questions": questions(2) }))
+            checked_body(json!({ "model": "jev-latest", "state": "s", "questions": questions(2) }), JEV_MODEL)
                 .unwrap();
         assert_eq!(body["model"], JEV_MODEL);
-        let body = checked_body(json!({ "state": { "a": 1 }, "questions": questions(1) })).unwrap();
+        let body = checked_body(json!({ "state": { "a": 1 }, "questions": questions(1) }), JEV_MODEL).unwrap();
         assert_eq!(body["model"], JEV_MODEL);
+        let body = checked_body(json!({ "model": "jev-latest", "state": "s", "questions": questions(1) }), jev_local::LOCAL_MODEL).unwrap();
+        assert_eq!(body["model"], jev_local::LOCAL_MODEL);
         assert_eq!(body["state"], json!({ "a": 1 }));
     }
 
     #[test]
     fn only_the_documented_fields_go_out() {
         let error =
-            checked_body(json!({ "state": "s", "questions": questions(1), "stream": true }))
+            checked_body(json!({ "state": "s", "questions": questions(1), "stream": true }), JEV_MODEL)
                 .unwrap_err();
         assert!(matches!(
             error,
             JevError::Http(JevHttpError { status: 400, .. })
         ));
         assert!(matches!(
-            checked_body(json!({ "state": "s" })),
+            checked_body(json!({ "state": "s" }), JEV_MODEL),
             Err(JevError::Http(JevHttpError { status: 400, .. }))
         ));
         assert!(matches!(
-            checked_body(json!([1, 2])),
+            checked_body(json!([1, 2]), JEV_MODEL),
             Err(JevError::Http(JevHttpError { status: 400, .. }))
         ));
         assert!(matches!(
-            checked_body(json!({ "state": "s", "questions": ["q"] })),
+            checked_body(json!({ "state": "s", "questions": ["q"] }), JEV_MODEL),
             Err(JevError::Http(JevHttpError { status: 400, .. }))
         ));
     }
@@ -290,10 +352,10 @@ mod tests {
     #[test]
     fn too_many_questions_or_bytes_are_refused_as_too_large() {
         assert!(
-            checked_body(json!({ "state": "s", "questions": questions(MAX_QUESTIONS) })).is_ok()
+            checked_body(json!({ "state": "s", "questions": questions(MAX_QUESTIONS) }), JEV_MODEL).is_ok()
         );
         let error =
-            checked_body(json!({ "state": "s", "questions": questions(MAX_QUESTIONS + 1) }))
+            checked_body(json!({ "state": "s", "questions": questions(MAX_QUESTIONS + 1) }), JEV_MODEL)
                 .unwrap_err();
         assert!(matches!(
             error,
@@ -304,7 +366,7 @@ mod tests {
             })
         ));
         let state = "x".repeat(MAX_BODY_BYTES);
-        let error = checked_body(json!({ "state": state, "questions": questions(1) })).unwrap_err();
+        let error = checked_body(json!({ "state": state, "questions": questions(1) }), JEV_MODEL).unwrap_err();
         assert!(matches!(
             error,
             JevError::Http(JevHttpError { status: 413, .. })

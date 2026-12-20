@@ -6,7 +6,7 @@ import { hasKit } from '~/utils/jev-read'
 import { championReadKey, keepChampionRead, knownChampionRead } from '~/utils/jev-read-cache'
 import { CHAMPION_FACTS, enemyRequest, readChampion } from '~/utils/jev-read-champions'
 import type { EnemyLine, Needs, Resist } from '~/utils/jev-needs'
-import { JEV_MODEL } from '~/utils/jev'
+import { jevModel } from '~/utils/jev'
 import { answeredBy, mergeAsked, textsFailure } from '~/utils/jev-ask'
 import { laneNeeds, needsOf } from '~/utils/jev-needs'
 import { duesOf } from '~/utils/jev-rules'
@@ -45,7 +45,7 @@ export function useJevEnemies() {
     .filter((text): text is ChampionText => !!text && !knownChampionRead(championReadKey(version(), text.id)))
 
   /** Keeps what came back under the version that answered it (`answeredBy`): none when several did. */
-  function keep(answers: Record<string, JevAnswer>, asked: ChampionText[], model: string | null = JEV_MODEL) {
+  function keep(answers: Record<string, JevAnswer>, asked: ChampionText[], model: string | null = jevModel()) {
     if (!model) return
     for (const enemy of asked) {
       const read = readChampion(enemy.id, answers)
@@ -66,7 +66,7 @@ export function useJevEnemies() {
     const mine = missing.filter(text => hasKit(text) && !reading.has(key(text.id)))
     const others = new Set(missing.flatMap(text => (reading.has(key(text.id)) ? [reading.get(key(text.id))!] : [])))
     const asked = ask(batches(enemyRequest(mine))).then((result) => {
-      keep(result.answers, mine, answeredBy(result, JEV_MODEL))
+      keep(result.answers, mine, answeredBy(result, jevModel()))
       return result
     })
     for (const text of mine) reading.set(key(text.id), asked)

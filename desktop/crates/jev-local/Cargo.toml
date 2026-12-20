@@ -1,0 +1,11 @@
+[package]
+name = "jev-local"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "OpenJev Verdict run in-process with olaya: the download, the weights pinned by hash, answers in Jev's System One shape."
+
+[dependencies]
+olaya = { version = "=0.2.4", default-features = false, features = ["gliclass", "hub"] }
+serde_json.workspace = true
+thiserror.workspace = true
