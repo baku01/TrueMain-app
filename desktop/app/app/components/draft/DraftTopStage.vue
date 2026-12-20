@@ -76,24 +76,31 @@ const urgent = computed(() => props.secondsLeft > 0 && props.secondsLeft <= 10)
       </template>
     </DraftTeamColumn>
 
-    <div
-      class="surface flex flex-col items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-center transition-colors lg:mt-5"
-      :class="urgent ? 'ring-1 ring-primary/50' : ''"
-    >
-      <span
-        v-if="secondsLeft > 0"
-        class="font-display text-2xl font-bold leading-none tabular-nums"
-        :class="urgent ? 'text-primary' : 'text-highlighted'"
-      >{{ secondsLeft }}</span>
-      <UIcon v-else name="i-tabler-swords" class="size-5 text-dimmed" />
-      <span class="stat-label max-w-full truncate text-3xs!" :class="urgent && 'text-primary!'">{{ label }}</span>
-      <div class="h-1 w-full overflow-hidden rounded-full bg-accented/80">
-        <div
-          class="h-full w-full rounded-full transition-transform duration-1000 ease-linear will-change-transform"
-          :class="urgent ? 'bg-primary' : 'bg-ink-300'"
-          :style="{ transform: `translateX(${(progress - 1) * 100}%)` }"
-        />
+    <div class="flex flex-col items-center justify-center gap-1.5 px-2 text-center lg:mt-6">
+      <div class="relative flex size-[4.25rem] items-center justify-center">
+        <svg viewBox="0 0 64 64" class="pointer-events-none absolute inset-0 size-full -rotate-90">
+          <circle cx="32" cy="32" r="28" fill="none" stroke-width="3" class="stroke-white/10" />
+          <circle
+            cx="32"
+            cy="32"
+            r="28"
+            fill="none"
+            stroke-width="3"
+            stroke-linecap="round"
+            class="transition-[stroke-dashoffset] duration-1000 ease-linear"
+            :class="urgent ? 'stroke-primary' : 'stroke-ink-200'"
+            :stroke-dasharray="175.93"
+            :stroke-dashoffset="175.93 * (1 - (secondsLeft > 0 ? progress : 1))"
+          />
+        </svg>
+        <span
+          v-if="secondsLeft > 0"
+          class="relative font-display text-base font-bold leading-none tabular-nums"
+          :class="urgent ? 'text-primary' : 'text-highlighted'"
+        >0:{{ String(secondsLeft).padStart(2, '0') }}</span>
+        <UIcon v-else name="i-tabler-swords" class="relative size-5 text-dimmed" />
       </div>
+      <span class="stat-label max-w-full truncate text-3xs!" :class="urgent && 'text-primary!'">{{ label }}</span>
     </div>
 
     <DraftTeamColumn

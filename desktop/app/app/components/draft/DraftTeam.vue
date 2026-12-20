@@ -202,11 +202,11 @@ function label(row: TeamRow) {
     </div>
   </div>
 
-  <div v-else class="grid grid-cols-5 gap-1.5">
+  <div v-else class="grid grid-cols-5 gap-1">
     <div
       v-for="(row, index) in rows"
       :key="`${team}-${index}`"
-      class="flex min-w-0 flex-col items-center gap-1"
+      class="flex min-w-0 flex-col"
       @dragover.prevent="onDragOver"
       @drop.prevent="onDrop(row.lane)"
     >
@@ -221,7 +221,7 @@ function label(row: TeamRow) {
         <div class="relative w-full">
           <button
             type="button"
-            class="block h-28 w-full rounded-xl outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary"
+            class="block h-32 w-full rounded-lg outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary"
             :class="readable(row) ? 'hover:brightness-115' : 'cursor-default'"
             :aria-disabled="!readable(row)"
             :draggable="correctable && row.championId !== null"
@@ -254,7 +254,7 @@ function label(row: TeamRow) {
           >
             <button
               type="button"
-              class="absolute right-1.5 top-1.5 z-20 flex size-5 items-center justify-center rounded-md bg-ink-950/85 ring-1 ring-white/20 transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              class="absolute right-1.5 top-1.5 z-20 flex size-5 items-center justify-center rounded bg-ink-950/85 ring-1 ring-white/20 transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               :aria-label="t('draft.team.change', { name: nameOf(row.championId), lane: positionLabel(row.lane, { short: true }) })"
               :title="t('draft.team.clickToChange', { lane: positionLabel(row.lane, { short: true }) })"
             >
@@ -267,21 +267,6 @@ function label(row: TeamRow) {
           <DraftPlayerCard v-if="row.riotId" :riot-id="row.riotId" :champion-id="row.championId" :position="row.lane" :me="!!row.me" :teammates="teammates.filter(id => id !== row.riotId)" />
         </template>
       </UPopover>
-
-      <div v-if="counters && countersOf(row).length" class="flex w-full items-center justify-center gap-1.5 pt-0.5">
-        <button
-          v-for="counter in countersOf(row)"
-          :key="counter.championId"
-          type="button"
-          class="flex items-center gap-0.5 rounded px-1 py-0.5 transition-colors hover:bg-accented/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-          :title="counterTip(counter, row.championId!)"
-          :aria-label="counterTip(counter, row.championId!)"
-          @click.stop="emit('preview', counter.championId)"
-        >
-          <img v-if="portraitOf(counter.championId)" :src="portraitOf(counter.championId)!" :alt="nameOf(counter.championId)" class="img-skeleton size-4 rounded">
-          <span class="text-3xs font-bold tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
-        </button>
-      </div>
     </div>
   </div>
 </template>

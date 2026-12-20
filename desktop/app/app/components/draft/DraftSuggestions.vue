@@ -36,6 +36,7 @@ const props = withDefaults(defineProps<{
   enemies?: number[]
   /** Server/source candidate breakdown matching `suggestions`, for the team+enemy draft score inspector. */
   candidates?: DraftCandidate[]
+  laneOpponentConfidence?: number
   eloBracket?: string | null
   /** Jev's score of each pick, when Jev ranked them: the cards show it in place of the source's figure. */
   jevScores?: Map<number, RankedPick> | null
@@ -43,7 +44,7 @@ const props = withDefaults(defineProps<{
   weighted?: Map<number, WeightedScore> | null
   /** Under the title: where the order comes from. */
   subtitle?: string | null
-}>(), { target: null, enemies: () => [], candidates: () => [], eloBracket: null, jevScores: null, weighted: null, subtitle: null })
+}>(), { target: null, enemies: () => [], candidates: () => [], laneOpponentConfidence: 1, eloBracket: null, jevScores: null, weighted: null, subtitle: null })
 
 const myPool = defineModel<boolean>('myPool', { default: true })
 const emit = defineEmits<{ preview: [championId: number] }>()
@@ -185,9 +186,13 @@ const inspected = computed(() => {
     </p>
 
     <template v-if="shown.length || others.length">
-      <div class="grid items-start gap-4" :class="mode === 'pick' && cards.length ? '@3xl:grid-cols-[minmax(0,1.25fr)_minmax(21rem,1fr)]' : ''">
+      <div class="grid items-start gap-4" :class="mode === 'pick' && cards.length ? '@3xl:grid-cols-[minmax(19rem,23.5rem)_minmax(0,1fr)]' : ''">
         <!-- The card in focus is ringed by CSS (the style below), never by a hovered id held here: one would re-render every card on each hover. -->
-        <ol v-if="cards.length" class="suggestion-grid grid grid-cols-2 gap-2.5 @lg:grid-cols-3" :class="mode === 'ban' ? '@5xl:grid-cols-5' : ''">
+        <ol
+          v-if="cards.length"
+          class="suggestion-grid"
+          :class="mode === 'pick' ? 'flex flex-col gap-1.5' : 'grid grid-cols-2 gap-2.5 @lg:grid-cols-3 @5xl:grid-cols-5'"
+        >
           <li
             v-for="(item, index) in cards"
             :key="item.championId"
@@ -197,6 +202,7 @@ const inspected = computed(() => {
           >
             <DraftSuggestionCard
               class="suggestion-card"
+              :row="mode === 'pick'"
               :champion-id="item.championId"
               :reasons="item.reasons"
               :thin="item.thin"
@@ -211,7 +217,7 @@ const inspected = computed(() => {
               <!-- The card's click opens the build; the write is the control over its corner, a separate target. -->
               <button
                 type="button"
-                class="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                class="absolute inset-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 :aria-label="t('draft.sugg.buildFor', { name: nameOf(item.championId) })"
                 @click="emit('preview', item.championId)"
               />
@@ -234,6 +240,7 @@ const inspected = computed(() => {
           :note="notes.get(inspected.item.championId) ?? null"
           :comfort="comforts.get(inspected.item.championId) ?? null"
           :enemies="enemies"
+          :lane-opponent-confidence="laneOpponentConfidence"
           :elo-bracket="eloBracket"
           class="@3xl:sticky @3xl:top-0"
           @preview="emit('preview', $event)"

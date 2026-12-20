@@ -103,39 +103,41 @@ const ring = computed(() => {
 
   <div
     v-else
-    class="relative flex size-full flex-col items-center justify-end overflow-hidden rounded-xl bg-elevated/90 px-2 pb-2 transition-[box-shadow,opacity,filter]"
+    class="relative flex size-full flex-col justify-end overflow-hidden rounded-lg bg-elevated/95 transition-[box-shadow,opacity,filter]"
     :class="ring"
     :title="championId ? nameOf(championId) : undefined"
   >
-    <span class="absolute inset-x-0 bottom-0 h-0.5" :class="team === 'ally' ? 'bg-ally/80' : 'bg-enemy/80'" aria-hidden="true" />
+    <span class="absolute inset-x-0 bottom-0 z-20 h-0.5" :class="team === 'ally' ? 'bg-ally/85' : 'bg-enemy/85'" aria-hidden="true" />
     <template v-if="championId">
       <ChampionArt
         :champion-id="championId"
-        kind="tile"
+        kind="loading"
         fade="none"
-        position="50% 22%"
+        position="50% 18%"
         class="absolute inset-0 transition duration-300"
-        :class="tentative ? 'opacity-40 grayscale' : 'opacity-90'"
+        :class="tentative ? 'opacity-40 grayscale' : 'opacity-95'"
       />
-      <span class="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/60 via-40% to-transparent" aria-hidden="true" />
-      <TierBadge v-if="tier && !tentative" :caption="false" :size="18" :tier="tier" class="absolute left-1.5 top-1.5 z-10" />
-      <span v-if="lane" class="absolute right-1.5 top-1.5 z-10 flex size-5 items-center justify-center rounded-md bg-ink-950/80 ring-1 ring-white/15">
+      <span class="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/55 via-35% to-transparent" aria-hidden="true" />
+      <TierBadge v-if="tier && !tentative" :caption="false" :size="16" :tier="tier" class="absolute left-1.5 top-1.5 z-10" />
+      <span v-if="lane" class="absolute right-1.5 top-1.5 z-10 flex size-5 items-center justify-center rounded bg-ink-950/80 ring-1 ring-white/15">
         <img :src="getPositionIconUrl(lane)" alt="" class="size-3.5">
       </span>
 
-      <span class="relative z-10 w-full truncate text-left font-display text-xs font-bold tracking-wide text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)]">{{ nameOf(championId) }}</span>
-      <span v-if="tentative" class="relative z-10 flex w-full items-center gap-1 text-3xs font-semibold uppercase tracking-wider text-white/75">
-        <span class="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
-        {{ t('draft.card.hovering') }}
-      </span>
+      <div class="relative z-10 px-2 pb-2">
+        <span class="block truncate text-left font-display text-xs font-bold leading-tight text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.9)]">{{ nameOf(championId) }}</span>
+        <span v-if="tentative" class="mt-0.5 flex items-center gap-1 text-3xs font-semibold uppercase tracking-wider text-primary">
+          <span class="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
+          {{ t('draft.card.hovering') }}
+        </span>
+      </div>
     </template>
 
     <template v-else>
       <span class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgb(255_255_255/0.02)_8px_9px)]" aria-hidden="true" />
-      <span class="relative mb-auto mt-auto flex size-10 items-center justify-center rounded-lg border border-dashed border-default bg-default/35">
-        <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-5 opacity-45">
+      <span class="relative m-auto flex size-9 items-center justify-center rounded-lg border border-dashed border-default bg-default/35">
+        <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-4 opacity-45">
       </span>
-      <div v-if="suggested.length" class="relative z-10 flex flex-col items-center gap-1">
+      <div v-if="suggested.length" class="relative z-10 flex flex-col items-center gap-1 pb-2">
         <span class="stat-label text-3xs!">{{ t('draft.card.suggested') }}</span>
         <div class="flex -space-x-1">
           <template v-for="id in suggested.slice(0, 3)" :key="id">

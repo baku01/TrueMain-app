@@ -1,7 +1,8 @@
 import { computed, ref, watch } from 'vue'
 import type { Ref } from 'vue'
-import type { ChampionMatchups } from '#shared/types/champions/matchups'
-import { COUNTER_MIN_GAMES } from '~/utils/draft-counters'
+import type { ChampionMatchupEntry, ChampionMatchups } from '#shared/types/champions/matchups'
+import { wilson } from '~/utils/blitz/stats'
+import { COUNTER_MIN_GAMES, COUNTER_MIN_SHARE } from '~/utils/draft-counters'
 import { activeProvider } from '~/utils/sources'
 
 export interface SubjectMatchupItem {
@@ -15,10 +16,16 @@ export interface SubjectMatchupItem {
 const RETRIES = 2
 const RETRY_MS = 3500
 
+function boundsOf(row: ChampionMatchupEntry): [number, number] {
+  if (row.winRateLowerBound > 0 || row.winRateUpperBound < 1) return [row.winRateLowerBound, row.winRateUpperBound]
+  return wilson(Math.round(row.winRate * row.games), row.games)
+}
+
 /**
  * Reads cached matchups (`activeProvider().matchups`) for the currently inspected
- * or selected champion in Draft and splits them into reliable `winsAgainst`
- * (> 50% WR) and `counters` (< 50% WR), flagging champions already picked on the enemy side.
+ * champion in Draft, enforcing both a 0.5% share floor (`COUNTER_MIN_SHARE`) and
+ * 95% Wilson confidence separation from 50% (`product-matchups.md` #1087) so
+ * off-role 50–200 game noise cannot appear as a counter or favorable matchup.
  */
 export function useSubjectMatchups(
   championId: Ref<number | null>,
@@ -53,41 +60,47 @@ export function useSubjectMatchups(
   const pending = computed(() => key.value !== null && active.value === null)
   const enemySet = computed(() => new Set(enemyIds.value))
 
-  const winsAgainst = computed<SubjectMatchupItem[]>(() => {
+  const reliableRows = computed(() => {
     const list = active.value?.matchups ?? []
+    const total = list.reduce((sum, row) => sum + Math.max(row.games, 0), 0)
+    const floor = Math.max(total >= 5000 ? 100 : COUNTER_MIN_GAMES, Math.round(total * COUNTER_MIN_SHARE))
     return list
-      .filter(row => row.games >= COUNTER_MIN_GAMES && row.winRate > 0.5)
-      .sort((a, b) => {
-        const aEnemy = enemySet.value.has(a.opponentChampionId) ? 1 : 0
-        const bEnemy = enemySet.value.has(b.opponentChampionId) ? 1 : 0
-        return bEnemy - aEnemy || b.winRateLowerBound - a.winRateLowerBound || b.games - a.games
+      .filter(row => row.games >= floor)
+      .map((row) => {
+        const [low, high] = boundsOf(row)
+        return { row, low, high }
       })
-      .slice(0, 5)
-      .map(row => ({
-        championId: row.opponentChampionId,
-        winRate: row.winRate,
-        games: row.games,
-        inEnemyTeam: enemySet.value.has(row.opponentChampionId),
-      }))
   })
 
-  const counters = computed<SubjectMatchupItem[]>(() => {
-    const list = active.value?.matchups ?? []
-    return list
-      .filter(row => row.games >= COUNTER_MIN_GAMES && row.winRate < 0.5)
-      .sort((a, b) => {
-        const aEnemy = enemySet.value.has(a.opponentChampionId) ? 1 : 0
-        const bEnemy = enemySet.value.has(b.opponentChampionId) ? 1 : 0
-        return bEnemy - aEnemy || a.winRateUpperBound - b.winRateUpperBound || b.games - a.games
-      })
-      .slice(0, 5)
-      .map(row => ({
-        championId: row.opponentChampionId,
-        winRate: row.winRate,
-        games: row.games,
-        inEnemyTeam: enemySet.value.has(row.opponentChampionId),
-      }))
-  })
+  const winsAgainst = computed<SubjectMatchupItem[]>(() => reliableRows.value
+    .filter(({ row }) => row.winRate > 0.505)
+    .sort((a, b) => {
+      const aEnemy = enemySet.value.has(a.row.opponentChampionId) ? 1 : 0
+      const bEnemy = enemySet.value.has(b.row.opponentChampionId) ? 1 : 0
+      return bEnemy - aEnemy || b.low - a.low || b.row.games - a.row.games
+    })
+    .slice(0, 5)
+    .map(({ row }) => ({
+      championId: row.opponentChampionId,
+      winRate: row.winRate,
+      games: row.games,
+      inEnemyTeam: enemySet.value.has(row.opponentChampionId),
+    })))
+
+  const counters = computed<SubjectMatchupItem[]>(() => reliableRows.value
+    .filter(({ row }) => row.winRate < 0.495)
+    .sort((a, b) => {
+      const aEnemy = enemySet.value.has(a.row.opponentChampionId) ? 1 : 0
+      const bEnemy = enemySet.value.has(b.row.opponentChampionId) ? 1 : 0
+      return bEnemy - aEnemy || a.high - b.high || b.row.games - a.row.games
+    })
+    .slice(0, 5)
+    .map(({ row }) => ({
+      championId: row.opponentChampionId,
+      winRate: row.winRate,
+      games: row.games,
+      inEnemyTeam: enemySet.value.has(row.opponentChampionId),
+    })))
 
   return { winsAgainst, counters, pending }
 }

@@ -8,8 +8,8 @@ import { lolalyticsLane, readLolalyticsBuild } from '~/utils/sources/lolalytics'
  * both champions' own rates.
  */
 
-/** Minimum cross-lane games before an enemy-team pair is counted. */
-const MIN_CROSS_LANE_GAMES = 30
+/** Minimum cross-lane games before an enemy-team pair is counted (`product-matchups.md` noise guard). */
+const MIN_CROSS_LANE_GAMES = 80
 
 const tables = new Map<string, Promise<Map<number, { delta: number, games: number }> | null>>()
 const MAX_TABLES = 60

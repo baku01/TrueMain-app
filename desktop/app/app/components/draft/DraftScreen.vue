@@ -306,6 +306,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
             :allies="lockedAllies"
             :enemies="draft.enemyChampions"
             :candidates="recommendation?.candidates ?? []"
+            :lane-opponent-confidence="recommendation?.laneOpponentConfidence ?? 1"
             :elo-bracket="eloBracket"
             :jev-scores="suggestionKind === 'pick' ? jevScores : null"
             :weighted="weighted"

@@ -31,7 +31,7 @@ import { riskLevel } from '~/utils/draft-risk'
  * and — picked before the lane opponent — the points its counter-pick risk
  * takes off, with LoLTheory's word for how much.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   championId: number
   /** The facts behind the suggestion, strongest first. */
   reasons: DraftReason[]
@@ -50,9 +50,11 @@ const props = defineProps<{
   comfort?: string | null
   /** Its score under the player's suggestion weights, when those order the picks. */
   weighted?: WeightedScore | null
-}>()
+  /** Compact scannable list row layout (Invade-style ranked list) vs vertical poster card. */
+  row?: boolean
+}>(), { row: false })
 
-const { nameOf } = useChampionStatics()
+const { nameOf, portraitOf } = useChampionStatics()
 const { t } = useT()
 
 const texts = computed(() => props.reasons.map(reason => describeReason(reason, nameOf, props.position)))
@@ -118,6 +120,45 @@ const risk = computed(() => {
 
 <template>
   <div
+    v-if="row"
+    class="group relative flex items-center gap-3 rounded-lg bg-elevated/60 px-3 py-2 ring-1 ring-white/[0.06] transition-colors hover:bg-elevated"
+    :title="why"
+  >
+    <span class="w-4 shrink-0 text-center font-display text-xs font-bold tabular-nums" :class="rank <= 3 ? 'text-primary' : 'text-dimmed'">{{ rank }}</span>
+    <span class="relative size-9 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
+      <img v-if="portraitOf(championId)" :src="portraitOf(championId)!" :alt="nameOf(championId)" class="img-skeleton size-full object-cover" :class="thin && 'opacity-70'">
+    </span>
+
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center gap-1.5">
+        <span class="truncate font-display text-sm font-bold text-highlighted">{{ nameOf(championId) }}</span>
+        <TierBadge v-if="entry" :caption="false" :size="16" :tier="entry.tier" class="shrink-0" />
+      </div>
+      <div class="mt-0.5 flex flex-wrap items-center gap-1">
+        <span
+          v-for="(line, lIdx) in texts.slice(0, 2)"
+          :key="lIdx"
+          class="rounded bg-default/70 px-1.5 py-px text-2xs font-semibold leading-tight"
+          :class="line.tone === 'good' ? 'text-data-good' : line.tone === 'bad' ? 'text-data-bad' : 'text-muted'"
+        >{{ line.short }}</span>
+        <span v-if="!texts.length && note" class="rounded bg-primary/10 px-1.5 py-px text-2xs font-semibold text-primary">
+          {{ note.adds === 'magic' ? t('draft.card.addsMagic') : t('draft.card.addsPhysical') }}
+        </span>
+      </div>
+    </div>
+
+    <div class="relative z-10 flex shrink-0 items-center gap-2">
+      <div class="text-right leading-tight">
+        <span v-if="entry" class="block font-display text-sm font-bold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate, 0) }}</span>
+        <span v-if="score !== null" class="block text-2xs font-semibold tabular-nums text-dimmed">{{ t('draft.inspector.pickScore') }} {{ Math.round(score * 100) }}</span>
+      </div>
+      <slot name="action" />
+    </div>
+    <slot />
+  </div>
+
+  <div
+    v-else
     class="group relative h-52 overflow-hidden rounded-lg @5xl:h-64 bg-elevated ring-1 ring-white/8 transition-[box-shadow,transform] duration-300 [animation:tm-rise_420ms_var(--tm-ease)_backwards] hover:-translate-y-0.5"
     :style="{ animationDelay: `${(rank - 1) * 55}ms` }"
     :title="why"
