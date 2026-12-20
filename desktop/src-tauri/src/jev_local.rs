@@ -89,6 +89,7 @@ impl LocalState {
 #[serde(rename_all = "camelCase")]
 pub struct LocalStatus {
     pub installed: bool,
+    pub teacher_installed: bool,
     pub downloading: bool,
     pub total_bytes: u64,
     /// What a download cut short left on disk, for Settings to offer deleting.
@@ -101,6 +102,7 @@ pub fn local_status(state: &LocalState, identifier: &str) -> LocalStatus {
     let downloading = state.downloading();
     LocalStatus {
         installed: engine.as_ref().is_some_and(|engine| engine.installed()),
+        teacher_installed: crate::jev_teacher::installed(identifier),
         downloading,
         total_bytes: jev_local::total_bytes(),
         leftover_bytes: match &engine {
@@ -176,6 +178,7 @@ pub async fn jev_local_remove(app: tauri::AppHandle) -> Result<LocalStatus, Stri
     if state.downloading() {
         return Err("the local Jev model is downloading".into());
     }
+    crate::jev_teacher::remove(&app).await?;
     let engine = state.engine(&identifier)?;
     tokio::task::spawn_blocking(move || engine.remove())
         .await

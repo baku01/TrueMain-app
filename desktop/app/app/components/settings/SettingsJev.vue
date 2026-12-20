@@ -180,8 +180,10 @@ async function deleteModel() {
       </div>
 
       <div v-else class="flex flex-wrap items-center gap-2">
-        <template v-if="local.installed">
-          <p class="flex items-center gap-2 text-sm text-default">
+        <p v-if="local.teacherInstalled" class="text-sm text-default">{{ t('jev.settings.teacherReady') }}</p>
+        <UButton v-if="!local.installed" icon="i-lucide-download" :label="t('jev.settings.download', { size: megabytes(local.totalBytes) })" size="sm" :disabled="busy" @click="download()" />
+        <template v-if="local.installed || local.teacherInstalled">
+          <p v-if="local.installed" class="flex items-center gap-2 text-sm text-default">
             <UIcon name="i-lucide-circle-check" class="size-4 text-success" />
             {{ t('jev.settings.localReady') }}
           </p>
@@ -193,7 +195,6 @@ async function deleteModel() {
           <UButton v-else :label="t('jev.settings.localRemove')" color="neutral" variant="soft" size="sm" :disabled="busy" @click="confirmingDelete = true" />
         </template>
         <template v-else>
-          <UButton icon="i-lucide-download" :label="t('jev.settings.download', { size: megabytes(local.totalBytes) })" size="sm" :disabled="busy" @click="download()" />
           <!-- What a download cut short left on disk: deletable without finishing it. -->
           <UButton v-if="local.leftoverBytes" :label="t('jev.settings.localLeftover', { size: megabytes(local.leftoverBytes) })" color="neutral" variant="ghost" size="sm" :disabled="busy" :loading="busy" @click="deleteModel()" />
         </template>

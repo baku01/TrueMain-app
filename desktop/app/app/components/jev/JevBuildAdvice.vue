@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { jevKeyStatus } from '~/utils/jev'
 import type { CompositionBuildRequest } from '~/types/build'
 
 /**
@@ -13,6 +14,7 @@ const props = defineProps<{
   request: CompositionBuildRequest
 }>()
 const { t } = useT()
+onMounted(() => { void jevKeyStatus().catch(() => {}) })
 const { loadChampion } = useStaticData()
 const subject = computed(() => ({ championId: props.championId, request: props.request }))
 const bases = useJevBases(subject, ref(true))

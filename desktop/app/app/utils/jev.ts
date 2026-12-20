@@ -30,6 +30,7 @@ export interface JevKeyStatus {
 
 export interface JevLocalStatus {
   installed: boolean
+  teacherInstalled?: boolean
   downloading: boolean
   totalBytes: number
   /** What a download cut short left on disk, for Settings to offer deleting; absent from an older shell. */

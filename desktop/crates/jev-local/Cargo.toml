@@ -6,6 +6,9 @@ license.workspace = true
 description = "OpenJev Verdict run in-process with olaya: the download, the weights pinned by hash, answers in Jev's System One shape."
 
 [dependencies]
+candle-core = "=0.11.1"
+candle-nn = "=0.11.1"
+zip = { version = "9", default-features = false }
 olaya = { version = "=0.2.4", default-features = false, features = ["gliclass", "hub"] }
 serde_json.workspace = true
 thiserror.workspace = true

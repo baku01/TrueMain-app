@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { jevKeyStatus, jevProvider } from '~/utils/jev'
 import type { CompositionBuildRequest } from '~/types/build'
 import type { DraftSelection } from '~/composables/useDraftAutoImport'
 import type { useJevBases } from '~/composables/useJevBases'
@@ -21,6 +22,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ selection: [value: DraftSelection] }>()
 const { t } = useT()
+onMounted(() => { void jevKeyStatus().catch(() => {}) })
 const { nameOf } = useChampionStatics()
 const { tag } = useJevBaseLabels()
 const { status, failure, partial, ranked, needs, enemies, jevBuild, standardBuild, optionals, answered, stale, ask } = props.jev
@@ -37,6 +39,7 @@ watch(() => JSON.stringify(selection.value), () => selection.value && emit('sele
 
 <template>
   <div class="flex flex-col gap-4">
+    <p v-if="jevProvider === 'local'" class="text-xs text-muted">{{ t('jev.card.descriptionLocal') }}</p>
     <JevBaseSelect v-if="subject" v-model="selected" :offered="offered" :pending="pending" :answered="status === 'ready' ? answered : null" @ask="ask()" />
     <JevStatusAlert :status="status" :failure="failure" :partial="partial" @retry="ask()" />
     <UAlert v-if="status === 'noOptions'" color="neutral" variant="subtle" icon="i-lucide-circle-alert" :title="t('jev.card.noOptions')" />
@@ -69,7 +72,7 @@ watch(() => JSON.stringify(selection.value), () => selection.value && emit('sele
     </div>
     <div v-else-if="status === 'idle'" class="flex min-h-48 flex-col items-center justify-center gap-3 text-center">
       <UIcon name="i-tabler-chess-knight" class="size-6 text-dimmed" />
-      <p class="max-w-md text-sm text-muted">{{ t('jev.coach.idleBuild') }}</p>
+      <p v-if="jevProvider !== 'local'" class="max-w-md text-sm text-muted">{{ t('jev.coach.idleBuild') }}</p>
       <UButton icon="i-tabler-chess-knight" :label="t('jev.card.ask')" :disabled="!subject" color="primary" variant="soft" @click="ask()" />
     </div>
   </div>
