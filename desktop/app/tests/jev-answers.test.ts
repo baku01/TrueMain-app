@@ -13,7 +13,7 @@ const jevMock = vi.hoisted(() => ({
     dropped: [],
   })),
   jevKeyStatus: vi.fn(async () => ({ set: true, hint: '1234' })),
-  JEV_MODEL: 'jev-test',
+  JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set,
 }))
 vi.mock('~/utils/jev', () => jevMock)
 /** The champions whose English kit did not come in. */

@@ -160,5 +160,4 @@ export interface BuildOption {
   name?: string | null
   /** Its item set's place blocks, its playstyle's own (`ChampionBuild.places`). */
   places?: PlaceItemBlock[]
-  lowSample?: boolean
 }

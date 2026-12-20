@@ -11,7 +11,7 @@ import { winRateTone } from '#common/utils/rate-tone'
  * lock. The screen keeps the state; this only shows it and says what was
  * clicked.
  */
-defineProps<{
+const props = defineProps<{
   draft: DraftState
   tab: 'suggestions' | 'builds'
   /** Whether our lane is known: the suggestions are ranked for one. */
@@ -47,23 +47,28 @@ function chooseOpponent(championId: number) {
   emit('chooseOpponent', championId)
   opponentOpen.value = false
 }
+
+const tabs = computed(() => [
+  { key: 'suggestions', icon: 'i-lucide-sparkle', label: t('draft.tab.suggestions'), disabled: !props.byLane },
+  { key: 'builds', icon: 'i-lucide-scroll-text', label: t('draft.tab.builds'), disabled: !props.hasSubject && props.draft.myChampion === null },
+] as const)
 </script>
 
 <template>
-  <header class="flex items-center justify-between gap-2 border-b border-default px-3">
-    <div class="flex shrink-0 gap-4 self-stretch" role="tablist">
+  <header class="flex items-center justify-between gap-2 border-b border-default px-3 py-1.5">
+    <div class="flex shrink-0 gap-0.5 rounded-lg bg-elevated/60 p-0.5" role="tablist">
       <button
-        v-for="entry in ([{ key: 'suggestions', icon: 'i-lucide-sparkle', label: t('draft.tab.suggestions'), disabled: !byLane }, { key: 'builds', icon: 'i-lucide-scroll-text', label: t('draft.tab.builds'), disabled: !hasSubject && draft.myChampion === null }] as const)"
+        v-for="entry in tabs"
         :key="entry.key"
         type="button"
         role="tab"
         :aria-selected="tab === entry.key"
         :disabled="entry.disabled"
-        class="-mb-px flex h-10 items-center gap-1.5 border-b-2 font-display text-compact font-bold uppercase tracking-[0.12em] transition-colors disabled:opacity-40"
-        :class="tab === entry.key ? 'border-primary text-highlighted' : 'border-transparent text-muted hover:text-highlighted'"
+        class="flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-40"
+        :class="tab === entry.key ? 'bg-default text-highlighted shadow-sm ring-1 ring-default' : 'text-muted hover:text-highlighted'"
         @click="emit('openTab', entry.key)"
       >
-        <UIcon :name="entry.icon" class="size-4" />{{ entry.label }}
+        <UIcon :name="entry.icon" class="size-3.5" :class="tab === entry.key && 'text-primary'" />{{ entry.label }}
       </button>
     </div>
 

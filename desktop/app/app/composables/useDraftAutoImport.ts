@@ -49,7 +49,11 @@ export function useDraftAutoImport(draft: Ref<DraftState>, selection: Ref<DraftS
   const importedParts = ref<string[]>([])
   const lastError = ref<string | null>(null)
 
-  watch(() => [draft.value.myChampion, locked.value] as const, ([champion, isLocked]) => {
+  // Watched as a string: a getter's new array is a change on every run, and before the lock that
+  // reset — a new `importedParts`, the header drawn again — ran on every push of the draft.
+  watch(() => `${draft.value.myChampion}:${locked.value}`, () => {
+    const champion = draft.value.myChampion
+    const isLocked = locked.value
     if (!isLocked || champion !== written.champion) {
       Object.assign(written, { champion: isLocked ? champion : null, runes: '', spells: '', items: '' })
       importedParts.value = []

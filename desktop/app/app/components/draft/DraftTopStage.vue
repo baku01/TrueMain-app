@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { Lane, TeamRow } from '~/types/draft'
+import type { DraftState } from '~/types/lcu'
 import type { EnemyCounter } from '~/utils/draft-counters'
 
 /**
- * Invade-style top draft stage: 5 horizontal ally splash cards on the left,
+ * The draft's top stage: 5 horizontal ally splash cards on the left,
  * phase clock hub centered in the middle, and 5 horizontal enemy splash cards
  * on the right, freeing 100% of the viewport width below for picks & builds.
  */
@@ -12,7 +13,8 @@ const props = defineProps<{
   enemyRows: TeamRow[]
   allyBans: number[]
   enemyBans: number[]
-  secondsLeft: number
+  /** The draft itself, not its seconds: a prop read here, so a tick re-renders this strip alone, never the screen above. */
+  clock: Pick<DraftState, 'secondsLeft'>
   label: string
   selectedCell: { ally: number, enemy: number }
   opponentCell: { ally: number, enemy: number }
@@ -23,6 +25,8 @@ const props = defineProps<{
   allyDamagePicks: { championId: number, position: string | null }[]
   enemyDamagePicks: { championId: number, position: string | null }[]
 }>()
+
+const secondsLeft = computed(() => props.clock.secondsLeft)
 
 const emit = defineEmits<{
   view: [team: 'ally' | 'enemy', championId: number]
@@ -37,12 +41,12 @@ const { t } = useT()
 const pad = (bans: number[]) => Array.from({ length: 5 }, (_, index) => bans[index] ?? null)
 
 const phaseLength = ref(0)
-watch(() => props.secondsLeft, (next, previous) => {
+watch(secondsLeft, (next, previous) => {
   if (previous === undefined || next > previous || next > phaseLength.value) phaseLength.value = Math.max(next, 1)
 }, { immediate: true })
 
-const progress = computed(() => (phaseLength.value > 0 ? Math.min(1, props.secondsLeft / phaseLength.value) : 0))
-const urgent = computed(() => props.secondsLeft > 0 && props.secondsLeft <= 10)
+const progress = computed(() => (phaseLength.value > 0 ? Math.min(1, secondsLeft.value / phaseLength.value) : 0))
+const urgent = computed(() => secondsLeft.value > 0 && secondsLeft.value <= 10)
 </script>
 
 <template>

@@ -107,7 +107,7 @@ const ring = computed(() => {
     :title="championId ? nameOf(championId) : undefined"
   >
     <template v-if="championId">
-      <!-- Clean Invade collection-style bare artwork tile: fixed 1:1 Riot face icon with zero corner overlays, metadata strictly below. -->
+      <!-- Bare artwork tile: fixed 1:1 Riot face icon with zero corner overlays, metadata strictly below. -->
       <div
         class="relative aspect-square w-full max-w-[4.5rem] overflow-hidden rounded-xl bg-elevated transition-[box-shadow,filter,opacity]"
         :class="[

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "name": "openjev-verdict",
+  "family": "gliclass",
+  "engine": "candle",
+  "arch": "modernbert",
+  "format": "safetensors",
+  "layout": "gliclass-uni-v1",
+  "files": [
+    {
+      "path": "model.safetensors",
+      "role": "weights",
+      "sha256": "d252823994d47a7933217fc86449493299643af6a0c0d83d6bd5a7666d3253ef",
+      "size": 605529340
+    },
+    {
+      "path": "tokenizer.json",
+      "role": "tokenizer",
+      "sha256": "8bb449eb0c037aae44115b65905bb339b8f3f74eb37067c19127feb3c0755723",
+      "size": 3583596
+    },
+    {
+      "path": "config.json",
+      "role": "config",
+      "sha256": "303f8eef1009cfdcb0cfba3e653247e625f16a4501e2351bad1a633f1f644695",
+      "size": 3836
+    }
+  ],
+  "calibration_mode": "raw",
+  "capabilities": { "noul": true, "choice": true, "score": true, "box": false, "vision": false },
+  "license": "Apache-2.0",
+  "description": "OpenJev Verdict 1.4: RLCD-tuned GLiClass ModernBERT, 151M",
+  "source": "hf://heman10x/rlcd-modernbert-151m",
+  "revision": "8af2496eb63c7fa66d7d234e1f62629380030eb4"
+}

@@ -26,6 +26,7 @@ tauri = { version = "2.13", features = ["tray-icon", "macos-private-api"] }
 tauri-plugin-shell = "2.6"
 uuid = { version = "1", features = ["v4"] }
 dirs = "6"
+jev-local = { path = "../crates/jev-local" }
 # championmastery.gg's page read into its rows (`championmastery.rs`); already in the tree through tauri.
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }

@@ -10,6 +10,7 @@ import type { Needs } from '~/utils/jev-recommend'
 import type { DraftOptional } from '~/utils/jev-optionals'
 import { situationalFromTree } from '~/utils/item-set'
 import { formatPercentage } from '#shared/utils/ddragon'
+import { formatCount } from '#shared/utils/counts'
 import { winRateTone } from '#common/utils/rate-tone'
 import { kitPaths } from '~/utils/kit-tree'
 import { draftBlocks } from '~/utils/jev-optionals'
@@ -259,10 +260,13 @@ const emptyMessage = computed(() => t('build.view.none'))
             {{ t('build.compact.gameWinRate') }}
             <span v-if="shown.lowSample" class="ml-1 rounded bg-accented/70 px-1 py-px text-3xs font-medium text-muted">{{ t('build.lowSample') }}</span>
           </p>
+          <p v-if="shown.games > 0" class="text-3xs tabular-nums text-dimmed">{{ t('build.compact.games', { count: formatCount(shown.games) }) }}</p>
         </div>
-        <div v-if="draft?.build?.lane?.winRate != null">
+        <!-- Lanes won at 15 minutes over the draft's sampled games: a lane state, not a game's result. -->
+        <div v-if="draft?.build?.lane?.winRate != null" :title="t('build.compact.laneWinRateHint')">
           <p class="text-lg font-bold leading-tight tabular-nums" :class="winRateTone(draft.build.lane.winRate)">{{ formatPercentage(draft.build.lane.winRate, 1) }}</p>
           <p class="text-mini text-muted">{{ t('build.compact.laneWinRate') }}</p>
+          <p v-if="draft.build.lane.decidedGames > 0" class="text-3xs tabular-nums text-dimmed">{{ t('build.compact.games', { count: formatCount(draft.build.lane.decidedGames) }) }}</p>
         </div>
       </div>
     </header>

@@ -125,9 +125,24 @@ const MOBILE_COPY: &str = concat!(
     "/../../../mobile/app/src/test/resources/link-vectors.json"
 );
 
+/// The keys in sorted order, whatever `serde_json` was built with: another
+/// crate of the workspace may turn its `preserve_order` on, which would write
+/// them in insertion order and change the file's bytes for no protocol change.
+fn sorted(value: Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let mut entries: Vec<_> = map.into_iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            Value::Object(entries.into_iter().map(|(k, v)| (k, sorted(v))).collect())
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(sorted).collect()),
+        other => other,
+    }
+}
+
 #[test]
 fn the_protocol_still_produces_the_pinned_bytes() {
-    let computed = serde_json::to_string_pretty(&vectors()).unwrap() + "\n";
+    let computed = serde_json::to_string_pretty(&sorted(vectors())).unwrap() + "\n";
     if std::env::var_os("PHONE_LINK_WRITE_VECTORS").is_some() {
         std::fs::write(FILE, &computed).unwrap();
     }

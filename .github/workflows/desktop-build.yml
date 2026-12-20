@@ -21,6 +21,37 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  test:
+    name: Test
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/app/package-lock.json
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: desktop
+      - run: npm ci
+        working-directory: desktop/app
+      - run: npm run lint
+        working-directory: desktop/app
+      - run: npm run typecheck
+        working-directory: desktop/app
+      - run: npm run test
+        working-directory: desktop/app
+      - name: Rust tests
+        working-directory: desktop
+        run: |
+          mkdir -p app/.output/public
+          cargo test --workspace --locked --no-fail-fast
+
   build:
     name: Build (${{ matrix.name }})
     strategy:
@@ -104,8 +135,8 @@ jobs:
 
   release:
     name: Publish the downloads
-    needs: build
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    needs: [test, build]
+    if: ${{ !cancelled() && needs.test.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

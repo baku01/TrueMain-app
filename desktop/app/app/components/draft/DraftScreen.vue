@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DraftSelection } from '~/composables/useDraftAutoImport'
 import type { DraftState } from '~/types/lcu'
+import type { DraftCandidate } from '~/types/draft'
 import type { ViewedPick } from '~/composables/useDraftSubject'
 import type { PickSubject } from '~/composables/useJevPick'
 import type { EnemyCounter } from '~/utils/draft-counters'
@@ -16,6 +17,9 @@ import { useSubjectMatchups } from '~/composables/useSubjectMatchups'
  * window. Jev reorders the same suggestions and lays the build in the
  * same card, on the player's click.
  */
+/** One empty list for every render without a recommendation: a fresh `[]` would re-render the suggestions on each push. */
+const NO_CANDIDATES: DraftCandidate[] = []
+
 const props = defineProps<{
   draft: DraftState
   /** What the strip says the draft is waiting for. */
@@ -223,7 +227,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
 </script>
 
 <template>
-  <!-- Invade-inspired two-zone draft layout: 5v5 teams & clock along the top, full-width suggestions/builds below. -->
+  <!-- Two-zone draft layout: 5v5 teams & clock along the top, full-width suggestions/builds below. -->
   <div class="relative isolate flex h-full flex-col gap-2 overflow-y-auto px-3 py-2 lg:overflow-hidden">
     <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
       <ChampionArt v-if="duel.championId" :key="duel.championId" :champion-id="duel.championId" kind="splash" fade="none" position="50% 25%" :skeleton="false" class="absolute inset-0 opacity-[0.04] blur-xl transition-opacity duration-700" />
@@ -235,7 +239,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
       :enemy-rows="enemyRows"
       :ally-bans="draft.allyBans"
       :enemy-bans="draft.enemyBans"
-      :seconds-left="draft.secondsLeft"
+      :clock="draft"
       :label="turnLabel ?? label ?? t('draft.screen.title')"
       :selected-cell="selectedCell"
       :opponent-cell="opponentCell"
@@ -292,7 +296,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
         </template>
       </DraftCardHeader>
 
-      <!-- Suggestions: 2-column independent scroll layout (ranked list on left + team/enemy radar & counters on right). -->
+      <!-- Suggestions: the ranked list on the left, the highlighted pick's inspector on the right, each scrolling on its own. -->
       <div v-if="tab === 'suggestions'" class="@container flex min-h-0 flex-1 flex-col overflow-hidden p-3">
         <JevStatusAlert v-if="withJev && suggestionKind === 'pick'" class="mb-2 shrink-0" :status="jevPicks.status.value" :failure="jevPicks.failure.value" :partial="jevPicks.partial.value" @retry="jevPicks.ask()" />
         <DraftSuggestions
@@ -306,7 +310,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
           :position="draft.myPosition"
           :allies="lockedAllies"
           :enemies="draft.enemyChampions"
-          :candidates="recommendation?.candidates ?? []"
+          :candidates="recommendation?.candidates ?? NO_CANDIDATES"
           :lane-opponent-confidence="recommendation?.laneOpponentConfidence ?? 1"
           :elo-bracket="eloBracket"
           :jev-scores="suggestionKind === 'pick' ? jevScores : null"

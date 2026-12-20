@@ -3,7 +3,7 @@ import type { Request } from '~/utils/jev-read'
 import { describe, expect, it, vi } from 'vitest'
 import { BACKOFF_MS, MAX_WAIT_MS, RETRIES, answeredBy, askBatches, backoffOf, failureOf, keyFailure, mergeAsked, outcomeOf, retryAfterOf, retryable } from '~/utils/jev-ask'
 
-vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test' }))
+vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
 
 const score: JevAnswer = { type: 'score', score: 2, confidence: 1, probabilities: {} }
 const question: JevQuestion = { type: 'score', instructions: 'q', criteria: ['a', 'b', 'c'] }

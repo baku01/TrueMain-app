@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toRef } from 'vue'
 import type { DraftCandidate, DraftSuggestionItem } from '~/types/draft'
 import type { RankedPick } from '~/utils/jev-recommend'
 import type { WeightedScore } from '~/utils/draft-weights'
@@ -139,6 +140,13 @@ const empty = computed(() => {
 const cards = computed(() => shown.value)
 const inspectedId = ref<number | null>(null)
 const candidateMap = computed(() => new Map((props.candidates ?? []).map(c => [c.championId, c])))
+/** Each pick's win rate in this draft: one figure for the list and the inspector. */
+const projections = useDraftProjections(cards, toRef(props, 'position'), {
+  entryOf,
+  candidates: toRef(props, 'candidates'),
+  weighted: toRef(props, 'weighted'),
+  laneOpponentConfidence: toRef(props, 'laneOpponentConfidence'),
+})
 const inspected = computed(() => {
   const index = inspectedId.value !== null ? cards.value.findIndex(item => item.championId === inspectedId.value) : -1
   const at = index >= 0 ? index : 0
@@ -213,6 +221,7 @@ const inspected = computed(() => {
               :weighted="weighted?.get(item.championId) ?? null"
               :note="notes.get(item.championId) ?? null"
               :comfort="comforts.get(item.championId) ?? null"
+              :projected="mode === 'pick' && entryOf(item.championId, position) ? projections.get(item.championId)?.projectedWinRate ?? null : null"
             >
               <!-- The card's click opens the build; the write is the control over its corner, a separate target. -->
               <button
@@ -239,8 +248,8 @@ const inspected = computed(() => {
           :jev="jevScores?.get(inspected.item.championId) ?? null"
           :note="notes.get(inspected.item.championId) ?? null"
           :comfort="comforts.get(inspected.item.championId) ?? null"
+          :projection="projections.get(inspected.item.championId) ?? null"
           :enemies="enemies"
-          :lane-opponent-confidence="laneOpponentConfidence"
           :elo-bracket="eloBracket"
           class="min-h-0 overflow-y-auto"
           @preview="emit('preview', $event)"

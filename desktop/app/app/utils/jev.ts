@@ -5,13 +5,37 @@
  * the call and the API key stay in the shell (`src-tauri/src/jev.rs`); in
  * `npm run dev` the key is kept for the browser session and the call goes
  * through the dev server's `/__jev` proxy.
+ *
+ * The same questions can go to OpenJev Verdict run inside the app instead
+ * (`crates/jev-local`, through `olaya`), free and without a key once its
+ * weights are downloaded: the shell holds the choice and the model
+ * (`jev_local.rs`). In `npm run dev` there is no shell, so no local model.
  */
+
+export type JevProvider = 'typesafe' | 'local'
 
 export interface JevKeyStatus {
   set: boolean
   /** The key's last four characters. */
   hint: string | null
+  /** Who answers; TypeSafe where an older shell does not say. */
+  provider?: JevProvider
+  /** The local model: downloaded or not, its size. */
+  local?: JevLocalStatus
+  /** Whether a call can go out: a key for TypeSafe, the model downloaded for the local one. */
+  ready?: boolean
 }
+
+export interface JevLocalStatus {
+  installed: boolean
+  downloading: boolean
+  totalBytes: number
+  /** What is downloaded, to show in Settings. */
+  model: string
+}
+
+/** The download's progress, from the shell every half second (`PROGRESS_EVENT` in `jev_local.rs`). */
+export interface JevLocalProgress { received: number, total: number }
 
 /**
  * A question's instructions: a sentence, or — TypeSafe's "structured
@@ -97,7 +121,24 @@ export interface JevReply {
  * were tuned on what it answered — a new version is chosen here, then measured.
  */
 export const JEV_MODEL = 'jev-1.14.0'
+/** What a local model is asked for and echoes back (`jev_local::LOCAL_MODEL`): its reads are kept apart from TypeSafe's. */
+export const LOCAL_MODEL = 'openjev-local'
 const DEV_KEY = 'truemain-jev-key'
+
+/** Who answered last time the status was read: every ask reads it first (`jevReady`), so the cache keys follow a switch at once. */
+let provider: JevProvider = 'typesafe'
+
+/** The model the reads of this session are kept under: the pinned TypeSafe version, or the local model's. */
+export const jevModel = () => (provider === 'local' ? LOCAL_MODEL : JEV_MODEL)
+
+/** Whether a call can go out, the provider noted for `jevModel`. */
+export const jevReady = (status: JevKeyStatus) => status.ready ?? status.set
+
+function noted(status: JevKeyStatus): JevKeyStatus {
+  provider = status.provider ?? 'typesafe'
+  return status
+}
+
 
 async function invoke<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core')
@@ -105,14 +146,39 @@ async function invoke<T>(command: string, args: Record<string, unknown> = {}): P
 }
 
 export async function jevKeyStatus(): Promise<JevKeyStatus> {
-  if (insideTauri()) return await invoke<JevKeyStatus>('jev_key_status')
+  if (insideTauri()) return noted(await invoke<JevKeyStatus>('jev_key_status'))
   const key = globalThis.sessionStorage?.getItem(DEV_KEY) ?? null
-  return { set: !!key, hint: key ? key.slice(-4) : null }
+  return noted({ set: !!key, hint: key ? key.slice(-4) : null, provider: 'typesafe', ready: !!key })
+}
+
+/** Choose who answers. Only the shell runs the local model. */
+export async function setJevProvider(next: JevProvider): Promise<JevKeyStatus> {
+  if (!insideTauri()) throw new Error('the local Jev model runs in the desktop app only')
+  return noted(await invoke<JevKeyStatus>('jev_set_provider', { kind: next }))
+}
+
+/** Download the local model; `onProgress` follows it. Resolves once it is in place and checked. */
+export async function downloadJevLocal(onProgress: (progress: JevLocalProgress) => void): Promise<JevLocalStatus> {
+  if (!insideTauri()) throw new Error('the local Jev model runs in the desktop app only')
+  const { listen } = await import('@tauri-apps/api/event')
+  const stop = await listen<JevLocalProgress>('jev-local-progress', event => onProgress(event.payload))
+  try {
+    return await invoke<JevLocalStatus>('jev_local_download')
+  }
+  finally {
+    stop()
+  }
+}
+
+/** Delete the downloaded local model. */
+export async function removeJevLocal(): Promise<JevLocalStatus> {
+  if (!insideTauri()) throw new Error('the local Jev model runs in the desktop app only')
+  return await invoke<JevLocalStatus>('jev_local_remove')
 }
 
 /** Save the key, or forget it with null. */
 export async function setJevKey(key: string | null): Promise<JevKeyStatus> {
-  if (insideTauri()) return await invoke<JevKeyStatus>('jev_set_key', { key })
+  if (insideTauri()) return noted(await invoke<JevKeyStatus>('jev_set_key', { key }))
   if (key?.trim()) globalThis.sessionStorage?.setItem(DEV_KEY, key.trim())
   else globalThis.sessionStorage?.removeItem(DEV_KEY)
   return jevKeyStatus()
@@ -153,7 +219,7 @@ export function replyOf(raw: unknown, questions: Record<string, JevQuestion>): J
   }
   const usage = body.usage as JevReply['usage'] | undefined
   return {
-    model: typeof body.model === 'string' && body.model ? body.model : JEV_MODEL,
+    model: typeof body.model === 'string' && body.model ? body.model : jevModel(),
     answers,
     usage: usage && finite(usage.input_tokens) && finite(usage.output_tokens) ? usage : null,
     dropped,
@@ -163,7 +229,8 @@ export function replyOf(raw: unknown, questions: Record<string, JevQuestion>): J
 /** Ask every question about `state` in one call: the answers by question name, checked (`replyOf`). */
 export async function askJev(state: JevState, questions: Record<string, JevQuestion>): Promise<JevReply> {
   const started = performance.now()
-  const body = { model: JEV_MODEL, state, questions }
+  const model = jevModel()
+  const body = { model, state, questions }
   const raw = insideTauri()
     ? await invoke<unknown>('jev_system_one', { body })
     : await $fetch<unknown>('/__jev/v1/systemone', {
@@ -173,7 +240,7 @@ export async function askJev(state: JevState, questions: Record<string, JevQuest
       })
   const reply = replyOf(raw, questions)
   if (import.meta.dev) console.info('[jev] call answered', { ms: Math.round(performance.now() - started), model: reply.model, usage: reply.usage }, raw)
-  if (reply.model !== JEV_MODEL) console.warn(`[jev] ${reply.model} answered, not the pinned ${JEV_MODEL}: its answers are not kept for the session`)
+  if (reply.model !== model) console.warn(`[jev] ${reply.model} answered, not the pinned ${model}: its answers are not kept for the session`)
   if (reply.dropped.length) console.warn('[jev] answers missing or out of range, left out:', reply.dropped)
   return reply
 }

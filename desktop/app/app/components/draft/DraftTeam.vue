@@ -15,6 +15,9 @@ import type { EnemyCounter } from '~/utils/draft-counters'
  * With `counters`, each enemy shows under its lane the champions that beat it
  * there; the ally side passes none, an empty strip keeping both boards level.
  */
+/** The empty suggestions of every row but ours: one array, so those rows never re-render for a new `[]`. */
+const NONE: number[] = []
+
 const props = withDefaults(defineProps<{
   team: 'ally' | 'enemy'
   rows: TeamRow[]
@@ -156,7 +159,7 @@ function label(row: TeamRow) {
                 :opponent="opponentCell === index"
                 :tentative="row.championId !== null && !row.locked"
                 :drop-target="dragging !== null && row.lane !== null && dragging !== row.lane"
-                :suggested="row.me ? suggested : []"
+                :suggested="row.me ? suggested : NONE"
                 :class="counters && countersOf(row).length ? 'items-start! pt-2.5' : ''"
               />
             </button>
@@ -242,7 +245,7 @@ function label(row: TeamRow) {
               :opponent="opponentCell === index"
               :tentative="row.championId !== null && !row.locked"
               :drop-target="dragging !== null && row.lane !== null && dragging !== row.lane"
-              :suggested="row.me ? suggested : []"
+              :suggested="row.me ? suggested : NONE"
             />
           </button>
 

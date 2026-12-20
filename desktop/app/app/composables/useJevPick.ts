@@ -7,7 +7,7 @@ import type { Request } from '~/utils/jev-read'
 import { batches } from '~/utils/jev-batches'
 import { hasKit } from '~/utils/jev-read'
 import type { RankedPick } from '~/utils/jev-recommend'
-import { JEV_MODEL, jevKeyStatus } from '~/utils/jev'
+import { jevKeyStatus, jevModel, jevReady } from '~/utils/jev'
 import { answeredBy, askBatches, mergeAsked, outcomeOf, textsFailure } from '~/utils/jev-ask'
 import { judgeable, keepPickRead, knownPickRead, pickBoardKey, pickReadKey, pickRequests, readPick } from '~/utils/jev-read-pick'
 import { rankPicks } from '~/utils/jev-recommend'
@@ -73,7 +73,7 @@ export function useJevPick(subject: Ref<PickSubject | null>) {
     const candidates = current.candidates.slice(0, ASKED)
     if (!candidates.length) return { status: 'noCandidates' }
     if (!judgeable(board)) return { status: 'nothing' }
-    if (!(await jevKeyStatus().catch(() => ({ set: false }))).set) return { status: 'noKey' }
+    if (!jevReady(await jevKeyStatus().catch(() => ({ set: false, hint: null })))) return { status: 'noKey' }
     const version = patch.value || 'live'
     const keyOf = (id: number) => pickReadKey(version, board, id)
     const unread = candidates.map(candidate => candidate.championId).filter(id => !knownPickRead(keyOf(id)))
@@ -98,7 +98,7 @@ export function useJevPick(subject: Ref<PickSubject | null>) {
     if (failure && !partial) return { status: 'error', failure }
     // Kept for the session only when read against every kit of the board in English, under the version that answered;
     // read beside a missing kit, the memo keeps the batches for an ask on the same texts.
-    const model = answeredBy(asked, JEV_MODEL)
+    const model = answeredBy(asked, jevModel())
     const whole = [opponent, ...allies, ...enemies].every(text => !text || hasKit(text))
     if (!partial && whole) memo.clear()
     const fresh = new Map<number, PickRead>()

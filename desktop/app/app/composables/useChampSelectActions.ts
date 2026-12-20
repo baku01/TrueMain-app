@@ -176,15 +176,22 @@ function create(draft: Ref<DraftState>) {
     return run('lock', championId, () => send('champ_select_lock', 'pick', championId), tr('draft.toast.locked', { name: nameOf(championId) }))
   }
 
-  /** What the client lets the player pick and ban now; read again whenever the draft moves. */
+  /**
+   * What the client lets the player pick and ban now; read again whenever the draft moves. Reads
+   * overlap — the draft moving, a write ending, the retry below — and only the latest one asked is
+   * kept: an older answer landing last would put back the list of a turn that is over.
+   */
+  let latestRead = 0
   async function refresh() {
     if (!insideTauri()) return
+    const read = ++latestRead
     try {
       const { invoke } = await import('@tauri-apps/api/core')
-      choices.value = await invoke<Choices>('champ_select_choices')
+      const next = await invoke<Choices>('champ_select_choices')
+      if (read === latestRead) choices.value = next
     }
     catch {
-      choices.value = { ...choices.value, pickable: null, bannable: null }
+      if (read === latestRead) choices.value = { ...choices.value, pickable: null, bannable: null }
     }
   }
 

@@ -50,12 +50,17 @@ const props = withDefaults(defineProps<{
   comfort?: string | null
   /** Its score under the player's suggestion weights, when those order the picks. */
   weighted?: WeightedScore | null
-  /** Compact scannable list row layout (Invade-style ranked list) vs vertical poster card. */
+  /** Compact scannable list row layout vs vertical poster card. */
   row?: boolean
-}>(), { row: false })
+  /** The pick's win rate in this draft (`useDraftProjections`), the figure the inspector says too; else the lane rate. */
+  projected?: number | null
+}>(), { row: false, projected: null })
 
 const { nameOf, portraitOf } = useChampionStatics()
 const { t } = useT()
+
+/** The row's figure: the draft projection when there is one, the lane rate otherwise. */
+const rowRate = computed(() => props.projected ?? props.entry?.winRate ?? null)
 
 const texts = computed(() => props.reasons.map(reason => describeReason(reason, nameOf, props.position)))
 const lead = computed(() => texts.value[0] ?? null)
@@ -121,11 +126,11 @@ const risk = computed(() => {
 <template>
   <div
     v-if="row"
-    class="group relative flex items-center gap-2.5 rounded-lg border-b border-white/[0.05] px-2.5 py-1.5 transition-colors hover:bg-elevated/55"
+    class="group relative flex items-center gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-elevated/60"
     :title="why"
   >
     <span class="w-4 shrink-0 text-center font-display text-xs font-bold tabular-nums" :class="rank <= 3 ? 'text-primary' : 'text-dimmed'">{{ rank }}</span>
-    <span class="relative size-8 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10">
+    <span class="relative size-9 shrink-0 overflow-hidden rounded-lg ring-1 ring-white/10">
       <img v-if="portraitOf(championId)" :src="portraitOf(championId)!" :alt="nameOf(championId)" class="img-skeleton size-full object-cover" :class="thin && 'opacity-70'">
     </span>
 
@@ -149,8 +154,8 @@ const risk = computed(() => {
 
     <div class="relative z-10 flex shrink-0 items-center gap-1.5">
       <div class="text-right leading-tight">
-        <span v-if="entry" class="block font-display text-compact font-bold tabular-nums" :class="winRateTone(entry.winRate)">{{ formatPercentage(entry.winRate, 0) }}</span>
-        <span v-if="score !== null" class="block text-3xs font-semibold tabular-nums text-dimmed">{{ Math.round(score * 100) }}</span>
+        <span v-if="entry && rowRate !== null" class="block font-display text-compact font-bold tabular-nums" :class="winRateTone(rowRate)" :title="projected !== null ? t('draft.inspector.projectedWin') : t('draft.card.winRate')">{{ formatPercentage(rowRate, 1) }}</span>
+        <span v-if="score !== null" class="block text-3xs font-semibold tabular-nums text-dimmed" :title="t('draft.inspector.pickScore')">{{ Math.round(score * 100) }}</span>
       </div>
       <slot name="action" />
     </div>

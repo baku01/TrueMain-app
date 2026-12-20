@@ -1,6 +1,6 @@
 import type { JevAnswer, JevQuestion } from '~/utils/jev'
 import type { ChampionText, Request } from '~/utils/jev-read'
-import { JEV_MODEL } from '~/utils/jev'
+import { jevModel } from '~/utils/jev'
 import { about, championOf, kitOf, scoreOf } from '~/utils/jev-read'
 
 /**
@@ -232,6 +232,6 @@ export const judgeable = (board: PickBoard) => board.opponentId !== null || boar
 const pickReads = new Map<string, PickRead>()
 
 /** `model`: the pinned version looking up, the one that answered keeping (`answeredBy`). */
-export const pickReadKey = (patch: string, board: PickBoard, id: number, model = JEV_MODEL) => `${model}:${patch}:${pickBoardKey(board)}:${id}`
+export const pickReadKey = (patch: string, board: PickBoard, id: number, model = jevModel()) => `${model}:${patch}:${pickBoardKey(board)}:${id}`
 export const knownPickRead = (key: string) => pickReads.get(key)
 export const keepPickRead = (key: string, read: PickRead) => void pickReads.set(key, read)

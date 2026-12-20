@@ -10,7 +10,7 @@ import { buildReads, laneFits } from '~/utils/jev-build-reads'
 import type { Needs, RankedSlot } from '~/utils/jev-recommend'
 import type { JevBase, LoadedBase } from '~/utils/jev-bases'
 import type { Outcome } from '~/utils/jev-answers'
-import { JEV_MODEL, jevKeyStatus } from '~/utils/jev'
+import { jevKeyStatus, jevModel, jevReady } from '~/utils/jev'
 import { answeredBy, askBatches, mergeAsked, outcomeOf, textsFailure } from '~/utils/jev-ask'
 import type { SlotStats } from '~/utils/jev-item-stats'
 import type { ItemOption } from '~/utils/sources/model'
@@ -101,7 +101,7 @@ export function useJevBuild(
 
   const ask = () => jev.run(async (): Promise<Outcome<BuildAnswer>> => {
     const current = subject.value!
-    if (!(await jevKeyStatus().catch(() => ({ set: false }))).set) return { status: 'noKey' }
+    if (!jevReady(await jevKeyStatus().catch(() => ({ set: false, hint: null })))) return { status: 'noKey' }
     const started = performance.now()
     const { request, championId } = current
     const position = request.position
@@ -169,7 +169,7 @@ export function useJevBuild(
     if (failure && !partial) return { status: 'error', failure }
     if (!partial) memo.clear()
     // Kept for the session under the version that answered (`answeredBy`); used for this answer whichever did.
-    const model = answeredBy(asked, JEV_MODEL)
+    const model = answeredBy(asked, jevModel())
     reads.keep(answers, model)
     const itemReads = reads.itemReads(answers, model)
     const fits = laneFits(answers)
