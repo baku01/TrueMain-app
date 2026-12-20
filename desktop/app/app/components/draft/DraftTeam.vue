@@ -206,75 +206,81 @@ function label(row: TeamRow) {
     <div
       v-for="(row, index) in rows"
       :key="`${team}-${index}`"
-      class="flex min-w-0 flex-col items-center gap-1.5"
+      class="flex min-w-0 flex-col items-center gap-1"
       @dragover.prevent="onDragOver"
       @drop.prevent="onDrop(row.lane)"
     >
-      <button
-        type="button"
-        class="block h-36 w-full rounded-2xl outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary enabled:enabled:hover:brightness-110 disabled:cursor-default"
-        :disabled="!readable(row)"
-        :draggable="correctable && row.championId !== null"
-        :aria-label="label(row)"
-        @click="emit('view', row.championId!)"
-        @dragstart="onDragStart($event, row.lane)"
-        @dragend="dragging = null"
+      <UPopover
+        mode="hover"
+        :open="card === index"
+        :open-delay="350"
+        :close-delay="120"
+        :content="{ side: 'bottom', align: 'center', sideOffset: 6 }"
+        @update:open="(open: boolean) => openCard(index, open && !!row.riotId)"
       >
-        <DraftCard
-          :team="team"
-          :champion-id="row.championId"
-          :tier="tierOf(row)"
-          :lane="row.lane"
-          :selected="selectedCell === index"
-          :opponent="opponentCell === index"
-          :tentative="row.championId !== null && !row.locked"
-          :drop-target="dragging !== null && row.lane !== null && dragging !== row.lane"
-          :suggested="row.me ? suggested : []"
-        />
-      </button>
-
-      <!-- The lane, under a placed champion — an empty card already carries it. An enemy's is a menu to correct it. -->
-      <div class="flex h-5 items-center justify-center">
-        <UDropdownMenu
-          v-if="correctable && row.lane && row.championId !== null"
-          :items="laneChoices(row)"
-          :content="{ align: 'center' }"
-          :ui="{ itemLeadingAvatar: 'size-4 rounded-none bg-transparent' }"
-        >
+        <div class="relative w-full">
           <button
             type="button"
-            class="flex size-6 items-center justify-center rounded transition-colors hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            :aria-label="t('draft.team.change', { name: nameOf(row.championId), lane: positionLabel(row.lane, { short: true }) })"
-            :title="t('draft.team.clickToChange', { lane: positionLabel(row.lane, { short: true }) })"
+            class="block h-28 w-full rounded-xl outline-none transition-[filter] focus-visible:ring-2 focus-visible:ring-primary"
+            :class="readable(row) ? 'hover:brightness-115' : 'cursor-default'"
+            :aria-disabled="!readable(row)"
+            :draggable="correctable && row.championId !== null"
+            :aria-label="label(row)"
+            @click="readable(row) && emit('view', row.championId!)"
+            @focus="row.riotId && openCard(index, true)"
+            @blur="openCard(index, false)"
+            @keydown.escape="openCard(index, false)"
+            @dragstart="onDragStart($event, row.lane)"
+            @dragend="dragging = null"
           >
-            <img :src="getPositionIconUrl(row.lane)" alt="" class="size-4">
+            <DraftCard
+              :team="team"
+              :champion-id="row.championId"
+              :tier="tierOf(row)"
+              :lane="row.lane"
+              :selected="selectedCell === index"
+              :opponent="opponentCell === index"
+              :tentative="row.championId !== null && !row.locked"
+              :drop-target="dragging !== null && row.lane !== null && dragging !== row.lane"
+              :suggested="row.me ? suggested : []"
+            />
           </button>
-        </UDropdownMenu>
-        <img
-          v-else-if="row.lane && row.championId !== null"
-          :src="getPositionIconUrl(row.lane)"
-          :alt="positionLabel(row.lane, { short: true })"
-          :title="positionLabel(row.lane, { short: true })"
-          class="size-4"
-        >
-      </div>
 
-      <!-- Who beats this enemy on its lane, best first, its win rate under each. -->
-      <div v-if="counters" class="flex h-[38px] w-full flex-col items-center gap-0.5">
-        <template v-if="countersOf(row).length">
-          <span class="stat-label text-3xs!">{{ t('draft.counters.label') }}</span>
-          <div class="flex gap-1">
-            <div
-              v-for="counter in countersOf(row)"
-              :key="counter.championId"
-              class="flex flex-col items-center"
-              :title="counterTip(counter, row.championId!)"
+          <UDropdownMenu
+            v-if="correctable && row.lane && row.championId !== null"
+            :items="laneChoices(row)"
+            :content="{ align: 'center' }"
+            :ui="{ itemLeadingAvatar: 'size-4 rounded-none bg-transparent' }"
+          >
+            <button
+              type="button"
+              class="absolute right-1.5 top-1.5 z-20 flex size-5 items-center justify-center rounded-md bg-ink-950/85 ring-1 ring-white/20 transition-colors hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              :aria-label="t('draft.team.change', { name: nameOf(row.championId), lane: positionLabel(row.lane, { short: true }) })"
+              :title="t('draft.team.clickToChange', { lane: positionLabel(row.lane, { short: true }) })"
             >
-              <img v-if="portraitOf(counter.championId)" :src="portraitOf(counter.championId)!" :alt="nameOf(counter.championId)" class="img-skeleton size-5 rounded ring-1 ring-ink-950">
-              <span class="text-3xs font-semibold tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
-            </div>
-          </div>
+              <img :src="getPositionIconUrl(row.lane)" alt="" class="size-3.5">
+            </button>
+          </UDropdownMenu>
+        </div>
+
+        <template #content>
+          <DraftPlayerCard v-if="row.riotId" :riot-id="row.riotId" :champion-id="row.championId" :position="row.lane" :me="!!row.me" :teammates="teammates.filter(id => id !== row.riotId)" />
         </template>
+      </UPopover>
+
+      <div v-if="counters && countersOf(row).length" class="flex w-full items-center justify-center gap-1.5 pt-0.5">
+        <button
+          v-for="counter in countersOf(row)"
+          :key="counter.championId"
+          type="button"
+          class="flex items-center gap-0.5 rounded px-1 py-0.5 transition-colors hover:bg-accented/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+          :title="counterTip(counter, row.championId!)"
+          :aria-label="counterTip(counter, row.championId!)"
+          @click.stop="emit('preview', counter.championId)"
+        >
+          <img v-if="portraitOf(counter.championId)" :src="portraitOf(counter.championId)!" :alt="nameOf(counter.championId)" class="img-skeleton size-4 rounded">
+          <span class="text-3xs font-bold tabular-nums text-data-good">{{ Math.round(counter.winRate * 100) }}%</span>
+        </button>
       </div>
     </div>
   </div>

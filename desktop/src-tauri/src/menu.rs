@@ -57,7 +57,7 @@ type Page = (
 /// The Go menu: each page of the side rail in its order (`app/app/utils/nav.ts`,
 /// which `app/tests/nav.test.ts` holds this list to), its accelerator, and the
 /// label it takes. The first nine take ⌘1…⌘9.
-const PAGES: [Page; 11] = [
+const PAGES: [Page; 12] = [
     ("/draft", Some("CmdOrCtrl+1"), |l| l.champ_select),
     ("/game", Some("CmdOrCtrl+2"), |l| l.game),
     ("/overlay", Some("CmdOrCtrl+3"), |l| l.overlay),
@@ -67,6 +67,7 @@ const PAGES: [Page; 11] = [
     ("/champions", Some("CmdOrCtrl+7"), |l| l.champions),
     ("/tierlist", Some("CmdOrCtrl+8"), |l| l.tierlist),
     ("/jev", Some("CmdOrCtrl+9"), |l| l.jev),
+    ("/guides", None, |l| l.guides),
     ("/items", None, |l| l.items),
     ("/patchnotes", None, |l| l.patchnotes),
 ];
@@ -110,6 +111,7 @@ struct Labels {
     champions: &'static str,
     tierlist: &'static str,
     jev: &'static str,
+    guides: &'static str,
     items: &'static str,
     patchnotes: &'static str,
     champ_select: &'static str,
@@ -152,6 +154,7 @@ const ENGLISH: Labels = Labels {
     champions: "Champion List",
     tierlist: "Tier List",
     jev: "Matchup · Jev",
+    guides: "Guides",
     items: "Items & Runes",
     patchnotes: "Patch Notes",
     champ_select: "Champ Select",
@@ -194,6 +197,7 @@ const PORTUGUESE: Labels = Labels {
     champions: "Lista de campeões",
     tierlist: "Tier list",
     jev: "Confronto · Jev",
+    guides: "Guias",
     items: "Itens e runas",
     patchnotes: "Notas da atualização",
     champ_select: "Seleção de campeões",

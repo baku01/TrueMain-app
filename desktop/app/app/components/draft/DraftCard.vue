@@ -103,32 +103,39 @@ const ring = computed(() => {
 
   <div
     v-else
-    class="relative flex size-full flex-col items-center justify-end gap-1.5 overflow-hidden rounded-2xl bg-elevated px-1.5 pb-2.5 transition-[box-shadow,opacity]"
+    class="relative flex size-full flex-col items-center justify-end overflow-hidden rounded-xl bg-elevated/90 px-2 pb-2 transition-[box-shadow,opacity,filter]"
     :class="ring"
     :title="championId ? nameOf(championId) : undefined"
   >
+    <span class="absolute inset-x-0 bottom-0 h-0.5" :class="team === 'ally' ? 'bg-ally/80' : 'bg-enemy/80'" aria-hidden="true" />
     <template v-if="championId">
-      <!-- The splash, faint, behind the card, as Blitz backs a player's card. -->
-      <ChampionArt :champion-id="championId" kind="splash" fade="none" position="50% 20%" class="absolute inset-0 opacity-25 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" />
-      <TierBadge v-if="tier && !tentative" :caption="false" :size="22" :tier="tier" class="absolute left-2 top-2" />
-
-      <span class="relative">
-        <span class="block size-14 overflow-hidden rounded-full ring-2" :class="[team === 'ally' ? 'ring-ally/70' : 'ring-enemy/70', tentative && 'opacity-55 grayscale']">
-          <img v-if="portraitOf(championId)" :src="portraitOf(championId)!" :alt="nameOf(championId)" class="img-skeleton size-full scale-110 object-cover">
-        </span>
-        <span v-if="lane" class="absolute -bottom-1.5 left-1/2 flex size-5 -translate-x-1/2 items-center justify-center rounded-full bg-default ring-1 ring-default">
-          <img :src="getPositionIconUrl(lane)" alt="" class="size-3">
-        </span>
+      <ChampionArt
+        :champion-id="championId"
+        kind="tile"
+        fade="none"
+        position="50% 22%"
+        class="absolute inset-0 transition duration-300"
+        :class="tentative ? 'opacity-40 grayscale' : 'opacity-90'"
+      />
+      <span class="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/60 via-40% to-transparent" aria-hidden="true" />
+      <TierBadge v-if="tier && !tentative" :caption="false" :size="18" :tier="tier" class="absolute left-1.5 top-1.5 z-10" />
+      <span v-if="lane" class="absolute right-1.5 top-1.5 z-10 flex size-5 items-center justify-center rounded-md bg-ink-950/80 ring-1 ring-white/15">
+        <img :src="getPositionIconUrl(lane)" alt="" class="size-3.5">
       </span>
-      <span class="relative mt-1 w-full truncate text-center text-compact font-semibold text-highlighted">{{ nameOf(championId) }}</span>
-      <span v-if="tentative" class="relative stat-label text-3xs! text-muted!">{{ t('draft.card.hovering') }}</span>
+
+      <span class="relative z-10 w-full truncate text-left font-display text-xs font-bold tracking-wide text-white drop-shadow-[0_1px_2px_rgb(0_0_0/0.8)]">{{ nameOf(championId) }}</span>
+      <span v-if="tentative" class="relative z-10 flex w-full items-center gap-1 text-3xs font-semibold uppercase tracking-wider text-white/75">
+        <span class="size-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
+        {{ t('draft.card.hovering') }}
+      </span>
     </template>
 
     <template v-else>
-      <span class="mb-auto mt-auto flex size-14 items-center justify-center rounded-full border border-dashed border-default">
-        <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-6 opacity-30">
+      <span class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,transparent_0_8px,rgb(255_255_255/0.02)_8px_9px)]" aria-hidden="true" />
+      <span class="relative mb-auto mt-auto flex size-10 items-center justify-center rounded-lg border border-dashed border-default bg-default/35">
+        <img v-if="lane" :src="getPositionIconUrl(lane)" alt="" class="size-5 opacity-45">
       </span>
-      <div v-if="suggested.length" class="flex flex-col items-center gap-1">
+      <div v-if="suggested.length" class="relative z-10 flex flex-col items-center gap-1">
         <span class="stat-label text-3xs!">{{ t('draft.card.suggested') }}</span>
         <div class="flex -space-x-1">
           <template v-for="id in suggested.slice(0, 3)" :key="id">

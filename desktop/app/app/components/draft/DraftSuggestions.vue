@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DraftSuggestionItem } from '~/types/draft'
+import type { DraftCandidate, DraftSuggestionItem } from '~/types/draft'
 import type { RankedPick } from '~/utils/jev-recommend'
 import type { WeightedScore } from '~/utils/draft-weights'
 import { comfortOf, comfortText } from '~/utils/draft-comfort'
@@ -20,7 +20,7 @@ import { damageNote } from '~/utils/draft-damage'
  * hovers or locks. The bans keep the endpoint's order; the picks are
  * re-ranked by the balanced score (`useSuggestionWeights`), or by Jev once asked.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   mode: 'pick' | 'ban'
   suggestions: DraftSuggestionItem[]
   /** Bans only: what they protect (`pick`, `pool`, `none`) and who. */
@@ -32,13 +32,18 @@ const props = defineProps<{
   error: string | null
   /** Our locked allies, ourselves excluded — what a pick's damage note is read against (#1907). */
   allies: { championId: number, position: string | null }[]
+  /** Enemy champion IDs in draft, highlighted in the pick inspector's matchup lists. */
+  enemies?: number[]
+  /** Server/source candidate breakdown matching `suggestions`, for the team+enemy draft score inspector. */
+  candidates?: DraftCandidate[]
+  eloBracket?: string | null
   /** Jev's score of each pick, when Jev ranked them: the cards show it in place of the source's figure. */
   jevScores?: Map<number, RankedPick> | null
   /** Each pick's score under the player's suggestion weights, while those order the picks (not Jev). */
   weighted?: Map<number, WeightedScore> | null
   /** Under the title: where the order comes from. */
   subtitle?: string | null
-}>()
+}>(), { target: null, enemies: () => [], candidates: () => [], eloBracket: null, jevScores: null, weighted: null, subtitle: null })
 
 const myPool = defineModel<boolean>('myPool', { default: true })
 const emit = defineEmits<{ preview: [championId: number] }>()
@@ -131,6 +136,14 @@ const empty = computed(() => {
 
 /** Every suggestion, always open: the card scrolls when they outgrow it. */
 const cards = computed(() => shown.value)
+const inspectedId = ref<number | null>(null)
+const candidateMap = computed(() => new Map((props.candidates ?? []).map(c => [c.championId, c])))
+const inspected = computed(() => {
+  const index = inspectedId.value !== null ? cards.value.findIndex(item => item.championId === inspectedId.value) : -1
+  const at = index >= 0 ? index : 0
+  const item = cards.value[at] ?? null
+  return item ? { item, rank: at + 1 } : null
+})
 </script>
 
 <template>
@@ -172,35 +185,60 @@ const cards = computed(() => shown.value)
     </p>
 
     <template v-if="shown.length || others.length">
-      <!-- The card in focus is ringed by CSS (the style below), never by a hovered id held here: one would re-render every card on each hover. -->
-      <ol v-if="cards.length" class="suggestion-grid grid grid-cols-2 gap-2.5 @lg:grid-cols-3 @5xl:grid-cols-4">
-        <li v-for="(item, index) in cards" :key="item.championId" class="relative">
-          <DraftSuggestionCard
-            class="suggestion-card"
-            :champion-id="item.championId"
-            :reasons="item.reasons"
-            :thin="item.thin"
-            :position="position"
-            :entry="entryOf(item.championId, position)"
-            :rank="index + 1"
-            :jev="jevScores?.get(item.championId) ?? null"
-            :weighted="weighted?.get(item.championId) ?? null"
-            :note="notes.get(item.championId) ?? null"
-            :comfort="comforts.get(item.championId) ?? null"
+      <div class="grid items-start gap-4" :class="mode === 'pick' && cards.length ? '@3xl:grid-cols-[minmax(0,1.25fr)_minmax(21rem,1fr)]' : ''">
+        <!-- The card in focus is ringed by CSS (the style below), never by a hovered id held here: one would re-render every card on each hover. -->
+        <ol v-if="cards.length" class="suggestion-grid grid grid-cols-2 gap-2.5 @lg:grid-cols-3" :class="mode === 'ban' ? '@5xl:grid-cols-5' : ''">
+          <li
+            v-for="(item, index) in cards"
+            :key="item.championId"
+            class="relative"
+            @mouseenter="inspectedId = item.championId"
+            @focusin="inspectedId = item.championId"
           >
-            <!-- The card's click opens the build; the write is the control over its corner, a separate target. -->
-            <button
-              type="button"
-              class="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              :aria-label="t('draft.sugg.buildFor', { name: nameOf(item.championId) })"
-              @click="emit('preview', item.championId)"
-            />
-            <template #action>
-              <DraftChampionAction :champion-id="item.championId" compact />
-            </template>
-          </DraftSuggestionCard>
-        </li>
-      </ol>
+            <DraftSuggestionCard
+              class="suggestion-card"
+              :champion-id="item.championId"
+              :reasons="item.reasons"
+              :thin="item.thin"
+              :position="position"
+              :entry="entryOf(item.championId, position)"
+              :rank="index + 1"
+              :jev="jevScores?.get(item.championId) ?? null"
+              :weighted="weighted?.get(item.championId) ?? null"
+              :note="notes.get(item.championId) ?? null"
+              :comfort="comforts.get(item.championId) ?? null"
+            >
+              <!-- The card's click opens the build; the write is the control over its corner, a separate target. -->
+              <button
+                type="button"
+                class="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                :aria-label="t('draft.sugg.buildFor', { name: nameOf(item.championId) })"
+                @click="emit('preview', item.championId)"
+              />
+              <template #action>
+                <DraftChampionAction :champion-id="item.championId" compact />
+              </template>
+            </DraftSuggestionCard>
+          </li>
+        </ol>
+
+        <DraftPickInspector
+          v-if="mode === 'pick' && inspected"
+          :item="inspected.item"
+          :candidate="candidateMap.get(inspected.item.championId) ?? null"
+          :position="position"
+          :entry="entryOf(inspected.item.championId, position)"
+          :rank="inspected.rank"
+          :weighted="weighted?.get(inspected.item.championId) ?? null"
+          :jev="jevScores?.get(inspected.item.championId) ?? null"
+          :note="notes.get(inspected.item.championId) ?? null"
+          :comfort="comforts.get(inspected.item.championId) ?? null"
+          :enemies="enemies"
+          :elo-bracket="eloBracket"
+          class="@3xl:sticky @3xl:top-0"
+          @preview="emit('preview', $event)"
+        />
+      </div>
 
       <div v-if="others.length" class="flex flex-col gap-1.5">
         <span class="stat-label">{{ t('draft.sugg.notRanked') }}</span>

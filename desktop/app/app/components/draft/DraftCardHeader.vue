@@ -151,6 +151,7 @@ function chooseOpponent(championId: number) {
         <UIcon name="i-lucide-check" class="size-3.5" />{{ t('draft.autoImport.done') }}
       </span>
 
+      <slot name="panels" />
       <DraftLockButton />
     </div>
   </header>
