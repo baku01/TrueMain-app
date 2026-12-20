@@ -18,7 +18,33 @@ export const REMEMBER_BUILD: InjectionKey<() => void> = Symbol('remember-build')
  * on the same item with the same keystone (another source's cores do) — and
  * its name, two of Blitz's playstyles often sharing their most played path.
  */
-function rowOf(group: string, build: ChampionBuild): BuildOption {
+export const THIN_LANE_GAMES = 300
+/** Minimum games for a build to count as full-sample rather than low-sample. */
+export const MIN_OPTION_GAMES = 300
+const SHRINK_PRIOR_GAMES = 300
+const MIN_SHARE = 0.015
+
+function treatBuilds(builds: ChampionBuild[], laneGames: number, baselineWr: number): (ChampionBuild & { lowSample?: boolean })[] {
+  const floor = Math.max(MIN_OPTION_GAMES, Math.round(laneGames * MIN_SHARE))
+  return builds
+    .filter(build => build.games > 0)
+    .map((build) => {
+      const lowSample = build.games < floor
+      const winRate = lowSample && build.winRate !== null
+        ? (build.winRate * build.games + baselineWr * SHRINK_PRIOR_GAMES) / (build.games + SHRINK_PRIOR_GAMES)
+        : build.winRate
+      return { ...build, winRate, lowSample }
+    })
+    .sort((a, b) => {
+      const aComplete = (a.core.itemPath?.itemIds.length ?? 0) >= 3 ? 1 : 0
+      const bComplete = (b.core.itemPath?.itemIds.length ?? 0) >= 3 ? 1 : 0
+      const aReliable = a.lowSample ? 0 : 1
+      const bReliable = b.lowSample ? 0 : 1
+      return bReliable - aReliable || bComplete - aComplete || b.games - a.games
+    })
+}
+
+function rowOf(group: string, build: ChampionBuild & { lowSample?: boolean }): BuildOption {
   const path = `${build.firstItemId}-${build.primaryKeystoneId}-${(build.core.itemPath?.itemIds ?? []).join('_')}-${(build.core.boots?.itemIds ?? []).join('_')}`
   return {
     key: `${group}-${path}${build.name ? `-${build.name}` : ''}`,
@@ -28,31 +54,10 @@ function rowOf(group: string, build: ChampionBuild): BuildOption {
     buildTree: build.buildTree,
     games: build.games,
     winRate: build.winRate,
+    ...(build.lowSample ? { lowSample: true } : {}),
     name: build.name ?? null,
     ...(build.places ? { places: build.places } : {}),
   }
-}
-
-/**
- * Below this many games a lane's builds stand for too few players to be its
- * build: Buildzcrank lists no option under 342 games and falls back to the
- * champion's most common build ("Not enough games analyzed for {champion} in
- * {role}"); LoLTheory models any rate under 30. Then the champion's main
- * lane's builds are offered too, and opened first.
- */
-export const THIN_LANE_GAMES = 300
-
-/** Minimum games for a secondary/matchup build row to appear in draft instead of 2–3 game noise. */
-export const MIN_OPTION_GAMES = 30
-
-function reliableBuilds(builds: ChampionBuild[], allowFallback = true): ChampionBuild[] {
-  const enough = builds.filter(build => build.games >= MIN_OPTION_GAMES)
-  const kept = enough.length ? enough : (allowFallback ? builds.filter(build => build.games > 0).slice(0, 2) : [])
-  return [...kept].sort((a, b) => {
-    const aComplete = (a.core.itemPath?.itemIds.length ?? 0) >= 3 ? 1 : 0
-    const bComplete = (b.core.itemPath?.itemIds.length ?? 0) >= 3 ? 1 : 0
-    return bComplete - aComplete || b.games - a.games
-  })
 }
 
 /**
@@ -153,13 +158,19 @@ export function useBuildOptions(
         standard: draftBuild.source === 'standard',
       })
     }
-    const versus = versusResponse.value?.championId === championId.value && versusOpponent.value ? reliableBuilds(versusResponse.value.builds, false) : []
+    const totalLane = laneGames.value ?? 0
+    const laneBuilds = response.value?.builds ?? []
+    const baselineWr = laneBuilds[0]?.winRate ?? 0.5
+    const versus = versusResponse.value?.championId === championId.value && versusOpponent.value ? treatBuilds(versusResponse.value.builds, totalLane, baselineWr) : []
     list.push(...versus.map(build => rowOf('versus', build)))
-    list.push(...reliableBuilds(response.value?.builds ?? []).map(build => rowOf('lane', build)))
-    if (mainPosition.value && mainResponse.value?.championId === championId.value) list.push(...reliableBuilds(mainResponse.value.builds).map(build => rowOf('main', build)))
+    list.push(...treatBuilds(laneBuilds, totalLane, baselineWr).map(build => rowOf('lane', build)))
+    if (mainPosition.value && mainResponse.value?.championId === championId.value) {
+      const mainTotal = mainResponse.value.totalGames || mainResponse.value.builds.reduce((sum, b) => sum + b.games, 0)
+      list.push(...treatBuilds(mainResponse.value.builds, mainTotal, mainResponse.value.builds[0]?.winRate ?? baselineWr).map(build => rowOf('main', build)))
+    }
     // A lane Blitz answers with one document has no playstyle: its builds are the lane's own, unnamed.
-    if (styles.value?.championId === championId.value) list.push(...reliableBuilds(styles.value.builds.filter(build => build.name), false).map(build => rowOf('style', build)))
-    if (otp.value?.championId === championId.value) list.push(...reliableBuilds(otp.value.builds, false).map(build => rowOf('otp', build)))
+    if (styles.value?.championId === championId.value) list.push(...treatBuilds(styles.value.builds.filter(build => build.name), totalLane, baselineWr).map(build => rowOf('style', build)))
+    if (otp.value?.championId === championId.value) list.push(...treatBuilds(otp.value.builds, totalLane, baselineWr).map(build => rowOf('otp', build)))
     // A support's quest reward on its own, wherever a source wrote it (`rewardApart`).
     return list.map(option => ({ ...option, core: rewardApart(option.core) }))
   })

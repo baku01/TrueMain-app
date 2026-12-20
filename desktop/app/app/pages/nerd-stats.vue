@@ -180,38 +180,6 @@ const tab = computed<Tab>({
 </template>
 
 <style>
-/* A reference line on the page's charts — the player's own average — dashed, beside the solid coin flip. */
-.nerd-dash {
-  display: block;
-  height: 0;
-  border-top: 1.5px dashed var(--ui-text-muted);
-}
-
-.nerd-dash-v {
-  display: block;
-  width: 0;
-  border-left: 1.5px dashed var(--ui-text-muted);
-}
-
-/*
- * The page's two outcome colours and its diverging midpoint. A win is the
- * app's accent, a loss red, as the pro games' rows have them (`pro-win`,
- * `pro-loss`) — one step deeper than the text tones, so the pair passes the
- * colour-vision and contrast checks on both themes' panes. The midpoint is a
- * grey with no hue of its own, so "at par" reads as neither side.
- */
-.nerd {
-  --nerd-win: var(--color-data-good, var(--color-rosegold-500));
-  --nerd-loss: var(--ui-error, #ef4444);
-  --nerd-mid: var(--ui-bg-accented, #2c3038);
-}
-
-:root:not(.dark) .nerd {
-  --nerd-win: var(--color-data-good, var(--color-rosegold-600));
-  --nerd-loss: var(--ui-error, #e03131);
-  --nerd-mid: var(--ui-bg-accented, #e4e6ea);
-}
-
 .nerd-tab-enter {
   animation: tm-rise 300ms var(--tm-ease) backwards;
 }

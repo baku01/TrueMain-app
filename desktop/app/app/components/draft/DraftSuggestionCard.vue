@@ -128,7 +128,7 @@ const risk = computed(() => {
       portrait cut the face for half the roster. Lazy, the grid scrolling past the fold.
     -->
     <ChampionArt :champion-id="championId" kind="tile" loading="lazy" fade="none" position="50% 35%" class="absolute inset-0 transition duration-500 group-hover:scale-[1.04]" :class="thin && 'opacity-70'" />
-    <div class="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/55 via-40% to-transparent to-75%" />
+    <div class="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/75 via-45% to-transparent to-80%" />
 
     <!-- The score: Jev's in its ring, its breakdown on hover; else the leading reason's figure. -->
     <div class="absolute right-2 top-2 z-10">

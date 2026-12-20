@@ -15,17 +15,17 @@ provide(SERVER_FLAGS_KEY, true)
  * no update offer, and above all no phase navigation, which
  * would carry the overlay off its page.
  */
-const overlay = route.path.startsWith('/overlay/')
+const overlay = computed(() => route.path.startsWith('/overlay/'))
 
 // Followed for as long as the window lives, so a game's updates are never
 // missed while another page is open.
 useLiveGame()
 // The in-game tips are read and spoken here, the overlay only drawing them: the voice goes on with the overlay off.
-if (!overlay) useAppTipFeed()
+if (!overlay.value) useAppTipFeed()
 
 /** The `/dev/*` tools (the draft simulator) stand alone, outside the app's shell and its phase navigation. */
 const devTool = computed(() => route.path.startsWith('/dev/'))
-const standalone = computed(() => overlay || devTool.value)
+const standalone = computed(() => overlay.value || devTool.value)
 
 useHead({ title: 'TrueMain' })
 
@@ -33,7 +33,7 @@ useHead({ title: 'TrueMain' })
 // life (`useAppUpdate`) — by the app's window only, never the overlay's.
 const { start: watchForUpdates } = useAppUpdate()
 onMounted(() => {
-  if (!overlay) watchForUpdates()
+  if (!overlay.value) watchForUpdates()
 })
 
 /**
@@ -59,7 +59,7 @@ const GAME_OVER: GameflowPhase[] = ['WaitingForStats', 'PreEndOfGame', 'EndOfGam
 // Champion select brings the app to the front, as Blitz's does, unless the player turned it off (Settings).
 const { settings: autoImport } = useAutoImport()
 async function comeForward() {
-  if (overlay || !autoImport.value.focus || !insideTauri()) return
+  if (overlay.value || !autoImport.value.focus || !insideTauri()) return
   const { invoke } = await import('@tauri-apps/api/core')
   await invoke('focus_window').catch(() => {})
 }

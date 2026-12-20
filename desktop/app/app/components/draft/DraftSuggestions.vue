@@ -135,36 +135,36 @@ const cards = computed(() => shown.value)
 
 <template>
   <section class="@container flex min-w-0 flex-col gap-4">
-    <header class="flex flex-wrap items-start gap-x-6 gap-y-2">
-      <div class="min-w-0 flex-1">
+    <header class="flex flex-col gap-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div class="flex items-center gap-2">
           <h2 class="font-display text-lg font-bold tracking-tight text-highlighted">{{ mode === 'ban' ? t('draft.sugg.yourBan') : t('draft.sugg.yourPick') }}</h2>
           <span v-if="shown.length" class="rounded-full bg-accented/70 px-1.5 py-0.5 text-2xs font-semibold tabular-nums text-muted">{{ shown.length }}</span>
         </div>
-        <p class="text-xs text-muted">
-          <UTooltip v-if="targetLabel" :text="t('draft.sugg.neverAlly')"><span>{{ targetLabel }}</span></UTooltip>
-          <template v-else>{{ subtitle }}</template>
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2.5">
-        <slot name="tools" />
-        <UIcon v-if="pending" name="i-lucide-loader-circle" class="size-4 animate-spin text-dimmed" />
-        <UTooltip v-if="mode === 'pick'" :text="hasPool ? t('draft.sugg.poolTen') : t('draft.sugg.poolNeedsClient')">
-          <USwitch :model-value="myPool && hasPool" :label="t('draft.sugg.myPool')" size="sm" :disabled="!hasPool" :ui="{ label: 'stat-label' }" @update:model-value="myPool = $event" />
-        </UTooltip>
-        <div class="relative">
-          <UInput v-model="search" icon="i-lucide-search" :placeholder="t('draft.sugg.search')" size="sm" class="w-44" @keydown.escape="search = ''" />
-          <button
-            v-if="search"
-            type="button"
-            class="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-dimmed transition-colors hover:bg-accented hover:text-highlighted"
-            :aria-label="t('draft.sugg.clearSearch')"
-            @click="search = ''"
-          >
-            <UIcon name="i-lucide-x" class="size-3" />
-          </button>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <slot name="tools" />
+          <UIcon v-if="pending" name="i-lucide-loader-circle" class="size-4 animate-spin text-dimmed" />
+          <UTooltip v-if="mode === 'pick'" :text="hasPool ? t('draft.sugg.poolTen') : t('draft.sugg.poolNeedsClient')">
+            <USwitch :model-value="myPool && hasPool" :label="t('draft.sugg.myPool')" size="sm" :disabled="!hasPool" :ui="{ label: 'stat-label' }" @update:model-value="myPool = $event" />
+          </UTooltip>
+          <div class="relative">
+            <UInput v-model="search" icon="i-lucide-search" :placeholder="t('draft.sugg.search')" size="sm" class="w-44" @keydown.escape="search = ''" />
+            <button
+              v-if="search"
+              type="button"
+              class="absolute right-1.5 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-dimmed transition-colors hover:bg-accented hover:text-highlighted"
+              :aria-label="t('draft.sugg.clearSearch')"
+              @click="search = ''"
+            >
+              <UIcon name="i-lucide-x" class="size-3" />
+            </button>
+          </div>
         </div>
       </div>
+      <p v-if="targetLabel || subtitle" class="text-xs text-muted">
+        <UTooltip v-if="targetLabel" :text="t('draft.sugg.neverAlly')"><span>{{ targetLabel }}</span></UTooltip>
+        <template v-else>{{ subtitle }}</template>
+      </p>
     </header>
 
     <p v-if="stale" class="flex items-center gap-1.5 text-xs text-muted" role="status">

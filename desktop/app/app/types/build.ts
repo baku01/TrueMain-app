@@ -151,6 +151,8 @@ export interface BuildOption {
   buildTree: BuildTreeNode[]
   games: number
   winRate: number | null
+  /** True when sample size is small relative to the lane; winRate is shrunk toward lane baseline. */
+  lowSample?: boolean
   /** The draft's build fell back to the lane's standard one: the matchup was never recorded. */
   standard?: boolean
   /** The playstyle the source names the build by (`ChampionBuild.name`). */

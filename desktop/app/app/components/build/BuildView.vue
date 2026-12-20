@@ -91,7 +91,7 @@ const shown = computed(() => {
 /** Blitz's playstyles and one-tricks sit inside the variations menu in champion select so the header stays focused on the core choices. */
 const isVariation = (option: BuildOption) => option.key.startsWith('style-') || option.key.startsWith('otp-')
 const styleOptions = computed(() => options.value.filter(isVariation))
-const headerOptions = computed(() => options.value.filter(option => !isVariation(option)).slice(0, 4))
+const headerOptions = computed(() => options.value.filter(option => !isVariation(option)).slice(0, 3))
 const styleShown = computed(() => (!kitShown.value && shown.value && isVariation(shown.value) ? shown.value : null))
 // An import of the build on screen keeps it as the previous build; a kit is the player's own already.
 provide(REMEMBER_BUILD, () => {
@@ -225,8 +225,11 @@ const emptyMessage = computed(() => t('build.view.none'))
               <GameTooltipItemIcon :item="items[option.firstItemId] ?? null" :width="20" :height="20" class="rounded" />
               <span class="min-w-0 flex-1 truncate font-semibold">{{ option.name }}</span>
               <span v-if="option.key.startsWith('otp-')" class="rounded bg-primary/10 px-1 py-px text-3xs font-semibold text-primary">OTP</span>
+              <span v-if="option.lowSample" class="rounded bg-accented/70 px-1 py-px text-3xs font-medium text-muted">{{ t('build.lowSample') }}</span>
               <span class="tabular-nums text-muted">{{ option.games.toLocaleString() }}</span>
-              <span v-if="option.winRate !== null" class="w-12 text-right font-semibold tabular-nums" :class="winRateTone(option.winRate)">{{ formatPercentage(option.winRate, 1) }}</span>
+              <span v-if="option.winRate !== null" class="w-12 text-right font-semibold tabular-nums" :class="option.lowSample ? 'text-muted' : winRateTone(option.winRate)">
+                <span v-if="option.lowSample" class="mr-0.5 font-normal text-dimmed">~</span>{{ formatPercentage(option.winRate, 1) }}
+              </span>
             </button>
           </div>
         </template>
@@ -247,10 +250,15 @@ const emptyMessage = computed(() => t('build.view.none'))
           </div>
         </template>
       </UPopover>
-      <div v-if="shown && !kitShown" class="ml-auto flex gap-6 text-right">
-        <div v-if="shown.winRate !== null">
-          <p class="text-lg font-bold leading-tight tabular-nums" :class="winRateTone(shown.winRate)">{{ formatPercentage(shown.winRate, 1) }}</p>
-          <p class="text-mini text-muted">{{ t('build.compact.gameWinRate') }}</p>
+      <div v-if="shown && !kitShown" class="ml-auto flex items-baseline gap-5 text-right">
+        <div v-if="shown.winRate !== null" :title="shown.lowSample ? t('build.lowSampleHint') : undefined">
+          <p class="text-lg font-bold leading-tight tabular-nums" :class="shown.lowSample ? 'text-muted' : winRateTone(shown.winRate)">
+            <span v-if="shown.lowSample" class="mr-0.5 text-xs font-normal text-dimmed">~</span>{{ formatPercentage(shown.winRate, 1) }}
+          </p>
+          <p class="text-mini text-muted">
+            {{ t('build.compact.gameWinRate') }}
+            <span v-if="shown.lowSample" class="ml-1 rounded bg-accented/70 px-1 py-px text-3xs font-medium text-muted">{{ t('build.lowSample') }}</span>
+          </p>
         </div>
         <div v-if="draft?.build?.lane?.winRate != null">
           <p class="text-lg font-bold leading-tight tabular-nums" :class="winRateTone(draft.build.lane.winRate)">{{ formatPercentage(draft.build.lane.winRate, 1) }}</p>
@@ -295,13 +303,13 @@ const emptyMessage = computed(() => t('build.view.none'))
     </div>
   </div>
 
-  <div v-else class="surface relative grid h-full min-h-0 grid-cols-1 overflow-hidden rounded-xl lg:grid-cols-[18rem_minmax(0,1fr)]">
+  <div v-else class="surface relative grid h-full min-h-0 grid-cols-1 overflow-hidden rounded-xl md:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[18rem_minmax(0,1fr)]">
     <!-- The thin bar that says a newer draft is being asked for, without hiding the answer on screen. -->
     <div v-if="draft?.pending && shown" class="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden">
       <div class="h-full w-1/3 animate-[tm-scan_1.1s_ease-in-out_infinite] bg-gradient-to-r from-transparent via-primary to-transparent" />
     </div>
 
-    <aside class="flex min-h-0 flex-col border-r border-default bg-muted/50">
+    <aside class="flex min-h-0 flex-col border-default bg-muted/50 max-md:max-h-52 max-md:border-b md:border-r">
       <div class="border-b border-default px-3 py-2.5">
         <slot name="header" />
       </div>

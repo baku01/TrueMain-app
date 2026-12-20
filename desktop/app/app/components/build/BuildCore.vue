@@ -68,13 +68,13 @@ withDefaults(defineProps<{
 
 <template>
   <div v-if="compact" class="@container flex flex-1 flex-col">
-    <div class="grid flex-1 gap-4 @3xl:grid-cols-2">
+    <div class="surface grid flex-1 divide-y divide-default overflow-hidden rounded-xl @xl:grid-cols-2 @xl:divide-x @xl:divide-y-0">
       <!-- The runes, whole. -->
-      <div class="surface flex flex-col rounded-xl p-4">
-        <div class="mb-3 flex items-center gap-3">
+      <div class="flex flex-col p-4">
+        <div class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h3 class="text-sm font-semibold text-highlighted">{{ t('build.compact.runes') }}</h3>
-          <span v-if="runePage && runePage.games > 0" class="text-xs text-muted">{{ formatPercentage(runePage.winRate, 1) }} · {{ t('build.skillGrid.games', { games: formatCount(runePage.games) }) }}</span>
-          <BuildRuneImport v-if="runePage && runeTree && championName !== null" :page="runePage" :champion="championName" :closed-hint="t('app.status.clientOff')" labeled class="ml-auto" />
+          <span v-if="runePage && runePage.games > 0" class="whitespace-nowrap text-xs tabular-nums text-muted">{{ formatPercentage(runePage.winRate, 1) }} · {{ t('build.skillGrid.games', { games: formatCount(runePage.games) }) }}</span>
+          <BuildRuneImport v-if="runePage && runeTree && championName !== null" :page="runePage" :champion="championName" :closed-hint="t('app.status.clientOff')" labeled class="ml-auto shrink-0" />
         </div>
         <div ref="runesBox" class="flex w-full flex-1 items-center justify-center overflow-hidden">
           <ChampionCoreRunes v-if="runePage && runeTree" :page="runePage" :tree="runeTree" :size="runeSize" :keystone-size="Math.round(runeSize * 1.3)" />
@@ -83,7 +83,7 @@ withDefaults(defineProps<{
       </div>
 
       <!-- Spells and the build, top to bottom, each one row. -->
-      <div class="surface flex flex-col gap-4 rounded-xl p-4">
+      <div class="flex flex-col gap-4 p-4">
         <div class="flex items-center gap-3">
           <h3 class="text-sm font-semibold text-highlighted">{{ t('build.compact.spellsBuilds') }}</h3>
           <span class="ml-auto"><slot name="itemImport" /></span>

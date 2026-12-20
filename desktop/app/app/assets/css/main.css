@@ -53,33 +53,34 @@ body {
  * every use (the site, which shares the layer, keeps its own).
  */
 :root {
-  /* Invade-inspired primary accent: crisp periwinkle-indigo. */
-  --color-rosegold-50: #f2f1ff;
-  --color-rosegold-100: #e5e3ff;
-  --color-rosegold-200: #cdcaff;
-  --color-rosegold-300: #a6a0ff;
-  --color-rosegold-400: #7c74ff;
-  --color-rosegold-500: #6c63ff;
-  --color-rosegold-600: #594ee6;
-  --color-rosegold-700: #493ec2;
-  --color-rosegold-800: #3c349c;
-  --color-rosegold-900: #332d7d;
-  --color-rosegold-950: #1e1a4d;
-  /* Neutrals: deep obsidian-slate ramp for crisp contrast without muddy warmth. */
-  --color-ink-50: #f5f5f8;
-  --color-ink-100: #eae9f0;
-  --color-ink-200: #d5d3e0;
-  --color-ink-300: #b2b0c2;
-  --color-ink-400: #8e8b9e;
-  --color-ink-500: #6a677a;
-  --color-ink-600: #4d4a5c;
-  --color-ink-700: #343242;
-  --color-ink-800: #211f2d;
-  --color-ink-900: #13111c;
-  --color-ink-950: #0b0a10;
-  --color-data-good: #7c74ff;
-  --color-data-good-dim: #7974a8;
-  --color-tier-s: #7c74ff;
+  /* Accent: a clear, slightly cool blue. */
+  --color-rosegold-50: #eef7ff;
+  --color-rosegold-100: #d9edff;
+  --color-rosegold-200: #b9dcff;
+  --color-rosegold-300: #86c2ff;
+  --color-rosegold-400: #52a8ff;
+  --color-rosegold-500: #2b8cf5;
+  --color-rosegold-600: #1a6fd6;
+  --color-rosegold-700: #1659ad;
+  --color-rosegold-800: #174a8a;
+  --color-rosegold-900: #173f70;
+  --color-rosegold-950: #0f2646;
+  /* Neutrals: the charcoal leans navy, so every grey of the app — text, borders, wells — is tinted the same way. */
+  --color-ink-50: #f4f7fb;
+  --color-ink-100: #e8edf5;
+  --color-ink-200: #d1d9e6;
+  --color-ink-300: #aeb9cc;
+  --color-ink-400: #8693ab;
+  --color-ink-500: #61708a;
+  --color-ink-600: #45536b;
+  --color-ink-700: #2d3a4f;
+  --color-ink-800: #1c2535;
+  --color-ink-900: #111827;
+  --color-ink-950: #080c14;
+/* The data axis and the top tier were the same rose; they follow the accent. */
+  --color-data-good: #52a8ff;
+  --color-data-good-dim: #7f9cc4;
+  --color-tier-s: #52a8ff;
   /*
    * Riot's rank colours, one palette for the app (`utils/rank-colors.ts`): the
    * dashboard's ladder and seasons, the analytics trend. Off-palette on
@@ -149,16 +150,16 @@ body {
 :root,
 :root.dark {
   color-scheme: dark;
-  --ui-bg: #0b0a10;
-  --ui-bg-muted: #100f18;
-  --ui-bg-elevated: #14131e;
-  --ui-bg-accented: #1d1b2b;
-  --ui-bg-surface: color-mix(in oklch, #13111c 80%, transparent);
-  --ui-border: rgb(255 255 255 / 0.08);
-  --ui-border-accented: rgb(255 255 255 / 0.14);
-  --tm-pane: #13111c;
-  --ui-text-dimmed: #8e8b9e;
-  --color-ally: #52a8ff;
+  --ui-bg: #080c14;
+  --ui-bg-muted: #0d121c;
+  --ui-bg-elevated: #131a27;
+  --ui-bg-accented: #1b2434;
+  --ui-bg-surface: color-mix(in oklch, #0d121c 70%, transparent);
+  --ui-border: #1c2535;
+  --ui-border-accented: #2d3a4f;
+  --tm-pane: #101827;
+  --ui-text-dimmed: #7c8ba5;
+  --color-ally: #6a88ff;
 }
 
 /* The banners over champion art (the shared `PageHero`) lose their hairline too: the art is their edge. */
@@ -730,11 +731,11 @@ a[href] {
  * blocks drawn without `surface` too (the rune trees).
  */
 :root.dark {
-  --tm-pane-2: #181624;
+  --tm-pane-2: #141d2d;
 }
 :root.dark .surface {
   background-color: var(--tm-pane);
-  border-color: rgb(255 255 255 / 0.07);
+  border-color: rgb(255 255 255 / 0.06);
   box-shadow: none;
 }
 :root.dark .surface .surface {
@@ -768,29 +769,29 @@ a[href] {
 :root:not(.dark) .on-art {
   color-scheme: dark;
   --ui-text-highlighted: #ffffff;
-  --ui-text: #eae9f0;
-  --ui-text-toned: #d5d3e0;
-  --ui-text-muted: #b2b0c2;
-  --ui-text-dimmed: #8e8b9e;
-  --ui-bg: #0b0a10;
-  --ui-bg-muted: #100f18;
-  --ui-bg-elevated: #14131e;
-  --ui-bg-accented: #1d1b2b;
-  --ui-bg-surface: color-mix(in oklch, #13111c 80%, transparent);
-  --ui-border: rgb(255 255 255 / 0.08);
-  --ui-border-accented: rgb(255 255 255 / 0.14);
-  --tm-pane: #13111c;
-  --tm-pane-2: #181624;
+  --ui-text: #e8eef9;
+  --ui-text-toned: #d1d9e6;
+  --ui-text-muted: #aeb9cc;
+  --ui-text-dimmed: #8693ab;
+  --ui-bg: #080c14;
+  --ui-bg-muted: #0d121c;
+  --ui-bg-elevated: #131a27;
+  --ui-bg-accented: #1b2434;
+  --ui-bg-surface: color-mix(in oklch, #0d121c 70%, transparent);
+  --ui-border: #1c2535;
+  --ui-border-accented: #2d3a4f;
+  --tm-pane: #101827;
+  --tm-pane-2: #141d2d;
   --ui-primary: var(--ui-color-primary-400);
   --color-gold: #d9b676;
   --shadow-key: inset 0 1px 0 0 rgb(255 255 255 / 0.05), inset 0 -1px 0 0 rgb(0 0 0 / 0.2);
   --skeleton-fill: var(--color-ink-700);
-  --color-data-good: #7c74ff;
-  --color-data-good-dim: #7974a8;
-  --color-data-mid: #8e8b9e;
-  --color-data-bad-dim: #78748a;
-  --color-data-bad: #6a677a;
-  --color-tier-s: #7c74ff;
+  --color-data-good: #52a8ff;
+  --color-data-good-dim: #7f9cc4;
+  --color-data-mid: #8693ab;
+  --color-data-bad-dim: #7b8499;
+  --color-data-bad: #61708a;
+  --color-tier-s: #52a8ff;
   --color-tier-a: #e2b95c;
   --color-tier-b: #b9c2cd;
   --color-tier-c: #b3763f;
@@ -798,7 +799,7 @@ a[href] {
   --color-stat-mr: #54e6ff;
   --color-stat-ad: #f19425;
   --color-stat-true: #f5f5f5;
-  --color-ally: #52a8ff;
+  --color-ally: #6a88ff;
   --color-enemy: #ff4d5e;
 }
 
@@ -825,7 +826,7 @@ a[href] {
 /* The pane: a faint lit top over the window's fill, and a crisp hairline inside its rounded edge for contrast on both bright and dark scenes. */
 @utility overlay-pane {
   border-radius: 0.75rem;
-  background: rgb(14 13 21 / 0.90);
+  background: rgb(8 12 20 / 0.90);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.10);
 }
 
@@ -908,6 +909,31 @@ a[href] {
 @utility pro-loss {
   border-left-color: var(--ui-error);
   background: linear-gradient(to right, color-mix(in oklch, var(--ui-error) 14%, transparent), color-mix(in oklch, var(--ui-error) 4%, transparent) 60%);
+}
+
+/* Shared outcome tokens and dashed reference lines for DashboardInsights and Nerd Stats. */
+.nerd-dash {
+  display: block;
+  height: 0;
+  border-top: 1.5px dashed var(--ui-text-muted);
+}
+
+.nerd-dash-v {
+  display: block;
+  width: 0;
+  border-left: 1.5px dashed var(--ui-text-muted);
+}
+
+.nerd {
+  --nerd-win: var(--color-data-good, var(--color-rosegold-500));
+  --nerd-loss: var(--ui-error, #ef4444);
+  --nerd-mid: var(--ui-bg-accented, #2c3038);
+}
+
+:root:not(.dark) .nerd {
+  --nerd-win: var(--color-data-good, var(--color-rosegold-600));
+  --nerd-loss: var(--ui-error, #e03131);
+  --nerd-mid: var(--ui-bg-accented, #e4e6ea);
 }
 
 /*

@@ -227,7 +227,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
     </div>
       <DraftTopStrip :ally-bans="draft.allyBans" :enemy-bans="draft.enemyBans" :seconds-left="draft.secondsLeft" :label="turnLabel ?? label ?? t('draft.screen.title')" />
 
-    <div class="grid min-h-0 flex-1 grid-cols-[minmax(12rem,19%)_minmax(0,1fr)_minmax(12rem,19%)] gap-3">
+    <div class="grid min-h-0 flex-1 grid-cols-[minmax(13.5rem,17.5rem)_minmax(0,1fr)_minmax(13.5rem,17.5rem)] gap-3">
       <aside class="flex min-h-0 flex-col gap-3">
         <DraftTeamColumn
           team="ally"
@@ -240,7 +240,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
           :damage-picks="allyDamagePicks"
           @view="view('ally', $event)"
         />
-        <DraftSideLists class="min-h-0 flex-1" :groups="ALLY_SIDE_GROUPS" :position="draft.myPosition" :opponent-id="duel.opponentId" :opponent-counters="NO_COUNTERS" :jev-readings="null" @preview="previewed = $event" />
+        <DraftSideLists class="min-h-0 flex-1" :groups="ALLY_SIDE_GROUPS" :default-open="false" :position="draft.myPosition" :opponent-id="duel.opponentId" :opponent-counters="NO_COUNTERS" :jev-readings="null" @preview="previewed = $event" />
       </aside>
 
       <!-- The card the draft is for, as Blitz tabs it: suggestions while our pick or ban is open, the build once there is one. -->
@@ -346,6 +346,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
         <DraftSideLists
           class="min-h-0 flex-1"
           :groups="ENEMY_SIDE_GROUPS"
+          :default-open="false"
           :position="draft.myPosition"
           :opponent-id="duel.opponentId"
           :opponent-counters="opponentCounters"

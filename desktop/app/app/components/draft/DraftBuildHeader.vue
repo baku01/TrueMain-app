@@ -21,8 +21,9 @@ const { t } = useT()
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="flex items-center gap-2.5">
-      <ChampionPortrait :champion-id="championId" size="sm" class="size-10! rounded-lg!" />
+    <div class="flex items-center gap-2">
+      <UButton v-if="canGoBack" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-left" :aria-label="t('draft.build.back')" @click="emit('back')" />
+      <ChampionPortrait :champion-id="championId" size="sm" class="size-9! rounded-lg!" />
       <p class="min-w-0 truncate text-sm font-semibold text-highlighted">{{ nameOf(championId) }}</p>
       <img
         v-if="isChampionPosition(position)"
@@ -31,8 +32,6 @@ const { t } = useT()
         :title="positionLabel(position, { short: true })"
         class="size-4 shrink-0"
       >
-      <span class="flex-1" />
-      <UButton v-if="canGoBack" size="xs" color="neutral" variant="ghost" icon="i-lucide-arrow-left" :aria-label="t('draft.build.back')" @click="emit('back')" />
     </div>
   </div>
 </template>

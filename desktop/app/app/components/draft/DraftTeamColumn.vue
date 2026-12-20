@@ -53,10 +53,16 @@ const damageSummary = computed(() => {
       class="flex flex-col gap-1.5 px-0.5 pb-1 [--dmg-ad:var(--color-stat-ad)] [--dmg-ap:var(--color-stat-mr)] [--dmg-true:var(--color-stat-true)]"
       :class="team === 'enemy' && 'items-end text-right'"
     >
-      <div class="flex w-full items-baseline gap-2" :class="team === 'enemy' && 'flex-row-reverse'">
-        <span class="font-display text-mini font-bold uppercase tracking-[0.18em]" :class="team === 'ally' ? 'text-ally' : 'text-enemy'">{{ team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs') }}</span>
-        <span v-if="split" class="ml-auto text-2xs font-semibold tabular-nums text-muted" :class="team === 'enemy' && 'ml-0 mr-auto'" :title="damageSummary">
-          <span class="text-(--dmg-ad)">{{ percent(split.physicalShare) }} {{ t('draft.damage.unitAd') }}</span> · <span class="text-(--dmg-ap)">{{ percent(split.magicShare) }} {{ t('draft.damage.unitAp') }}</span><template v-if="split.trueShare >= 0.08"> · <span class="text-(--dmg-true)">{{ percent(split.trueShare) }} {{ t('draft.damage.unitTrue') }}</span></template>
+      <div class="flex w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5" :class="team === 'enemy' && 'flex-row-reverse'">
+        <span class="whitespace-nowrap font-display text-mini font-bold uppercase tracking-[0.16em]" :class="team === 'ally' ? 'text-ally' : 'text-enemy'">{{ team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs') }}</span>
+        <span v-if="split" class="flex flex-wrap items-center gap-x-1 whitespace-nowrap text-2xs font-semibold tabular-nums text-muted" :title="damageSummary">
+          <span class="text-(--dmg-ad)">{{ percent(split.physicalShare) }} {{ t('draft.damage.unitAd') }}</span>
+          <span aria-hidden="true">·</span>
+          <span class="text-(--dmg-ap)">{{ percent(split.magicShare) }} {{ t('draft.damage.unitAp') }}</span>
+          <template v-if="split.trueShare >= 0.08">
+            <span aria-hidden="true">·</span>
+            <span class="text-(--dmg-true)">{{ percent(split.trueShare) }} {{ t('draft.damage.unitTrue') }}</span>
+          </template>
         </span>
       </div>
       <div v-if="split" class="flex h-1.5 w-full overflow-hidden rounded-full bg-accented/40" :class="team === 'enemy' && 'flex-row-reverse'" :title="damageSummary">

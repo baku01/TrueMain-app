@@ -23,7 +23,7 @@ const report = computed(() => (rows.value.length >= MIN_GAMES ? analyse(rows.val
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="nerd space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-base font-semibold text-highlighted">{{ t('nerd.coach.title') }}</h2>

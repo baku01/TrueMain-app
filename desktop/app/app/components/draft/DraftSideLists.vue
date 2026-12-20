@@ -14,7 +14,7 @@ import { positionLabel } from '#common/utils/positions'
  * click opens that champion's build; its control hovers (or bans) it in the
  * client. Each group scrolls on its own rather than stretch the screen.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   position: string
   opponentId: number | null
   /** Who beats our lane opponent on our lane, best first. */
@@ -23,7 +23,9 @@ const props = defineProps<{
   jevReadings: EnemyReading[] | null
   /** Which groups this column shows. */
   groups: ('favorites' | 'counters' | 'tiers' | 'jev')[]
-}>()
+  /** Whether side drawers start expanded; collapsed in Draft keeps the 5v5 view uncluttered. */
+  defaultOpen?: boolean
+}>(), { defaultOpen: true })
 const emit = defineEmits<{ preview: [championId: number] }>()
 const { t } = useT()
 const { nameOf } = useChampionStatics()
@@ -55,7 +57,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
 <template>
   <div class="flex min-h-0 min-w-0 flex-col gap-2.5 overflow-y-auto">
     <!-- The player's favourites still to be had. -->
-    <details v-if="groups.includes('favorites')" open class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
+    <details v-if="groups.includes('favorites')" :open="defaultOpen" class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
       <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-highlighted [&::-webkit-details-marker]:hidden">
         <UIcon name="i-lucide-star" class="size-4 text-primary" />
         <span class="truncate">{{ shownKind === 'ban' ? t('draft.side.favoriteBans') : t('draft.side.favoritePicks') }}</span>
@@ -80,7 +82,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
     </details>
 
     <!-- Who beats our lane opponent. -->
-    <details v-if="groups.includes('counters') && opponentId !== null && opponentCounters.length" open class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
+    <details v-if="groups.includes('counters') && opponentId !== null && opponentCounters.length" :open="defaultOpen" class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
       <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-data-good [&::-webkit-details-marker]:hidden">
         <ChampionPortrait :champion-id="opponentId" size="sm" class="size-5! rounded!" />
         <span class="truncate">{{ t('draft.side.counters', { name: nameOf(opponentId) }) }}</span>
@@ -93,7 +95,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
             <ChampionPortrait :champion-id="counter.championId" size="sm" class="size-7! rounded-md!" />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-xs font-semibold text-highlighted">{{ nameOf(counter.championId) }}</span>
-              <span class="text-2xs text-dimmed">{{ t('draft.side.games', { games: formatCount(counter.games) }) }}</span>
+              <span class="whitespace-nowrap text-2xs text-dimmed">{{ t('draft.side.games', { games: formatCount(counter.games) }) }}</span>
             </span>
             <span class="w-11 text-right text-xs font-semibold tabular-nums text-data-good">{{ formatPercentage(counter.winRate) }}</span>
           </button>
@@ -103,7 +105,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
     </details>
 
     <!-- The lane's tier list. -->
-    <details v-if="groups.includes('tiers') && tierList.length" open class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
+    <details v-if="groups.includes('tiers') && tierList.length" :open="defaultOpen" class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
       <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-highlighted [&::-webkit-details-marker]:hidden">
         <img :src="getPositionIconUrl(position)" alt="" class="size-4">
         <span class="truncate">{{ t('draft.side.tierList', { lane: positionLabel(position, { short: true }) ?? '' }) }}</span>
@@ -135,7 +137,7 @@ const standout = (reading: EnemyReading) => FACTS.filter(fact => reading.read[fa
     </details>
 
     <!-- The enemies as Jev read their kits. -->
-    <details v-if="groups.includes('jev') && jevReadings?.length" open class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
+    <details v-if="groups.includes('jev') && jevReadings?.length" :open="defaultOpen" class="group/sec rounded-lg bg-accented/20 ring-1 ring-inset ring-white/[0.05]">
       <summary class="flex cursor-pointer list-none items-center gap-2 px-2.5 py-2 text-xs font-semibold text-data-bad [&::-webkit-details-marker]:hidden">
         <UIcon name="i-tabler-chess-knight" class="size-4 text-primary" />
         <span class="truncate">{{ t('draft.side.jevEnemies') }}</span>
