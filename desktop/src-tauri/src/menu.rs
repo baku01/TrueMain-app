@@ -57,29 +57,22 @@ type Page = (
 /// The Go menu: each page of the side rail in its order (`app/app/utils/nav.ts`,
 /// which `app/tests/nav.test.ts` holds this list to), its accelerator, and the
 /// label it takes. The first nine take ⌘1…⌘9.
-const PAGES: [Page; 18] = [
+const PAGES: [Page; 11] = [
     ("/draft", Some("CmdOrCtrl+1"), |l| l.champ_select),
     ("/game", Some("CmdOrCtrl+2"), |l| l.game),
     ("/overlay", Some("CmdOrCtrl+3"), |l| l.overlay),
     ("/", Some("CmdOrCtrl+4"), |l| l.dashboard),
-    ("/nerd-stats", Some("CmdOrCtrl+5"), |l| l.my_stats),
-    ("/favorites", Some("CmdOrCtrl+6"), |l| l.favorites),
-    ("/kits", Some("CmdOrCtrl+7"), |l| l.kits),
-    ("/champions", Some("CmdOrCtrl+8"), |l| l.champions),
-    ("/tierlist", Some("CmdOrCtrl+9"), |l| l.tierlist),
-    ("/matchup", None, |l| l.matchup),
-    ("/jev", None, |l| l.jev),
-    ("/analytics", None, |l| l.analytics),
-    ("/stats", None, |l| l.champion_stats),
-    ("/classes", None, |l| l.classes),
-    ("/probuild", None, |l| l.probuild),
-    ("/guides", None, |l| l.guides),
+    ("/favorites", Some("CmdOrCtrl+5"), |l| l.favorites),
+    ("/kits", Some("CmdOrCtrl+6"), |l| l.kits),
+    ("/champions", Some("CmdOrCtrl+7"), |l| l.champions),
+    ("/tierlist", Some("CmdOrCtrl+8"), |l| l.tierlist),
+    ("/jev", Some("CmdOrCtrl+9"), |l| l.jev),
     ("/items", None, |l| l.items),
     ("/patchnotes", None, |l| l.patchnotes),
 ];
 /// Where the Go menu draws a line: between the rail's sections — live, the
-/// player's own, champions, builds and guides, the library.
-const PAGE_BREAKS: [usize; 4] = [3, 7, 14, 16];
+/// player's own, champions, the library.
+const PAGE_BREAKS: [usize; 3] = [3, 6, 9];
 /// The page the tray's "Champ Select" opens.
 const CHAMP_SELECT_ROUTE: &str = "/draft";
 
@@ -114,16 +107,9 @@ struct Labels {
     help: &'static str,
     website: &'static str,
     dashboard: &'static str,
-    my_stats: &'static str,
     champions: &'static str,
     tierlist: &'static str,
-    analytics: &'static str,
-    champion_stats: &'static str,
-    classes: &'static str,
-    matchup: &'static str,
     jev: &'static str,
-    probuild: &'static str,
-    guides: &'static str,
     items: &'static str,
     patchnotes: &'static str,
     champ_select: &'static str,
@@ -163,16 +149,9 @@ const ENGLISH: Labels = Labels {
     help: "Help",
     website: "TrueMain Website",
     dashboard: "Dashboard",
-    my_stats: "My Stats",
     champions: "Champion List",
     tierlist: "Tier List",
-    analytics: "Analysis",
-    champion_stats: "Champion Stats",
-    classes: "Classes",
-    matchup: "Matchup",
     jev: "Matchup · Jev",
-    probuild: "Pro Builds",
-    guides: "Guides",
     items: "Items & Runes",
     patchnotes: "Patch Notes",
     champ_select: "Champ Select",
@@ -212,16 +191,9 @@ const PORTUGUESE: Labels = Labels {
     help: "Ajuda",
     website: "Site do TrueMain",
     dashboard: "Painel",
-    my_stats: "Minhas estatísticas",
     champions: "Lista de campeões",
     tierlist: "Tier list",
-    analytics: "Análise",
-    champion_stats: "Estatísticas de campeões",
-    classes: "Classes",
-    matchup: "Confronto",
     jev: "Confronto · Jev",
-    probuild: "Builds de pros",
-    guides: "Guias",
     items: "Itens e runas",
     patchnotes: "Notas da atualização",
     champ_select: "Seleção de campeões",

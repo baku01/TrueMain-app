@@ -32,22 +32,13 @@ export const NAV_GROUPS: NavGroup[] = [
   ] },
   { label: 'nav.group.you', entries: [
     { to: '/', icon: 'i-tabler-home', label: 'nav.dashboard' },
-    { to: '/nerd-stats', icon: 'i-tabler-math-function', label: 'nav.nerdStats' },
     { to: '/favorites', icon: 'i-tabler-star', label: 'nav.favorites' },
     { to: '/kits', icon: 'i-tabler-backpack', label: 'nav.kits' },
   ] },
   { label: 'nav.group.champions', entries: [
     { to: '/champions', icon: 'i-tabler-swords', label: 'nav.champions' },
     { to: '/tierlist', icon: 'i-tabler-chart-bar', label: 'nav.tierlist' },
-    { to: '/matchup', icon: 'i-tabler-scale', label: 'nav.matchup' },
     { to: '/jev', icon: 'i-tabler-chess-knight', label: 'nav.jev' },
-    { to: '/analytics', icon: 'i-tabler-chart-line', label: 'nav.analytics' },
-    { to: '/stats', icon: 'i-tabler-chart-dots', label: 'nav.stats' },
-    { to: '/classes', icon: 'i-tabler-hierarchy-2', label: 'nav.classes' },
-  ] },
-  { label: 'nav.group.builds', entries: [
-    { to: '/probuild', icon: 'i-tabler-trophy', label: 'nav.probuild' },
-    { to: '/guides', icon: 'i-tabler-book', label: 'nav.guides' },
   ] },
   { label: 'nav.group.library', entries: [
     { to: '/items', icon: 'i-tabler-flask', label: 'nav.items' },

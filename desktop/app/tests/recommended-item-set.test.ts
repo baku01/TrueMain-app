@@ -102,11 +102,11 @@ describe('place blocks', () => {
     expect(set!.blocks[5]!.items.map(entry => entry.id)).toEqual(['3031', '3036', '3033', '3072'])
   })
 
-  it('keeps a set within the 16 blocks a set carries, the last places giving way', () => {
+  it('keeps a set within the 8 blocks a clean shop carries, the last places giving way', () => {
     const many = Array.from({ length: 20 }, (_, index) => ({ place: index + 1, items: [3032, 6672] }))
     const [set] = recommendedSets({ ...ashe, places: many }, [], 'Ashe', titles, known, null)
-    expect(set!.blocks).toHaveLength(16)
-    expect(set!.blocks.at(-1)!.type).toBe('Item 12 — opções')
+    expect(set!.blocks).toHaveLength(8)
+    expect(set!.blocks.at(-1)!.type).toBe('Item 4 — opções')
   })
 
   it('reads the lane\'s measures for a build that brings no places, never for a kit\'s', () => {

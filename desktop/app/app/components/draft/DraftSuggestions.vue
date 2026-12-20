@@ -230,6 +230,6 @@ const cards = computed(() => shown.value)
  */
 .suggestion-grid > li:is(:hover, :focus-within) > .suggestion-card,
 .suggestion-grid:not(:hover, :focus-within) > li:first-child > .suggestion-card {
-  box-shadow: 0 0 0 2px var(--ui-primary), 0 12px 40px -16px var(--ui-primary);
+  box-shadow: 0 0 0 1.5px var(--ui-primary);
 }
 </style>

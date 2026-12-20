@@ -64,7 +64,9 @@ const rows = computed<ProRow[] | null>(() => {
       option: proBuildOption(match),
     })
   }
-  return [...byPlayer.values()].slice(0, 12)
+  const list = [...byPlayer.values()]
+  const complete = list.filter(row => (row.option.core.itemPath?.itemIds.length ?? 0) >= 2)
+  return (complete.length ? complete : list).slice(0, 10)
 })
 </script>
 

@@ -42,6 +42,19 @@ function rowOf(group: string, build: ChampionBuild): BuildOption {
  */
 export const THIN_LANE_GAMES = 300
 
+/** Minimum games for a secondary/matchup build row to appear in draft instead of 2–3 game noise. */
+export const MIN_OPTION_GAMES = 30
+
+function reliableBuilds(builds: ChampionBuild[], allowFallback = true): ChampionBuild[] {
+  const enough = builds.filter(build => build.games >= MIN_OPTION_GAMES)
+  const kept = enough.length ? enough : (allowFallback ? builds.filter(build => build.games > 0).slice(0, 2) : [])
+  return [...kept].sort((a, b) => {
+    const aComplete = (a.core.itemPath?.itemIds.length ?? 0) >= 3 ? 1 : 0
+    const bComplete = (b.core.itemPath?.itemIds.length ?? 0) >= 3 ? 1 : 0
+    return bComplete - aComplete || b.games - a.games
+  })
+}
+
 /**
  * Builds of the lane read from Blitz alone — what only it measures: the
  * one-tricks' (`readBlitzOtpBuilds`), the playstyles' (`readBlitzBuild`), the
@@ -140,13 +153,13 @@ export function useBuildOptions(
         standard: draftBuild.source === 'standard',
       })
     }
-    const versus = versusResponse.value?.championId === championId.value && versusOpponent.value ? versusResponse.value.builds : []
-    list.push(...versus.filter(build => build.games > 0).map(build => rowOf('versus', build)))
-    list.push(...(response.value?.builds ?? []).map(build => rowOf('lane', build)))
-    if (mainPosition.value && mainResponse.value?.championId === championId.value) list.push(...mainResponse.value.builds.map(build => rowOf('main', build)))
+    const versus = versusResponse.value?.championId === championId.value && versusOpponent.value ? reliableBuilds(versusResponse.value.builds, false) : []
+    list.push(...versus.map(build => rowOf('versus', build)))
+    list.push(...reliableBuilds(response.value?.builds ?? []).map(build => rowOf('lane', build)))
+    if (mainPosition.value && mainResponse.value?.championId === championId.value) list.push(...reliableBuilds(mainResponse.value.builds).map(build => rowOf('main', build)))
     // A lane Blitz answers with one document has no playstyle: its builds are the lane's own, unnamed.
-    if (styles.value?.championId === championId.value) list.push(...styles.value.builds.filter(build => build.name).map(build => rowOf('style', build)))
-    if (otp.value?.championId === championId.value) list.push(...otp.value.builds.map(build => rowOf('otp', build)))
+    if (styles.value?.championId === championId.value) list.push(...reliableBuilds(styles.value.builds.filter(build => build.name), false).map(build => rowOf('style', build)))
+    if (otp.value?.championId === championId.value) list.push(...reliableBuilds(otp.value.builds, false).map(build => rowOf('otp', build)))
     // A support's quest reward on its own, wherever a source wrote it (`rewardApart`).
     return list.map(option => ({ ...option, core: rewardApart(option.core) }))
   })

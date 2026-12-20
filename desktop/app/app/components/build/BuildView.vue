@@ -17,22 +17,9 @@ import { REMEMBER_BUILD, useBuildOptions, usePlaystylePreset } from '~/composabl
 import { useJevRowFits } from '~/composables/useJevRowFits'
 
 /**
- * A champion's build, laid out the way the reference client does after a pick
- * — the builds to choose from and the champion's true mains down the left, the
- * build itself on the right — the core (`BuildCore`, the site's icons and
- * rune block laid out for the pane) over the site's build tree.
- *
- * With a draft, its own build (computed against the draft as it stands) is the
- * first row and the default; the champion's lane builds follow, so the player
- * can compare the draft's answer with what the lane usually runs. A true main
- * clicked in the list shows that player's own build on the champion instead —
- * in a draft, their build against it, read from their games alone (#1987), or
- * their usual one when they have no game of it.
- *
- * In champion select, the player's kits on the champion and lane (#2185,
- * #2205) are listed too, between the builds and the mains: one picked takes
- * the pane (`kitId`), a build row or a main picked goes back to the builds.
- * The default stays the first build — the draft's own.
+ * A champion's build: options and true mains down the left, build core and
+ * tree on the right (`BuildCore` + `BuildSourcePanel`). With a draft, its own
+ * build opens first; kits and pro matches sit beside the lane builds.
  */
 const props = defineProps<{
   championId: number
@@ -101,10 +88,11 @@ const shown = computed(() => {
   if (selected.value === 'pro' && pro.value) return pro.value.option
   return options.value.find(option => option.key === (selected.value ?? defaultKey.value)) ?? options.value[0] ?? null
 })
-/** Blitz's playstyles of the lane (Bruiser, Tank…), a list a click away in champion select; the other rows are the header's buttons. */
-const styleOptions = computed(() => options.value.filter(option => option.key.startsWith('style-')))
-const headerOptions = computed(() => options.value.filter(option => !option.key.startsWith('style-')).slice(0, 6))
-const styleShown = computed(() => (!kitShown.value && shown.value?.key.startsWith('style-') ? shown.value : null))
+/** Blitz's playstyles and one-tricks sit inside the variations menu in champion select so the header stays focused on the core choices. */
+const isVariation = (option: BuildOption) => option.key.startsWith('style-') || option.key.startsWith('otp-')
+const styleOptions = computed(() => options.value.filter(isVariation))
+const headerOptions = computed(() => options.value.filter(option => !isVariation(option)).slice(0, 4))
+const styleShown = computed(() => (!kitShown.value && shown.value && isVariation(shown.value) ? shown.value : null))
 // An import of the build on screen keeps it as the previous build; a kit is the player's own already.
 provide(REMEMBER_BUILD, () => {
   if (!kitShown.value) remember(shown.value)
@@ -192,7 +180,6 @@ const emptyMessage = computed(() => t('build.view.none'))
           @click="pick(option.key)"
         >
           <UIcon v-if="option.key === 'previous'" name="i-lucide-history" class="size-4 text-primary" />
-          <UIcon v-else-if="option.key.startsWith('otp-')" name="i-lucide-crosshair" class="size-4 text-primary" />
           <GameTooltipPerkIcon v-if="option.keystoneId && runeTree" :perk="runeTree.perks[option.keystoneId] ?? null" :width="20" :height="20" class="size-5 rounded-full bg-black/30" />
           <GameTooltipItemIcon :item="items[option.firstItemId] ?? null" :width="20" :height="20" class="rounded" />
           <span v-if="option.key === 'draft'">{{ t('build.compact.thisDraft') }}</span>
@@ -237,6 +224,7 @@ const emptyMessage = computed(() => t('build.view.none'))
               <GameTooltipPerkIcon v-if="option.keystoneId && runeTree" :perk="runeTree.perks[option.keystoneId] ?? null" :width="20" :height="20" class="size-5 rounded-full bg-black/30" />
               <GameTooltipItemIcon :item="items[option.firstItemId] ?? null" :width="20" :height="20" class="rounded" />
               <span class="min-w-0 flex-1 truncate font-semibold">{{ option.name }}</span>
+              <span v-if="option.key.startsWith('otp-')" class="rounded bg-primary/10 px-1 py-px text-3xs font-semibold text-primary">OTP</span>
               <span class="tabular-nums text-muted">{{ option.games.toLocaleString() }}</span>
               <span v-if="option.winRate !== null" class="w-12 text-right font-semibold tabular-nums" :class="winRateTone(option.winRate)">{{ formatPercentage(option.winRate, 1) }}</span>
             </button>

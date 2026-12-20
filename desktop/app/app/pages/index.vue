@@ -113,14 +113,15 @@ const insightsPlayer = computed(() => {
 })
 const { stats: detailed, opgg, loading: detailLoading } = useProfileInsights(insightsPlayer, insightsQueue)
 
-// The page's tabs, Blitz's; another player opens on the overview.
-type ProfileView = 'overview' | 'champions' | 'lp'
+// The page's tabs, Blitz's + plain-language Insights folded from Nerd Stats.
+type ProfileView = 'overview' | 'champions' | 'lp' | 'insights'
 const view = ref<ProfileView>('overview')
 watch(viewedTarget, () => (view.value = 'overview'))
 const viewTabs = computed(() => [
   { value: 'overview' as const, label: t('dash.tab.overview') },
   { value: 'champions' as const, label: t('dash.tab.champions') },
   { value: 'lp' as const, label: t('dash.tab.lp') },
+  ...(!viewing.value ? [{ value: 'insights' as const, label: t('dash.tab.insights') }] : []),
 ])
 
 // LP over time in the queue picked on the ranked card or the LP tab — one choice for both.
@@ -234,6 +235,7 @@ function closePostMatch() {
             :champions="champions"
             :queues="queueTabs"
           />
+          <DashboardInsights v-else-if="view === 'insights' && !viewing" />
           <DashboardLpHistory v-else v-model:queue="lpQueue" :history="league" :loading="leagueLoading" :cutoffs="apexCutoffs.cutoffs" />
         </template>
 

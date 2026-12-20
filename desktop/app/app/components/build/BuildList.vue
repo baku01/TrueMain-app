@@ -46,11 +46,11 @@ const { perk, perkStyle, item } = useBuildResolvers(runeTree, items)
 
 const draftOption = computed(() => props.options.find(option => option.key === 'draft') ?? null)
 const previousOption = computed(() => props.options.find(option => option.key === 'previous') ?? null)
-const versusOptions = computed(() => props.options.filter(option => option.key.startsWith('versus-')))
-const otpOptions = computed(() => props.options.filter(option => option.key.startsWith('otp-')))
-const styleOptions = computed(() => props.options.filter(option => option.key.startsWith('style-')))
-const laneOptions = computed(() => props.options.filter(option => option.key.startsWith('lane-')))
-const mainOptions = computed(() => props.options.filter(option => option.key.startsWith('main-')))
+const versusOptions = computed(() => props.options.filter(option => option.key.startsWith('versus-')).slice(0, 2))
+const otpOptions = computed(() => props.options.filter(option => option.key.startsWith('otp-')).slice(0, 3))
+const styleOptions = computed(() => props.options.filter(option => option.key.startsWith('style-')).slice(0, 3))
+const laneOptions = computed(() => props.options.filter(option => option.key.startsWith('lane-')).slice(0, 4))
+const mainOptions = computed(() => props.options.filter(option => option.key.startsWith('main-')).slice(0, 3))
 
 interface Group { label: string, opponent: number | null, versus: string, options: BuildOption[], badge?: string, icon?: string }
 const groups = computed<Group[]>(() => [

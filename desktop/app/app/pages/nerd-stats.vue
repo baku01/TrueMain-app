@@ -43,17 +43,25 @@ const allRows = computed(() => gameRows(deep.games.value, own.rankHistory.value)
 const rows = computed(() => filterRows(allRows.value, filter.value))
 const report = computed(() => (rows.value.length >= MIN_GAMES ? analyse(rows.value, id => items.value[id]?.totalGold) : null))
 
-type Tab = 'overview' | 'picks' | 'time' | 'metrics' | 'games' | 'methods'
-const TABS: { value: Tab, icon: string }[] = [
+type Tab = 'overview' | 'picks' | 'time' | 'games' | 'metrics' | 'methods'
+const showMath = ref(false)
+const BASE_TABS: { value: Tab, icon: string }[] = [
   { value: 'overview', icon: 'i-tabler-bulb' },
   { value: 'picks', icon: 'i-tabler-swords' },
   { value: 'time', icon: 'i-tabler-clock-hour-4' },
-  { value: 'metrics', icon: 'i-tabler-chart-dots-3' },
   { value: 'games', icon: 'i-tabler-table' },
+]
+const MATH_TABS: { value: Tab, icon: string }[] = [
+  { value: 'metrics', icon: 'i-tabler-chart-dots-3' },
   { value: 'methods', icon: 'i-tabler-book-2' },
 ]
+const ALL_TABS = [...BASE_TABS, ...MATH_TABS]
+watch(() => route.query.tab, (requested) => {
+  if (MATH_TABS.some(entry => entry.value === requested)) showMath.value = true
+}, { immediate: true })
+const TABS = computed(() => (showMath.value ? ALL_TABS : BASE_TABS))
 const tab = computed<Tab>({
-  get: () => TABS.find(entry => entry.value === route.query.tab)?.value ?? 'overview',
+  get: () => ALL_TABS.find(entry => entry.value === route.query.tab)?.value ?? 'overview',
   set: value => void router.replace({ query: { ...route.query, tab: value === 'overview' ? undefined : value } }),
 })
 </script>
@@ -115,7 +123,7 @@ const tab = computed<Tab>({
         />
 
         <template v-else>
-          <nav class="flex flex-wrap gap-x-6 border-b border-default" :aria-label="t('nerd.tabs')">
+          <nav class="flex flex-wrap items-center gap-x-6 border-b border-default" :aria-label="t('nerd.tabs')">
             <button
               v-for="entry in TABS"
               :key="entry.value"
@@ -128,6 +136,16 @@ const tab = computed<Tab>({
               <UIcon :name="entry.icon" class="size-4" :class="tab === entry.value ? 'text-primary' : ''" />
               {{ t(`nerd.tab.${entry.value}`) }}
             </button>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              class="mb-1 ml-auto"
+              icon="i-tabler-math-function"
+              :label="showMath ? '−' : '+'"
+              :aria-pressed="showMath"
+              @click="showMath = !showMath"
+            />
           </nav>
 
           <Transition mode="out-in" enter-active-class="nerd-tab-enter" leave-active-class="nerd-tab-leave">

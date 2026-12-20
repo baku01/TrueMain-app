@@ -32,11 +32,11 @@ const leading = computed(() => (ours.value > 50 ? 'ours' : ours.value < 50 ? 'th
     <div class="flex items-end justify-between gap-3">
       <span
         class="stat-value text-2xl leading-none tabular-nums text-ally transition-opacity duration-500"
-        :class="leading === 'theirs' ? 'opacity-55' : 'drop-shadow-[0_0_8px_color-mix(in_oklch,var(--color-ally)_45%,transparent)]'"
+        :class="leading === 'theirs' ? 'opacity-50' : ''"
       >{{ ours }}<span class="text-sm">%</span></span>
       <span
         class="stat-value text-2xl leading-none tabular-nums text-enemy transition-opacity duration-500"
-        :class="leading === 'ours' ? 'opacity-55' : 'drop-shadow-[0_0_8px_color-mix(in_oklch,var(--color-enemy)_45%,transparent)]'"
+        :class="leading === 'ours' ? 'opacity-50' : ''"
       >{{ 100 - ours }}<span class="text-sm">%</span></span>
     </div>
     <!--
@@ -49,7 +49,7 @@ const leading = computed(() => (ours.value > 50 ? 'ours' : ours.value < 50 ? 'th
       <div class="relative h-2 overflow-hidden rounded-full bg-elevated ring-1 ring-inset ring-white/10">
         <span class="absolute inset-0 origin-left bg-linear-to-r from-ally/65 to-ally transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${ours / 100})` }" />
         <span class="absolute inset-0 origin-right bg-linear-to-r from-enemy to-enemy/65 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `scaleX(${1 - ours / 100})` }" />
-        <span class="absolute inset-0 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `translateX(${ours}%)` }"><span class="block h-full w-0.5 bg-white/85 shadow-[0_0_6px_white]" /></span>
+        <span class="absolute inset-0 transition-transform duration-700 ease-[var(--tm-ease)] will-change-transform" :style="{ transform: `translateX(${ours}%)` }"><span class="block h-full w-0.5 bg-white/90" /></span>
       </div>
       <span class="pointer-events-none absolute -inset-y-0.5 left-1/2 w-px -translate-x-1/2 rounded-full bg-white/40" aria-hidden="true" />
     </div>
