@@ -1,0 +1,45 @@
+name: Desktop screens
+
+on:
+  push:
+    branches: ["**visual**"]
+    paths: ["desktop/app/**", "web/layers/common/**", "web/shared/**", ".github/workflows/desktop-screens.yml", "!**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/app/package-lock.json
+      - run: npm ci
+      - run: npm install --no-save playwright@1
+      - run: npx playwright install --with-deps webkit
+      - name: Capture every screen
+        run: |
+          npm run dev > dev.log 2>&1 &
+          timeout 180 bash -c 'until curl -sf http://localhost:3003 > /dev/null; do sleep 2; done'
+          node scripts/capture-screens.mjs "$RUNNER_TEMP/screens"
+      - if: failure()
+        run: tail -100 dev.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          retention-days: 5

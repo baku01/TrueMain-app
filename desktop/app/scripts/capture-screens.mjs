@@ -1,0 +1,107 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { webkit } from 'playwright'
+
+/**
+ * Photographs every screen of the app against `npm run dev`, for the visual
+ * review: run by `.github/workflows/desktop-screens.yml`, which installs
+ * Playwright beside it. `node scripts/capture-screens.mjs <folder>`.
+ */
+const out = process.argv[2] ?? 'screens'
+const base = 'http://localhost:3003'
+
+const SIZES = {
+  launch: { width: 1180, height: 760 },
+  min: { width: 960, height: 640 },
+  wide: { width: 1680, height: 1000 },
+  full: { width: 1180, height: 2600 },
+}
+
+/** name, scenario, route, and a step to take on the page before the photograph. */
+const SCREENS = [
+  ['home-closed', 'no-client', '/'],
+  ['home', 'lobby', '/'],
+  ['home-new-account', 'lobby-new-account', '/'],
+  ['home-post-match', 'end-of-game', '/'],
+  ['draft-closed', 'no-client', '/draft'],
+  ['draft-opening', 'draft-opening', '/draft'],
+  ['draft-ban', 'draft-my-ban', '/draft'],
+  ['draft-hovering', 'draft-hovering', '/draft'],
+  ['draft-locked', 'draft-locked', '/draft'],
+  ['draft-complete', 'draft-complete', '/draft'],
+  ['draft-unassigned', 'draft-unassigned-lane', '/draft'],
+  ['lobby-swiftplay', 'swiftplay-lobby', '/lobby'],
+  ['game-closed', 'no-client', '/game'],
+  ['game', 'in-game', '/game'],
+  ['game-early', 'in-game-early', '/game'],
+  ['game-late', 'in-game-late', '/game'],
+  ['overlay', 'lobby', '/overlay'],
+  ['favorites', 'lobby', '/favorites'],
+  ['kits', 'lobby', '/kits'],
+  ['kits-editor', 'lobby', '/kits', page => page.getByRole('button', { name: 'Novo kit' }).first().click()],
+  ['champions', 'lobby', '/champions'],
+  ['champion', 'lobby', '/champions/103'],
+  ['tierlist', 'lobby', '/tierlist'],
+  ['matchup', 'lobby', '/matchup'],
+  ['jev', 'lobby', '/jev'],
+  ['guides', 'lobby', '/guides'],
+  ['items', 'lobby', '/items'],
+  ['runes', 'lobby', '/items', page => page.getByText('Runas', { exact: true }).last().click()],
+  ['patchnotes', 'lobby', '/patchnotes'],
+  ['settings', 'lobby', '/settings'],
+  ['analytics', 'lobby', '/analytics'],
+  ['stats', 'lobby', '/stats'],
+  ['nerd-stats', 'lobby', '/nerd-stats'],
+  ['classes', 'lobby', '/classes'],
+  ['probuild', 'lobby', '/probuild'],
+  ...['next-item', 'win-probability', 'stats', 'objectives', 'item-value', 'lane-gold', 'tips']
+    .map(panel => [`panel-${panel}`, 'in-game', `/overlay/${panel}`]),
+]
+
+await mkdir(out, { recursive: true })
+const browser = await webkit.launch()
+const problems = []
+
+async function capture([name, scenario, route, step]) {
+  const context = await browser.newContext({ viewport: SIZES.launch, locale: 'pt-BR', reducedMotion: 'reduce' })
+  await context.addInitScript(() => localStorage.setItem('truemain-locale', 'pt-BR'))
+  const page = await context.newPage()
+  page.on('pageerror', error => problems.push(`${name}: ${error.message}`))
+  try {
+    await page.goto(`${base}/?scenario=${scenario}#${route}`, { waitUntil: 'load', timeout: 90_000 })
+    await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {})
+    await page.waitForTimeout(2500)
+    if (step) {
+      await step(page)
+      await page.waitForTimeout(1500)
+    }
+    const sizes = name.startsWith('panel-') ? ['launch'] : Object.keys(SIZES)
+    for (const size of sizes) {
+      await page.setViewportSize(SIZES[size])
+      await page.waitForTimeout(size === 'full' ? 2000 : 600)
+      const overflowing = await page.evaluate(() => [...document.querySelectorAll('main *')]
+        .filter(node => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflowX === 'auto')
+        .map(node => node.className.toString().slice(0, 80)))
+      if (overflowing.length) problems.push(`${name}@${size}: scrolls sideways: ${overflowing.slice(0, 3).join(' | ')}`)
+      await page.screenshot({ path: join(out, `${name}@${size}.jpg`), type: 'jpeg', quality: 85 })
+    }
+    await page.setViewportSize(SIZES.launch)
+    await page.evaluate(() => document.documentElement.classList.replace('dark', 'light'))
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: join(out, `${name}@light.jpg`), type: 'jpeg', quality: 85 })
+  }
+  catch (error) {
+    problems.push(`${name}: ${String(error).split('\n')[0]}`)
+  }
+  await context.close()
+}
+
+// The first page load has Vite bundle the app's dependencies, which reloads it.
+await capture(['warm-up', 'lobby', '/'])
+const queue = [...SCREENS]
+await Promise.all(Array.from({ length: 3 }, async () => {
+  for (let screen = queue.shift(); screen; screen = queue.shift()) await capture(screen)
+}))
+await browser.close()
+await writeFile(join(out, 'problems.txt'), problems.join('\n'))
+console.log(problems.join('\n') || 'no problems')
