@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { ChampionAnalytics } from '~/utils/sources/analytics'
 import { MATCHUP_SOURCES, readAnalytics } from '~/utils/sources/analytics-read'
 import { LANES } from '~/utils/site-build'
@@ -118,7 +119,7 @@ watch([championId, position, elo, region, opponentId, attempt], async ([id, lane
 
 /** The lanes to offer: the source's, with the share of games on each, or the five when it does not say. */
 const lanes = computed(() => (analytics.value?.lanes.length ? analytics.value.lanes : LANES.map(lane => ({ position: lane, share: 0 }))))
-const percent = (value: number) => `${Math.round(value * 1000) / 10}%`
+const percent = (value: number) => `${formatFixed(value * 100)}%`
 const ABILITIES = ['P', 'Q', 'W', 'E', 'R'] as const
 const average = computed(() => analytics.value?.header?.winRate ?? null)
 const rowsOf = (list: { itemIds: number[], games: number, pickRate: number, winRate: number, minute?: number }[]) => list

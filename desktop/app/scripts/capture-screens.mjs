@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { webkit } from 'playwright'
 
@@ -60,6 +60,10 @@ const SCREENS = [
     .map(panel => [`panel-${panel}`, 'in-game-late', `/overlay/${panel}`]),
 ]
 
+/** The screens each theme is photographed on: between them, every kind of surface, text and figure. */
+const THEMED = ['home', 'draft-complete', 'champion', 'items', 'tierlist', 'settings']
+const themes = [...(await readFile(new URL('../app/utils/themes.ts', import.meta.url), 'utf8')).split('export const THEMES')[1].matchAll(/^ {2}'([\w-]+)': \{/gm)].map(([, name]) => name)
+
 await mkdir(out, { recursive: true })
 const browser = await webkit.launch()
 const problems = []
@@ -98,11 +102,39 @@ async function capture([name, scenario, route, step]) {
   await context.close()
 }
 
+async function open(scenario, route, storage) {
+  const context = await browser.newContext({ viewport: SIZES.launch, locale: 'pt-BR', reducedMotion: 'reduce' })
+  await context.addInitScript(entries => Object.entries(entries).forEach(([key, value]) => localStorage.setItem(key, value)), { 'truemain-locale': 'pt-BR', ...storage })
+  const page = await context.newPage()
+  await page.goto(`${base}/?scenario=${scenario}#${route}`, { waitUntil: 'load', timeout: 90_000 })
+  await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {})
+  await page.waitForTimeout(2500)
+  return { context, page }
+}
+
+/** A screen opened in the theme, as a launch does: TrueMain's light one, then every palette's. */
+async function captureTheme([theme, name]) {
+  const [, scenario, route] = SCREENS.find(screen => screen[0] === name)
+  const storage = theme === 'truemain-light' ? { 'truemain-color-mode': 'light' } : { 'truemain-theme': theme }
+  try {
+    const { context, page } = await open(scenario, route, storage)
+    await page.screenshot({ path: join(out, `theme-${theme}@${name}.jpg`), type: 'jpeg', quality: 85 })
+    await context.close()
+  }
+  catch (error) {
+    problems.push(`theme ${theme}, ${name}: ${String(error).split('\n')[0]}`)
+  }
+}
+
 // The first page load has Vite bundle the app's dependencies, which reloads it.
 await capture(['warm-up', 'lobby', '/'])
 const queue = [...SCREENS]
 await Promise.all(Array.from({ length: 3 }, async () => {
   for (let screen = queue.shift(); screen; screen = queue.shift()) await capture(screen)
+}))
+const themed = ['truemain-light', ...themes].flatMap(theme => THEMED.map(name => [theme, name]))
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let next = themed.shift(); next; next = themed.shift()) await captureTheme(next)
 }))
 await browser.close()
 await writeFile(join(out, 'problems.txt'), problems.join('\n'))

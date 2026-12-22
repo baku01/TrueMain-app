@@ -47,7 +47,8 @@ vi.mock('~/utils/sources/opgg', () => ({
   POSITION: { top: 'TOP', jungle: 'JUNGLE', mid: 'MIDDLE', adc: 'BOTTOM', support: 'UTILITY' },
   asList: (value: unknown) => (Array.isArray(value) ? value : []),
   num: (value: unknown) => (typeof value === 'number' ? value : 0),
-  analysis: vi.fn(async () => answer('opgg', { synergies: { support: [{ synergy_champion_id: 412, win_rate: 0.52, play: 70 }] } }, { synergies: {} })),
+  measured: ({ play, win }: { play: number, win: number }) => ({ games: play, winRate: win / play, pickRate: 0 }),
+  analysis: vi.fn(async () => answer('opgg', { synergies: { support: [{ synergy_champion_id: 412, win_rate: 0.52, play: 70, win: 36 }] } }, { synergies: {} })),
 }))
 
 beforeEach(() => {

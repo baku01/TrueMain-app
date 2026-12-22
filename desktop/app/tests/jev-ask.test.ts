@@ -3,7 +3,8 @@ import type { Request } from '~/utils/jev-read'
 import { describe, expect, it, vi } from 'vitest'
 import { BACKOFF_MS, MAX_WAIT_MS, RETRIES, answeredBy, askBatches, backoffOf, failureOf, keyFailure, mergeAsked, outcomeOf, retryAfterOf, retryable } from '~/utils/jev-ask'
 
-vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', LOCAL_MODEL: 'openjev-local', LOCAL_BATCH: 24, jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
+const model = vi.hoisted(() => ({ name: 'jev-test' }))
+vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevModel: () => model.name, LOCAL_MODEL: 'openjev-local', LOCAL_BATCH: 24, jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
 
 const score: JevAnswer = { type: 'score', score: 2, confidence: 1, probabilities: {} }
 const question: JevQuestion = { type: 'score', instructions: 'q', criteria: ['a', 'b', 'c'] }
@@ -115,8 +116,8 @@ describe('askBatches', () => {
     expect(backoffOf({ status: 429, retryAfter: MAX_WAIT_MS / 1000 + 1 }, 1)).toBeNull()
   })
 
-  it('does not wait on any other failure: a key, a malformed or too large request, a server error', async () => {
-    for (const error of ['Jev answered 401 Unauthorized: ', 'Jev answered 400 Bad Request: ', 'Jev answered 413 Payload Too Large: ', 'Jev answered 422 Unprocessable Entity: ', 'Jev answered 500 Internal Server Error: ']) {
+  it('does not wait on a failure asking again cannot change: a key, a malformed or too large request', async () => {
+    for (const error of ['Jev answered 401 Unauthorized: ', 'Jev answered 400 Bad Request: ', 'Jev answered 413 Payload Too Large: ', 'Jev answered 422 Unprocessable Entity: ']) {
       const pause = vi.fn(async () => {})
       const refused = jev(['a'], error)
       await askBatches([part('a')], { ask: refused, wait: pause })
@@ -125,6 +126,23 @@ describe('askBatches', () => {
     }
     const asked = await askBatches([part('a')], { ask: jev(['a'], 'Jev answered 422 Unprocessable Entity: '), wait })
     expect(outcomeOf(asked).failure).toMatchObject({ kind: 'http', status: 422, retryable: false })
+  })
+
+  it('asks once more after a failure on the way: a server error, a timeout, no connection', async () => {
+    for (const error of ['Jev answered 500 Internal Server Error: ', 'Jev answered 408 Request Timeout: ', 'Jev unreachable: error sending request']) {
+      const refused = jev(['a'], error)
+      await askBatches([part('a')], { ask: refused, wait })
+      expect(refused, error).toHaveBeenCalledTimes(2)
+    }
+    expect((await askBatches([part('a')], { ask: failingFirst(1, 'Jev answered 502 Bad Gateway: '), wait })).coverage.answered).toBe(1)
+  })
+
+  it('never asks the local model again by itself after a failure', async () => {
+    model.name = 'openjev-local'
+    const refused = jev(['a'], 'Jev answered 500 Internal Server Error: ')
+    await askBatches([part('a')], { ask: refused, wait })
+    model.name = 'jev-test'
+    expect(refused).toHaveBeenCalledTimes(1)
   })
 
   it('counts an answer Jev dropped as not come back, and asks its batch again next time', async () => {

@@ -87,9 +87,25 @@ export const measured = (entry: Obj) => measure(num(entry.play), num(entry.play)
 
 export const items = (value: OpggValue | undefined): ItemOption[] => asList(value).map(entry => ({ ...measured(entry), itemIds: ids(entry.ids) }))
 
-export function optionsOf(data: Obj): BuildOptions {
-  const summary = data.summary as Obj | undefined
-  const average = summary?.average_stats as Obj | undefined
+/** The analysis' own entry for a lane: its games, its classes and its common opponents. */
+const laneOf = (data: Obj | null, position: string) =>
+  asList((data?.summary as Obj | undefined)?.positions).find(entry => POSITION[String(entry.name).toLowerCase()] === position || String(entry.name) === LANE[position]?.toUpperCase())
+
+/**
+ * A champion's games on the lane and how often they are won. op.gg's API
+ * rounds its rates to whole percents (Ahri's 51.34 % reads 0.51), more than
+ * the sources part by (`SOURCE_SPREAD`), so the win rate is read from the
+ * games won, which it counts per class; `average_stats` counts every lane.
+ */
+export function laneRecord(data: Obj | null, position: string): { games: number, winRate: number } {
+  const lane = laneOf(data, position)
+  const stats = (lane?.stats ?? (data?.summary as Obj | undefined)?.average_stats) as Obj | undefined
+  const classes = asList(lane?.roles).map(entry => entry.stats as Obj | undefined)
+  const played = classes.reduce((sum, entry) => sum + num(entry?.play), 0)
+  return { games: num(stats?.play), winRate: played > 0 ? classes.reduce((sum, entry) => sum + num(entry?.win), 0) / played : num(stats?.win_rate) }
+}
+
+export function optionsOf(data: Obj, position: string): BuildOptions {
   const pages: RunePageOption[] = asList(data.runes).map((entry) => {
     const primary = ids(entry.primary_rune_ids)
     const secondary = ids(entry.secondary_rune_ids)
@@ -127,7 +143,7 @@ export function optionsOf(data: Obj): BuildOptions {
   ].filter(group => group.options.length > 0)
   return {
     patch: (asList((data.trends as Obj | undefined)?.win)[0]?.version as string | undefined) ?? null,
-    games: num(average?.play),
+    games: laneRecord(data, position).games,
     pages,
     shares: null,
     spells,
@@ -141,29 +157,37 @@ export function optionsOf(data: Obj): BuildOptions {
 
 export async function opggOptions(championId: number, position: string): Promise<BuildOptions | null> {
   const data = await analysis(championId, position)
-  return data ? optionsOf(data) : null
+  return data ? optionsOf(data, position) : null
 }
 
 export async function opggBuilds(championId: number, position: string): Promise<ChampionBuildResponse> {
   return buildsFromOptions(championId, position, await opggOptions(championId, position))
 }
 
-/** The lanes' tier lists: one row per champion and lane, the rows a tier list and the champions list are made of. */
+/**
+ * The lanes' tier lists: one row per champion and lane, the rows a tier list
+ * and the champions list are made of. op.gg rounds their rates to whole
+ * percents; the win and pick rates are read from its games instead, ten picks
+ * a game over the whole list. Only the ban rate stays as rounded.
+ */
 export async function opggRows(query: Record<string, unknown>): Promise<ChampionSummaryResponse[]> {
   const [answer, patch] = await Promise.all([callOpgg('lol_list_lane_meta_champions', { position: 'all' }), currentPatch()])
   const lanes = ((answer.data as Obj | undefined)?.positions as Obj | undefined) ?? {}
   const now = new Date().toISOString()
+  const lists = Object.values(lanes).map(list => asList(list))
+  const matches = lists.length === 5 ? lists.flat().reduce((sum, entry) => sum + num(entry.play), 0) / 10 : 0
   const rows = await Promise.all(Object.entries(lanes).flatMap(([lane, list]) => asList(list).map(async (entry): Promise<ChampionSummaryResponse | null> => {
     const championId = typeof entry.champion === 'number' ? entry.champion : await championIdOf(String(entry.champion ?? ''))
     if (championId === null || entry.is_rip === true) return null
     const games = num(entry.play)
     const grade = num(entry.tier)
+    const winRate = games > 0 && num(entry.win) > 0 ? num(entry.win) / games : num(entry.win_rate)
     return {
       championId,
       games,
-      wins: Math.round(games * num(entry.win_rate)),
-      winRate: num(entry.win_rate),
-      pickRate: num(entry.pick_rate),
+      wins: Math.round(games * winRate),
+      winRate,
+      pickRate: matches > 0 ? games / matches : num(entry.pick_rate),
       lanePlayRate: num(entry.role_rate),
       trueMainCount: 0,
       banRate: num(entry.ban_rate),
@@ -198,7 +222,7 @@ export async function opggTierList(query: Record<string, unknown>): Promise<Cham
 export async function opggMatchups(championId: number, query: Record<string, unknown>): Promise<ChampionMatchups> {
   const position = typeof query.position === 'string' && query.position ? query.position : 'MIDDLE'
   const data = await analysis(championId, position, query.eloBracket)
-  const lane = asList((data?.summary as Obj | undefined)?.positions).find(entry => POSITION[String(entry.name).toLowerCase()] === position || String(entry.name) === LANE[position]?.toUpperCase())
+  const lane = laneOf(data, position)
   const seen = new Map<number, { games: number, wins: number }>()
   for (const entry of [...asList(data?.strong_counters), ...asList(data?.weak_counters), ...asList(lane?.counters)]) {
     const id = num(entry.champion_id)
@@ -228,7 +252,7 @@ export async function opggTrend(championId: number, query: Record<string, unknow
   const position = typeof query.position === 'string' && query.position ? query.position : 'MIDDLE'
   const data = await analysis(championId, position, query.eloBracket)
   const trends = data?.trends as Obj | undefined
-  const average = (data?.summary as Obj | undefined)?.average_stats as Obj | undefined
+  const { games, winRate } = laneRecord(data, position)
   const win = asList(trends?.win)[0]
   if (!win) return { championId, position, points: [] }
   return {
@@ -236,10 +260,10 @@ export async function opggTrend(championId: number, query: Record<string, unknow
     position,
     points: [{
       patch: String(win.version ?? ''),
-      winRate: num(win.rate),
+      winRate: winRate || num(win.rate),
       pickRate: num(asList(trends?.pick)[0]?.rate),
       banRate: num(asList(trends?.ban)[0]?.rate),
-      games: num(average?.play),
+      games,
     }],
   }
 }

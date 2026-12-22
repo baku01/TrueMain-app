@@ -6,7 +6,7 @@ import { leadSource } from '~/utils/data-source'
 import { synergyTier, withEnoughGames } from '~/utils/synergies'
 import { duosFromBlitz, synergiesFromBlitz } from '~/utils/blitz/synergies'
 import { lolalyticsLane, lowered, readLolalyticsTeam } from '~/utils/sources/lolalytics'
-import { POSITION as OPGG_POSITION, analysis, asList, num } from '~/utils/sources/opgg'
+import { POSITION as OPGG_POSITION, analysis, asList, measured, num } from '~/utils/sources/opgg'
 import { readFirst, standInOrder } from '~/utils/sources/stand-in'
 
 /**
@@ -50,7 +50,7 @@ const READERS: Partial<Record<DataSource, (championId: number, position: string,
     const lane = Object.keys(OPGG_POSITION).find(key => OPGG_POSITION[key] === ally) ?? ''
     const list = asList((data?.synergies as Record<string, never> | undefined)?.[lane])
     // op.gg's analysis measures no delta: the tier stays unknown (`synergyTier`).
-    return { patch: null, rows: list.map(entry => row(championId, position, num(entry.synergy_champion_id), ally, num(entry.play), num(entry.win_rate), null)) }
+    return { patch: null, rows: list.map(entry => row(championId, position, num(entry.synergy_champion_id), ally, num(entry.play), measured(entry).winRate, null)) }
   },
 }
 

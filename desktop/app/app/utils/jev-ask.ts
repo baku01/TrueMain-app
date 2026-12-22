@@ -1,6 +1,6 @@
 import type { JevAnswer, JevReply, JevState, JevQuestion } from '~/utils/jev'
 import type { Request } from '~/utils/jev-read'
-import { askJev, jevModel } from '~/utils/jev'
+import { LOCAL_MODEL, askJev, jevModel } from '~/utils/jev'
 
 /**
  * Jev's batches asked so that one failing does not lose the others: each is
@@ -38,16 +38,29 @@ export interface Asked {
 }
 
 /**
- * Too many requests (429) or Jev overloaded (529) are asked again, as
- * TypeSafe's SDK does: up to `RETRIES` more times, after 1 s, 2 s, 4 s, each
- * ±30 % so the batches sent together do not come back together — or after
- * Jev's `retry-after` where the shell passes it on, unless it asks for more
- * than `MAX_WAIT_MS`: the page is not held that long.
+ * Too many requests (429) or Jev overloaded (529) are asked again up to
+ * `RETRIES` more times, after 1 s, 2 s, 4 s, each ±30 % so the batches sent
+ * together do not come back together — or after Jev's `retry-after` where the
+ * shell passes it on, unless it asks for more than `MAX_WAIT_MS`: the page is
+ * not held that long. A failure on the way (408, any other 5xx, no
+ * connection, no answer in time) is asked again once: TypeSafe's SDKs retry
+ * those too (docs.typesafe.ai/sdk/python/api/retries), but each of ours may
+ * hold the page the shell's whole timeout. Never the local model's: its
+ * failure is not a network's, and it reads for seconds.
  */
 export const RETRIES = 3
 export const BACKOFF_MS = 1000
 export const MAX_WAIT_MS = 10_000
-const RETRIED = new Set([429, 529])
+const BUSY = new Set([429, 529])
+
+/** How many more times a failure is worth asking on its own. */
+function retriesOf(failure: JevFailure): number {
+  if (failure.status !== null && BUSY.has(failure.status)) return RETRIES
+  if (jevModel() === LOCAL_MODEL) return 0
+  const transient = failure.status === null ? failure.kind === 'unreachable' : failure.status === 408 || failure.status >= 500
+  return transient ? 1 : 0
+}
+
 /** Refused for what was sent: asked again, it fails again. */
 const REFUSED = new Set([400, 413, 415, 422])
 /** The statuses of a request refused as it is, whatever asks it again (`retryable`). */
@@ -134,15 +147,14 @@ export function backoffOf(error: unknown, attempt: number, random: () => number 
   return Math.round(BACKOFF_MS * 2 ** (attempt - 1) * (0.7 + 0.6 * random()))
 }
 
-/** One batch, asked again on too many requests or an overloaded Jev (`RETRIES`), never on another failure. */
+/** One batch, asked again as far as its failure is worth it (`retriesOf`). */
 async function askOne(part: Request, ask: Ask, wait: (ms: number) => Promise<void>, random: () => number) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await ask(part.state, part.questions)
     }
     catch (error) {
-      const status = failureOf(error).status
-      const delay = attempt <= RETRIES && status !== null && RETRIED.has(status) ? backoffOf(error, attempt, random) : null
+      const delay = attempt <= retriesOf(failureOf(error)) ? backoffOf(error, attempt, random) : null
       if (delay === null) throw error
       await wait(delay)
     }

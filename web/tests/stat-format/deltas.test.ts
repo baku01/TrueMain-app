@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { formatPointDelta, formatSigned } from '~~/shared/utils/deltas'
+import { setNumberLocale } from '~~/shared/utils/number-locale'
+
+afterEach(() => setNumberLocale('en'))
 
 describe('formatSigned', () => {
   it('signs both directions with a plus and a typographic minus', () => {
@@ -9,6 +12,13 @@ describe('formatSigned', () => {
 
   it('groups thousands in en-US', () => {
     expect(formatSigned(-1204.4)).toBe('−1,204')
+  })
+
+  it('writes them in the language numbers are written in', () => {
+    setNumberLocale('pt-BR')
+    expect(formatSigned(-1204.4)).toBe('−1.204')
+    expect(formatPointDelta(0.031)).toBe('+3,1 pts')
+    expect(formatSigned(0.04, 1)).toBe('0,0')
   })
 
   it('keeps the requested decimals', () => {

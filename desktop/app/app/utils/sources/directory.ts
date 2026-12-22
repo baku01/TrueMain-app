@@ -39,12 +39,15 @@ export function normalizePatch(value: unknown): string | null {
 /**
  * Keep only sources whose rows match the requested patch when one was explicitly
  * picked — sources that ignore `patch` (Blitz, op.gg) must not blend live-patch
- * numbers into an older patch.
+ * numbers into an older patch. Where none has it, the first's patch stands:
+ * answers of two patches are never blended.
  */
 export function filterAnswersByPatch(answers: ChampionSummaryResponse[][], requestedPatch: string | null): ChampionSummaryResponse[][] {
   if (!requestedPatch) return answers
-  const matching = answers.filter(rows => rows.length > 0 && normalizePatch(rows[0]?.patchVersion) === requestedPatch)
-  return matching.length ? matching : answers
+  const answered = answers.filter(rows => rows.length > 0)
+  const on = (patch: string | null) => answered.filter(rows => normalizePatch(rows[0]?.patchVersion) === patch)
+  const matching = on(requestedPatch)
+  return matching.length ? matching : on(normalizePatch(answered[0]?.[0]?.patchVersion))
 }
 
 /**
@@ -58,33 +61,42 @@ export function visibleDirectoryRows(rows: ChampionSummaryResponse[], position: 
     : row.position === position && row.lanePlayRate >= MIN_SINGLE_LANE_SHARE))
 }
 
-const pooledRowsCache = new Map<string, Promise<ChampionSummaryResponse[]>>()
+const pooledRowsCache = new Map<string, { rows: Promise<ChampionSummaryResponse[]>, until: number }>()
+
+/** How long a list read without one of its sources stands: a source late by a second must not be left out of the whole session. */
+export const PARTIAL_ROWS_MS = 60_000
 
 /**
  * Pool and cache directory/tier-list rows once per `(patch, eloBracket)` across
  * the whole roster (never pre-filtered by lane or championId) so `/tierlist`,
  * `/champions`, and `/champions/:id` always read identical figures.
+ * An answer missing one of its `sources` is read again after
+ * `PARTIAL_ROWS_MS`; the ones that came back keep theirs, and cost nothing.
  */
 export function readPooledDirectoryRows(
   query: Record<string, unknown>,
   load: (baseQuery: Record<string, unknown>) => Promise<ChampionSummaryResponse[][]>,
+  sources = 1,
 ): Promise<ChampionSummaryResponse[]> {
   const patch = normalizePatch(query.patch)
   const eloBracket = typeof query.eloBracket === 'string' && query.eloBracket ? query.eloBracket.toUpperCase() : SOURCE_ELO_BRACKET
   const key = `${patch ?? 'live'}:${eloBracket}`
-  let cached = pooledRowsCache.get(key)
-  if (!cached) {
-    const baseQuery: Record<string, unknown> = { eloBracket, ...(patch ? { patch } : {}) }
-    cached = load(baseQuery).then((answered) => {
-      const targetPatch = patch ?? normalizePatch(answered[0]?.[0]?.patchVersion)
-      const rows = combineRows(filterAnswersByPatch(answered, targetPatch))
-      if (!rows.length) pooledRowsCache.delete(key)
-      return rows
-    })
-    cached.catch(() => pooledRowsCache.delete(key))
-    keepBounded(pooledRowsCache, key, cached)
+  const cached = pooledRowsCache.get(key)
+  if (cached && Date.now() < cached.until) return cached.rows
+  const baseQuery: Record<string, unknown> = { eloBracket, ...(patch ? { patch } : {}) }
+  const forget = () => {
+    if (pooledRowsCache.get(key) === entry) pooledRowsCache.delete(key)
   }
-  return cached
+  const rows = load(baseQuery).then((answered) => {
+    const combined = combineRows(filterAnswersByPatch(answered, patch ?? normalizePatch(answered.find(list => list.length)?.[0]?.patchVersion)))
+    if (!combined.length) forget()
+    else if (answered.length < sources) entry.until = Date.now() + PARTIAL_ROWS_MS
+    return combined
+  })
+  const entry = { rows, until: Number.POSITIVE_INFINITY }
+  rows.catch(forget)
+  keepBounded(pooledRowsCache, key, entry)
+  return rows
 }
 
 export async function pageDirectory(

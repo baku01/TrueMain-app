@@ -3,6 +3,8 @@ import type { JevSlot, Names } from '~/utils/jev-build'
 import type { RankedSlot } from '~/utils/jev-recommend'
 import type { BuildOptions } from '~/utils/sources/model'
 import { fitsWith } from '~/utils/item-groups'
+import { DEVIATE } from '~/utils/jev-recommend'
+import { edgesOf } from '~/utils/jev-stats'
 import { CORE_ITEMS, WORLD_ATLAS, closestCore, coreSlot, firstSlots, laidBuild, laterSlot, laterSlotNumbers, roomFor, standardCore } from '~/utils/jev-build'
 
 /** The buyer is always token zero, opponents always start at token five, even in an incomplete draft. */
@@ -18,7 +20,9 @@ function teacherBoard(championId: number, request: CompositionBuildRequest) {
 }
 
 /** Simulate purchases sequentially within the selected source. Keep the most played
- * option for non-purchases and slots outside Teacher's item vocabulary. */
+ * option for non-purchases and slots outside Teacher's item vocabulary. Never take
+ * an option that wins credibly less than the most played (`DEVIATE.worse`), the rule
+ * Jev's own picks follow: Teacher orders purchases, it does not see their results. */
 export async function teacherBuild(championId: number, request: CompositionBuildRequest, options: BuildOptions, names: Names, consumable: (id: number) => boolean) {
   const { invoke } = await import('@tauri-apps/api/core')
   const board = teacherBoard(championId, request)
@@ -40,8 +44,10 @@ export async function teacherBuild(championId: number, request: CompositionBuild
       const index = recognized.indexOf(option.itemIds[0]!)
       return index < 0 ? [] : [[option.key, index + 1]]
     }))
-    const id = recognized[0]
-    entry.pick = entry.slot.options.find(option => option.itemIds[0] === id) ?? entry.standard
+    const edges = edgesOf(entry.slot.options, entry.slot.kind === 'boots' ? 'boots' : 'item')
+    entry.pick = recognized
+      .map(id => entry.slot.options.find(option => option.itemIds[0] === id)!)
+      .find(option => (edges[option.key] ?? 0) > DEVIATE.worse) ?? entry.standard
   }
 
   const boots = ranked.find(entry => entry.slot.kind === 'boots')

@@ -1,5 +1,6 @@
 import type { StaticItemData } from '#shared/types/static-data'
 import type { GameState, GameTeam } from '~/types/game'
+import { formatFixed } from '#shared/utils/number-locale'
 import { itemGold } from '~/utils/item-value'
 import type { TipKey, TipParams } from './catalogue'
 import type { Reading } from './reading'
@@ -122,7 +123,7 @@ export function farmTips(reading: Reading) {
     const perMinute = sample.cs / minute
     const bars = isJungler(me) ? FARM_BARS.jungle : FARM_BARS.lane
     const key: TipKey = perMinute > bars.great ? 'farm.great' : perMinute > bars.ok ? 'farm.ok' : 'farm.low'
-    say(reading, key, { csPerMin: Math.round(perMinute * 10) / 10, minute }, `farm@${minute}`)
+    say(reading, key, { csPerMin: formatFixed(perMinute), minute }, `farm@${minute}`)
   }
 }
 

@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BuildOptions } from '~/utils/sources/model'
 import { SOURCE_SPREAD, combineOptions, effectiveGames, poolLists, poolMeasure, weightOf } from '~/utils/sources/combined'
 import { combineRows } from '~/utils/sources/combined-rows'
-import { sameGames } from '~/utils/sources/combined-scale'
-import { filterAnswersByPatch, normalizePatch, readPooledDirectoryRows, visibleDirectoryRows } from '~/utils/sources/directory'
+import { sameGames, scaleOf } from '~/utils/sources/combined-scale'
+import { PARTIAL_ROWS_MS, filterAnswersByPatch, normalizePatch, readPooledDirectoryRows, visibleDirectoryRows } from '~/utils/sources/directory'
+
+afterEach(() => vi.useRealTimers())
 
 const m = (games: number, winRate: number, pickRate = 0) => ({ games, winRate, pickRate })
 /** The pooled rate the rule gives: each source's weighed by `weightOf` its games. */
@@ -32,6 +34,23 @@ describe('poolLists', () => {
     const pooled = poolLists([[{ ...m(100, 0.6, 0.1), itemIds: [1] }], [{ ...m(300, 0.5, 0.2), itemIds: [1] }, { ...m(50, 0.4, 0.3), itemIds: [2] }]], option => option.itemIds.join())
     expect(pooled.map(option => [option.itemIds[0], option.games])).toEqual([[2, 50], [1, 300]])
     expect(pooled[1]!.winRate).toBeCloseTo(pooledRate([100, 0.6], [300, 0.5]))
+  })
+})
+
+describe('a list whose shares are of something else', () => {
+  const core = (id: number, games: number, pickRate: number) => ({ ...m(games, 0.5, pickRate), itemIds: [id] })
+
+  it('is brought to the first list\'s scale, the option it alone lists included', () => {
+    // op.gg's core shares are of the games that finished three items: four times the lane's.
+    const pooled = poolLists([[core(1, 8000, 0.03), core(2, 6000, 0.02)], [core(1, 7000, 0.12), core(2, 5000, 0.08), core(3, 2500, 0.04)]], option => option.itemIds.join())
+    expect(pooled.map(option => option.itemIds[0])).toEqual([1, 2, 3])
+    expect(pooled.map(option => option.pickRate)).toEqual([expect.closeTo(0.03), expect.closeTo(0.02), expect.closeTo(0.01)])
+  })
+
+  it('is measured by the median: the mean of the two middle cells of an even count', () => {
+    const cells = (...values: number[]) => new Map(values.map((value, index) => [String(index), value]))
+    const lists = [cells(1, 1), cells(0.6, 1)]
+    expect(scaleOf(lists, list => list).get(lists[1]!)).toBeCloseTo(0.8)
   })
 })
 
@@ -170,6 +189,27 @@ describe('directory & tier list parity', () => {
     expect(normalizePatch('16.23.1')).toBe('16.23')
     const kept = filterAnswersByPatch([lolaOld, blitzLive], '16.22')
     expect(kept).toEqual([lolaOld])
+  })
+
+  it('never blends two patches where no source has the one asked for', () => {
+    const older = [row(103, 'MIDDLE', 0.95, '16.21')]
+    const live = [row(103, 'MIDDLE', 0.95, '16.23')]
+    expect(filterAnswersByPatch([[], older, live], '16.22')).toEqual([older])
+  })
+
+  it('reads a list missing a source again after a minute, a whole one never', async () => {
+    vi.useFakeTimers()
+    const lolalytics = [row(103, 'MIDDLE', 0.95)]
+    const load = vi.fn(async () => [lolalytics])
+    await readPooledDirectoryRows({ eloBracket: 'GOLD_PLUS' }, load, 2)
+    await readPooledDirectoryRows({ eloBracket: 'GOLD_PLUS' }, load, 2)
+    expect(load).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(PARTIAL_ROWS_MS + 1)
+    load.mockResolvedValue([lolalytics, lolalytics])
+    await readPooledDirectoryRows({ eloBracket: 'GOLD_PLUS' }, load, 2)
+    vi.advanceTimersByTime(PARTIAL_ROWS_MS + 1)
+    await readPooledDirectoryRows({ eloBracket: 'GOLD_PLUS' }, load, 2)
+    expect(load).toHaveBeenCalledTimes(2)
   })
 
   it('caches pooled rows by (patch, eloBracket) and never forwards position or championId to sources', async () => {

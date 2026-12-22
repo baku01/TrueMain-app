@@ -42,6 +42,15 @@ describe('Teacher builds', () => {
     expect(result.ranked.find(entry => entry.slot.kind === 'item')?.pick.itemIds).toEqual([6655])
   })
 
+  it('never takes a purchase that wins credibly less than the most played', async () => {
+    invoke.mockReset().mockResolvedValue([3118])
+    const cores = [{ games: 30_000, itemIds: [6655, 3089], pickRate: 0.6, winRate: 0.53 }, { games: 20_000, itemIds: [3118, 3089], pickRate: 0.4, winRate: 0.47 }]
+    const result = await teacherBuild(103, { position: 'MIDDLE', allies: [], enemies: [] }, { ...options, games: 50_000, cores }, names, () => false)
+    const first = result.ranked.find(entry => entry.slot.kind === 'item')!
+    expect(first.teacherRanks?.[first.slot.options.find(option => option.itemIds[0] === 3118)!.key]).toBe(1)
+    expect(first.pick.itemIds).toEqual([6655])
+  })
+
   it('surfaces a failed download without querying a paid provider', async () => {
     invoke.mockReset().mockRejectedValue(new Error('download failed'))
     await expect(build()).rejects.toThrow('download failed')
