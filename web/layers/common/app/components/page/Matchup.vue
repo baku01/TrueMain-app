@@ -113,6 +113,7 @@ function setEnemy(position: ChampionPosition, championId: number | null) {
     <PageHeader
       :eyebrow="t('pages.matchup.eyebrow')"
       :title="t('pages.matchup.title')"
+      :description="t('pages.matchup.description')"
     />
 
     <FetchErrorAlert
@@ -185,5 +186,8 @@ function setEnemy(position: ChampionPosition, championId: number | null) {
       :draft-request="shownDraftRequest"
       :champions="champions"
     />
+    <p v-else class="surface rounded-xl px-4 py-10 text-center text-sm text-muted">
+      {{ t('pages.matchup.pick') }}
+    </p>
   </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { MatchDetailParticipant, MatchDetailTeam } from '#shared/types/match-detail'
 import type {
   ChampionStaticListItem,
@@ -80,9 +81,9 @@ const objectives = computed(() => {
       </span>
       <span class="flex items-center gap-1">
         <UIcon name="i-tabler-coins" class="size-4" />
-        {{ total.gold.toLocaleString() }}
+        {{ formatCount(total.gold) }}
       </span>
-      <span class="hidden @[36rem]:inline">{{ t('match.scoreboard.damageTotal', { value: total.damage.toLocaleString() }) }}</span>
+      <span class="hidden @[36rem]:inline">{{ t('match.scoreboard.damageTotal', { value: formatCount(total.damage) }) }}</span>
     </header>
 
     <ul>

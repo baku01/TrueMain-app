@@ -104,7 +104,7 @@ const urgent = computed(() => secondsLeft.value > 0 && secondsLeft.value <= 10)
         >0:{{ String(secondsLeft).padStart(2, '0') }}</span>
         <UIcon v-else name="i-tabler-swords" class="relative size-5 text-dimmed" />
       </div>
-      <span class="stat-label max-w-full truncate text-3xs!" :class="urgent && 'text-primary!'">{{ label }}</span>
+      <span class="stat-label max-w-full text-balance text-3xs! leading-tight!" :class="urgent && 'text-primary!'">{{ label }}</span>
     </div>
 
     <DraftTeamColumn

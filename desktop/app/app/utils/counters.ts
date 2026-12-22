@@ -1,3 +1,5 @@
+import { formatFixed } from '#shared/utils/number-locale'
+
 /**
  * A champion's counters as Blitz lays them out (its Counters page): who it is
  * strong against and who it is weak against on its lane, ranked by the
@@ -54,5 +56,5 @@ export function counterTier(score: number): string {
 export function formatPoints(score: number): string {
   const points = Math.round(Math.abs(score) * 1000) / 10
   const sign = points === 0 ? '' : score > 0 ? '+' : '−'
-  return `${sign}${points.toFixed(1)}`
+  return `${sign}${formatFixed(points)}`
 }

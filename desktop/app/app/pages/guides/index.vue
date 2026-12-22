@@ -95,12 +95,13 @@ const empty = computed(() => status.value === 'ready' && !!list.value && list.va
         :search-input="{ placeholder: t('guides.searchChampion') }"
         :placeholder="t('guides.anyChampion')"
         icon="i-lucide-search"
-        class="w-52"
+        size="sm"
+        class="w-44"
         :aria-label="t('guides.champion')"
       />
       <UButton v-if="filters.champion" icon="i-lucide-x" color="neutral" variant="ghost" size="sm" :aria-label="t('guides.anyChampion')" @click="set({ champion: null })" />
       <RolePicker :position="guidePosition(filters.role)" @update:position="value => set({ role: guideRoleOf(value) })" />
-      <USelect v-model="category" :items="categoryItems" icon="i-lucide-layers" class="w-56" :aria-label="t('guides.category')" />
+      <USelect v-model="category" :items="categoryItems" icon="i-lucide-layers" size="sm" class="w-44" :aria-label="t('guides.category')" />
 
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <UFieldGroup class="rounded-md bg-default ring ring-inset ring-accented" :aria-label="t('guides.sort')">
@@ -110,6 +111,7 @@ const empty = computed(() => status.value === 'ready' && !!list.value && list.va
             :label="t(`guides.sort.${sort}`)"
             :icon="SORT_ICONS[sort]"
             color="neutral"
+            size="sm"
             :variant="filters.sort === sort ? 'soft' : 'ghost'"
             :aria-pressed="filters.sort === sort"
             @click="set({ sort })"
@@ -117,6 +119,7 @@ const empty = computed(() => status.value === 'ready' && !!list.value && list.va
         </UFieldGroup>
         <UButton
           :label="t('guides.authorRanked')"
+          size="sm"
           :icon="filters.ranked ? 'i-lucide-badge-check' : 'i-lucide-badge'"
           :color="filters.ranked ? 'primary' : 'neutral'"
           :variant="filters.ranked ? 'soft' : 'outline'"

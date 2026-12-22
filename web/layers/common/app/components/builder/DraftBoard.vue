@@ -149,7 +149,7 @@ function select(championId: number | null) {
 
 <template>
   <section
-    class="grid gap-x-4 gap-y-6 lg:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)]"
+    class="grid gap-x-4 gap-y-6 min-[900px]:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)]"
     :aria-label="t('builder.draft.label')"
   >
     <template
@@ -171,7 +171,7 @@ function select(championId: number | null) {
         @pick-opponent="search({ kind: 'opponent' })"
       />
 
-      <div class="mx-auto w-full max-w-lg space-y-2 lg:max-w-none">
+      <div class="mx-auto w-full max-w-lg space-y-2 min-[900px]:max-w-none">
         <div class="flex h-6 items-center gap-2">
           <h2 class="stat-label">
             {{ team.title }}

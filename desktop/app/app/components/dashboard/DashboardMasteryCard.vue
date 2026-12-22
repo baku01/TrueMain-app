@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { ChampionStaticListItem } from '#shared/types/static-data'
 import type { ChampionMastery } from '~/types/lcu'
 import { championDisplayName } from '#shared/utils/champion-name'
@@ -33,7 +34,7 @@ const rows = computed(() => props.mastery.slice(0, SHOWN).map(entry => ({
   icon: canonicalIcon(championById.value.get(entry.championId)?.iconUrl),
   crest: crestOf(entry.championLevel),
   detail: entry.championPoints !== undefined
-    ? t('dash.mastery.points', { points: entry.championPoints.toLocaleString() })
+    ? t('dash.mastery.points', { points: formatCount(entry.championPoints) })
     : entry.lastPlayTime ? t('dash.mastery.played', { ago: formatRelativeTime(new Date(entry.lastPlayTime).toISOString()) }) : '',
 })))
 </script>

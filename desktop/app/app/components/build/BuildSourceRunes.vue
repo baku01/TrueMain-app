@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { numberLocale } from '#shared/utils/number-locale'
 import type { RuneTreeResponse } from '#shared/types/static-data'
 import type { BuildOptions } from '~/utils/sources/model'
 import { formatPercentage } from '#shared/utils/ddragon'
@@ -32,7 +33,7 @@ const taken = computed(() => new Set(page.value
   : []))
 const shardTaken = (row: number, id: number) => page.value !== null && [page.value.statOffense, page.value.statFlex, page.value.statDefense][row] === id
 
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+const compact = new Intl.NumberFormat(numberLocale(), { notation: 'compact', maximumFractionDigits: 1 })
 const percent = (value: number | undefined) => (value === undefined ? '' : formatPercentage(value, 0))
 const chip = (value: number) => (value >= 0.52 ? 'bg-primary/15 text-primary' : value < 0.48 ? 'bg-accented text-muted' : 'bg-accented text-highlighted')
 

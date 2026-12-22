@@ -49,13 +49,15 @@ const SCREENS = [
   ['runes', 'lobby', '/items', page => page.getByText('Runas', { exact: true }).last().click()],
   ['patchnotes', 'lobby', '/patchnotes'],
   ['settings', 'lobby', '/settings'],
+  ['analytics-ahri', 'lobby', '/analytics?champion=103&position=MIDDLE'],
+  ['matchup-ahri', 'lobby', '/matchup?champion=103&position=MIDDLE&opponent=61'],
   ['analytics', 'lobby', '/analytics'],
   ['stats', 'lobby', '/stats'],
   ['nerd-stats', 'lobby', '/nerd-stats'],
   ['classes', 'lobby', '/classes'],
   ['probuild', 'lobby', '/probuild'],
   ...['next-item', 'win-probability', 'stats', 'objectives', 'item-value', 'lane-gold', 'tips']
-    .map(panel => [`panel-${panel}`, 'in-game', `/overlay/${panel}`]),
+    .map(panel => [`panel-${panel}`, 'in-game-late', `/overlay/${panel}`]),
 ]
 
 await mkdir(out, { recursive: true })
@@ -78,7 +80,7 @@ async function capture([name, scenario, route, step]) {
     const sizes = name.startsWith('panel-') ? ['launch'] : Object.keys(SIZES)
     for (const size of sizes) {
       await page.setViewportSize(SIZES[size])
-      await page.waitForTimeout(size === 'full' ? 2000 : 600)
+      await page.waitForTimeout(size === 'full' ? 2500 : 1500)
       const overflowing = await page.evaluate(() => [...document.querySelectorAll('main *')]
         .filter(node => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflowX === 'auto')
         .map(node => node.className.toString().slice(0, 80)))

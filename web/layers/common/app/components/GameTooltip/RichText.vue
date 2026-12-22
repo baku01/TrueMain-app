@@ -5,6 +5,8 @@ import { classForTag } from '#shared/utils/tooltip-parser'
 defineProps<{
   segments: ParsedDocument
 }>()
+
+const { t } = useT()
 </script>
 
 <template>
@@ -19,9 +21,9 @@ defineProps<{
         class="inline-block rounded-md border border-default/60 px-1.5 align-baseline text-xs"
       >
         <span class="font-semibold">{{ seg.melee }}</span>
-        <span class="text-muted"> melee · </span>
+        <span class="text-muted"> {{ t('tooltip.melee') }} · </span>
         <span class="font-semibold">{{ seg.ranged }}</span>
-        <span class="text-muted"> ranged</span>
+        <span class="text-muted"> {{ t('tooltip.ranged') }}</span>
       </span>
       <span
         v-else

@@ -184,7 +184,7 @@ function closePostMatch() {
 </script>
 
 <template>
-  <div class="flex h-full flex-col gap-4 overflow-y-auto p-5">
+  <div class="flex h-full flex-col gap-4 overflow-y-auto p-6">
     <template v-if="viewing || (state.connected && state.riotId)">
       <PagePlayerProfile
         :identity="identity"

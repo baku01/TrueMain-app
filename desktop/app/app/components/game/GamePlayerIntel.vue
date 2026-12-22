@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import { formatPercentage, getPositionIconUrl } from '#shared/utils/ddragon'
 import { formatKdaRatio } from '#shared/utils/kda'
 import { isChampionPosition, positionLabel } from '#common/utils/positions'
@@ -93,7 +94,7 @@ const championTitle = computed(() => {
   const record = champion.value
   if (!form.value) return ''
   if (!record) return t('game.intel.noGameOn', { champion: championName.value, games: form.value.games })
-  const line = t('game.intel.average', { kills: record.kills.toFixed(1), deaths: record.deaths.toFixed(1), assists: record.assists.toFixed(1) })
+  const line = t('game.intel.average', { kills: formatFixed(record.kills), deaths: formatFixed(record.deaths), assists: formatFixed(record.assists) })
   return t('game.intel.championGames', { games: record.games, total: form.value.games, champion: championName.value, line })
 })
 

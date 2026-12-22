@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { DraftState } from '~/types/lcu'
 import type { JevAnswerStatus } from '~/utils/jev-answers'
 import type { useDraftAutoImport } from '~/composables/useDraftAutoImport'
@@ -112,7 +113,7 @@ const tabs = computed(() => [
         <UPopover v-if="correctable && draft.enemyChampions.length" v-model:open="opponentOpen" :content="{ align: 'end', sideOffset: 6 }">
           <button type="button" class="flex items-center gap-0.5 rounded-md transition-colors hover:bg-accented/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" :title="t('draft.duel.pickOpponent')" :aria-label="t('draft.duel.pickOpponent')">
             <ChampionPortrait v-if="duel.opponentId" :champion-id="duel.opponentId" size="sm" class="size-5! rounded! ring-1 ring-enemy/60" />
-            <span v-else class="size-5 rounded border border-dashed border-default" />
+            <span v-else class="grid size-5 place-items-center rounded border border-dashed border-accented text-dimmed"><UIcon name="i-lucide-plus" class="size-3" /></span>
             <UIcon name="i-lucide-chevron-down" class="size-3 text-dimmed" />
           </button>
           <template #content>
@@ -137,9 +138,9 @@ const tabs = computed(() => [
         </UPopover>
         <template v-else>
           <ChampionPortrait v-if="duel.opponentId" :champion-id="duel.opponentId" size="sm" class="size-6! rounded-md! ring-1 ring-enemy/60" />
-          <span v-else class="size-6 rounded-md border border-dashed border-default" />
+          <span v-else class="grid size-6 place-items-center rounded-md border border-dashed border-accented text-2xs font-semibold text-dimmed" aria-hidden="true">?</span>
         </template>
-        <span v-if="laneWinRate != null" class="text-xs font-semibold tabular-nums" :class="winRateTone(laneWinRate)" :title="t('draft.duel.laneWinRate')">{{ `${(laneWinRate * 100).toFixed(1)}%` }}</span>
+        <span v-if="laneWinRate != null" class="text-xs font-semibold tabular-nums" :class="winRateTone(laneWinRate)" :title="t('draft.duel.laneWinRate')">{{ `${formatFixed(laneWinRate * 100)}%` }}</span>
       </div>
 
       <button

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
+import { formatFixed } from '#shared/utils/number-locale'
 import type { LaneRows } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
 
@@ -32,7 +34,7 @@ const sorts = computed<Sort[]>(() => (hasDelta.value ? ['common', 'easiest', 'ha
 const SYNERGY: Record<Sort, string> = { common: 'synergy.common', easiest: 'synergy.good', hardest: 'synergy.bad', delta: 'synergy.delta' }
 const sortLabel = (option: Sort) => t(props.kind === 'synergy' ? `analytics.${SYNERGY[option]}` : `analytics.matchups.sort.${option}`)
 const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ? 'text-error' : 'text-highlighted')
-const delta = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}`
+const delta = (value: number) => `${value >= 0 ? '+' : ''}${formatFixed(value, 2)}`
 </script>
 
 <template>
@@ -56,7 +58,7 @@ const delta = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}`
             <span class="text-compact font-semibold tabular-nums" :class="tone(row.winRate)">{{ formatPercentage(row.winRate, 1) }}</span>
             <span v-if="row.delta1 !== undefined" class="whitespace-nowrap text-2xs tabular-nums text-muted">{{ t('analytics.delta1') }} {{ delta(row.delta1) }}</span>
             <span v-if="row.delta2 !== undefined" class="whitespace-nowrap text-2xs tabular-nums text-muted">{{ t('analytics.delta2') }} {{ delta(row.delta2) }}</span>
-            <span class="whitespace-nowrap text-2xs tabular-nums text-dimmed"><template v-if="row.pickRate !== null">{{ formatPercentage(row.pickRate, 1) }} · </template>{{ row.games.toLocaleString() }}</span>
+            <span class="whitespace-nowrap text-2xs tabular-nums text-dimmed"><template v-if="row.pickRate !== null">{{ formatPercentage(row.pickRate, 1) }} · </template>{{ formatCount(row.games) }}</span>
           </component>
         </li>
       </ul>

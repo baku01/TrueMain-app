@@ -1,3 +1,5 @@
+import { formatFixed } from './number-locale'
+
 /**
  * Data Dragon URLs and the rules every app must agree on: what a champion id and
  * a patch string are. The site, the desktop app (`#shared`, `web/layers/common`)
@@ -8,7 +10,7 @@
 
 /** A 0..1 ratio as a percentage string, at a fixed precision. */
 export function formatPercentage(value: number, digits = 1): string {
-  return `${(value * 100).toFixed(digits)}%`
+  return `${formatFixed(value * 100, digits)}%`
 }
 
 /**

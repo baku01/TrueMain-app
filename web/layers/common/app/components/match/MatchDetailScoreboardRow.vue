@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { MatchDetailParticipant } from '#shared/types/match-detail'
 import type {
   ChampionStaticListItem,
@@ -117,7 +118,7 @@ const slots = computed(() => [...p.value.items, p.value.trinketItemId])
 
     <div class="ml-auto w-[8ch] shrink-0 text-center leading-tight tabular-nums">
       <p class="text-xs font-medium text-highlighted">{{ p.kills }} / {{ p.deaths }} / {{ p.assists }}</p>
-      <p class="text-[11px] font-semibold" :class="ratioTone">{{ formatKda(p) }}</p>
+      <p class="text-[11px] font-semibold" :class="ratioTone">{{ formatKda(p, t('match.row.perfect')) }}</p>
     </div>
 
     <div class="hidden w-[8ch] shrink-0 text-center leading-tight tabular-nums @[36rem]:block">
@@ -126,7 +127,7 @@ const slots = computed(() => [...p.value.items, p.value.trinketItemId])
     </div>
 
     <div class="hidden w-[11ch] shrink-0 flex-col items-end gap-1 @[30rem]:flex">
-      <span class="text-xs font-medium tabular-nums text-highlighted">{{ t('match.scoreboard.damageTotal', { value: p.totalDamageDealtToChampions.toLocaleString() }) }}</span>
+      <span class="text-xs font-medium tabular-nums text-highlighted">{{ t('match.scoreboard.damageTotal', { value: formatCount(p.totalDamageDealtToChampions) }) }}</span>
       <span class="h-1 w-full overflow-hidden rounded-full bg-elevated">
         <span class="block h-full rounded-full" :class="blue ? 'bg-sky-400' : 'bg-red-400'" :style="{ width: `${percent}%` }" />
       </span>

@@ -75,7 +75,7 @@ const rankLabel = computed(() => {
          the page, fading out from its top centre. -->
     <div
       v-if="splashUrl"
-      class="pointer-events-none absolute inset-x-0 -top-5 -z-10 h-[35rem] overflow-hidden [mask-image:radial-gradient(80%_100%_at_50%_0%,black,transparent)]"
+      class="pointer-events-none absolute -inset-x-6 -top-6 -z-10 h-[35rem] overflow-hidden [mask-image:radial-gradient(80%_100%_at_50%_0%,black,transparent)]"
       aria-hidden="true"
     >
       <img
@@ -184,7 +184,7 @@ const rankLabel = computed(() => {
     />
 
     <div
-      v-if="!$slots.view"
+      v-if="!$slots.view && (loading || tiles.length)"
       class="grid grid-cols-2 gap-2 sm:grid-cols-4"
     >
       <template v-if="loading && !matches.length">

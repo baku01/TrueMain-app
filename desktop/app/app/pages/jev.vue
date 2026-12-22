@@ -92,7 +92,7 @@ const request = computed<CompositionBuildRequest | null>(() => {
 
       <DraftTeamDamageMeter v-if="request && playedChampionId !== null" :allies="[{ championId: playedChampionId, position: request.position }, ...request.allies]" :enemies="request.enemies" class="surface rounded-xl px-4 py-3" />
       <JevBuildAdvice v-if="request && playedChampionId !== null" :champion-id="playedChampionId" :request="request" />
-      <p v-else class="surface rounded-xl p-6 text-center text-sm text-muted">{{ t('jev.page.pick') }}</p>
+      <EmptyState v-else class="py-12" icon="i-tabler-chess-knight" :title="t('jev.page.pick')" />
     </div>
   </SharedPage>
 </template>

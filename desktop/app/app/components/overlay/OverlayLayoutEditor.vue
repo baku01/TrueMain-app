@@ -213,8 +213,17 @@ function nudge(panel: OverlayPanel, event: KeyboardEvent) {
     panel's picture starts the browser's own drag of it, which cancels the pointer —
     the panel then never moves. Pictures are not draggable, nothing is selected.
   -->
-  <div class="flex min-h-0 flex-1 select-none gap-5 [&_img]:[-webkit-user-drag:none]" @dragstart.prevent>
-    <div class="flex min-w-0 flex-1 flex-col gap-2">
+  <div class="flex min-h-0 flex-1 select-none flex-col gap-3 [&_img]:[-webkit-user-drag:none]" @dragstart.prevent>
+    <!-- Over the screen, one row of chips: at its side they left an empty column under a small picture. -->
+    <OverlayHiddenPanels
+      ref="tray"
+      :hidden="hidden"
+      :dragged="drag?.moved ? drag.panel : null"
+      :dropping="!!ghost?.dropping"
+      @grab="(panel, event) => begin(panel, 'tray', event)"
+      @show="panel => emit('show', panel)"
+    />
+    <div class="mx-auto w-full" :style="{ maxWidth: `calc(60vh * ${screen.width / screen.height})` }">
       <div
         ref="canvas"
         class="relative w-full overflow-hidden rounded-lg ring-1 ring-default transition-colors"
@@ -276,17 +285,6 @@ function nudge(panel: OverlayPanel, event: KeyboardEvent) {
         </p>
       </div>
     </div>
-
-    <aside class="flex w-60 shrink-0 flex-col gap-6">
-      <OverlayHiddenPanels
-        ref="tray"
-        :hidden="hidden"
-        :dragged="drag?.moved ? drag.panel : null"
-        :dropping="!!ghost?.dropping"
-        @grab="(panel, event) => begin(panel, 'tray', event)"
-        @show="panel => emit('show', panel)"
-      />
-    </aside>
 
     <Teleport to="body">
       <div v-if="ghost" ref="ghostBox" class="pointer-events-none fixed left-0 top-0 z-50 rounded-sm shadow-lg ring-1 ring-primary" :style="{ ...ghost.style, opacity: ghost.dropping ? effectiveOpacity * 0.6 : effectiveOpacity }">

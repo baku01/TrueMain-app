@@ -139,11 +139,12 @@ const risk = computed(() => {
         <span class="truncate font-display text-compact font-bold text-highlighted">{{ nameOf(championId) }}</span>
         <TierBadge v-if="entry" :caption="false" :size="15" :tier="entry.tier" class="shrink-0" />
       </div>
-      <div class="mt-0.5 flex flex-nowrap items-center gap-1 overflow-hidden">
+      <!-- One line, the reasons that fit whole: a second one wraps out of sight rather than cut both short. -->
+      <div class="mt-0.5 flex h-4 flex-wrap items-center gap-1 overflow-hidden">
         <span
           v-for="(line, lIdx) in texts.slice(0, 2)"
           :key="lIdx"
-          class="truncate rounded bg-elevated/80 px-1.5 py-px text-3xs font-semibold leading-tight"
+          class="max-w-full truncate rounded bg-elevated/80 px-1.5 py-px text-3xs font-semibold leading-tight"
           :class="line.tone === 'good' ? 'text-data-good' : line.tone === 'bad' ? 'text-data-bad' : 'text-muted'"
         >{{ line.short }}</span>
         <span v-if="!texts.length && note" class="truncate rounded bg-primary/10 px-1.5 py-px text-3xs font-semibold text-primary">

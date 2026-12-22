@@ -13,7 +13,7 @@ const props = defineProps<{
 
 // A deathless game is Perfect, the top of the scale whatever its kills.
 const ratio = computed(() => props.self.deaths === 0 ? Infinity : kdaRatio(props.self))
-const ratioLabel = computed(() => formatKda(props.self))
+const ratioLabel = computed(() => formatKda(props.self, t('match.row.perfect')))
 // Zero when the team's kills are unknown (an unread scoreboard): not drawn.
 const kp = computed(() => Math.round(props.self.killParticipation * 100))
 

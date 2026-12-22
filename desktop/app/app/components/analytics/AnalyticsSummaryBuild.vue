@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { ChampionStaticData, RuneTreeResponse, StaticItemData, StaticSummonerSpellData } from '#shared/types/static-data'
 import type { SummaryBuild } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
@@ -32,7 +33,7 @@ const taken = computed(() => new Set(page.value ? [page.value.primaryKeystoneId,
 const shards = computed(() => (page.value ? [page.value.statOffense, page.value.statFlex, page.value.statDefense] : []))
 
 const rate = (value: number) => formatPercentage(value, 2)
-const line = (measure: { winRate: number, games: number } | null) => (measure ? t('analytics.summary.line', { rate: rate(measure.winRate), games: measure.games.toLocaleString() }) : '')
+const line = (measure: { winRate: number, games: number } | null) => (measure ? t('analytics.summary.line', { rate: rate(measure.winRate), games: formatCount(measure.games) }) : '')
 </script>
 
 <template>
@@ -129,7 +130,7 @@ const line = (measure: { winRate: number, games: number } | null) => (measure ? 
               <div class="w-16">
                 <GameTooltipItemIcon :item="items[option.itemId] ?? null" :width="40" :height="40" class="mx-auto size-10 rounded" />
                 <p class="mt-0.5 text-xs font-semibold tabular-nums" :class="option.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ rate(option.winRate) }}</p>
-                <p class="text-2xs tabular-nums text-dimmed">{{ option.games.toLocaleString() }}</p>
+                <p class="text-2xs tabular-nums text-dimmed">{{ formatCount(option.games) }}</p>
               </div>
             </template>
           </div>

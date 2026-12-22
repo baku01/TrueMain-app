@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { GameState } from '~/types/game'
 import { ITEM_CONTEXT_TONE_CLASS } from '#shared/utils/item-context'
+import { formatCount } from '#shared/utils/counts'
 import { aroundParam } from '~/utils/split-param'
 
 /**
@@ -26,7 +27,7 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
 </script>
 
 <template>
-  <section class="surface grid grid-cols-[minmax(0,1fr)_auto] gap-6 rounded-xl px-4 py-3">
+  <section class="surface grid gap-6 rounded-xl px-4 py-3" :class="boots.length ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'">
     <div class="min-w-0">
       <div v-if="starter" class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-default pb-3">
         <span class="stat-label">{{ t('game.next.starter') }}</span>
@@ -41,7 +42,7 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
           />
         </div>
         <span v-if="affordable(starterGold)" class="text-xs text-stat-gold">{{ t('game.next.canBuy') }}</span>
-        <span v-else class="text-xs tabular-nums text-muted">{{ beforeShort }}<span class="text-stat-gold">{{ starterGold - game.gold }}</span>{{ afterShort }}</span>
+        <span v-else class="text-xs tabular-nums text-muted">{{ beforeShort }}<span class="text-stat-gold">{{ formatCount(Math.ceil(starterGold - game.gold)) }}</span>{{ afterShort }}</span>
         <span v-if="!kit" class="text-xs tabular-nums text-dimmed" :title="games(starter.games)">{{ t('game.next.starterShare', { share: percent(starter.pickRate) }) }}</span>
       </div>
 
@@ -86,7 +87,7 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
 
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
               <span v-if="remaining > 0" class="text-xs tabular-nums text-muted">
-                {{ beforeComplete }}<span class="text-stat-gold">{{ remaining }}</span>{{ afterComplete }}
+                {{ beforeComplete }}<span class="text-stat-gold">{{ formatCount(remaining) }}</span>{{ afterComplete }}
               </span>
               <span v-else class="text-xs text-stat-gold">{{ t('game.next.ready') }}</span>
               <span v-if="path && path.entries.length && !path.measured" class="text-xs text-dimmed" :title="t('game.next.recipeOrderTitle')">{{ t('game.next.recipeOrder') }}</span>

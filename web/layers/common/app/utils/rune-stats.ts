@@ -1,3 +1,4 @@
+import { formatCount } from '#shared/utils/counts'
 import type { MatchDetailRune } from '#shared/types/match-detail'
 import type { StaticPerkData } from '#shared/types/static-data'
 
@@ -33,7 +34,7 @@ export function runeStats(runes: MatchDetailRune[], perks: Record<number, Static
     let counted = false
     descs.forEach((desc, index) => {
       const value = vars[index] ?? 0
-      lines.push({ perkId: rune.perkId, text: desc.replace(/@eogvar(\d)@/g, (_, n: string) => (vars[Number(n) - 1] ?? 0).toLocaleString()) })
+      lines.push({ perkId: rune.perkId, text: desc.replace(/@eogvar(\d)@/g, (_, n: string) => formatCount(vars[Number(n) - 1] ?? 0)) })
       if (!counted && DAMAGE.test(desc) && !NOT_DEALT.test(desc)) {
         damage += value
         counted = true

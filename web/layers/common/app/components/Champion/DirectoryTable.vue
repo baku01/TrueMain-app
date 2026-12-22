@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { TableColumn } from '@nuxt/ui'
 import type { RouteLocationRaw } from 'vue-router'
 import type { ChampionSummaryResponse } from '#shared/types/champions'
@@ -76,7 +77,7 @@ function changeOf(row: DirectoryRow): { text: string, tone: string } {
   const change = props.winRateChange?.(row.championId, row.position) ?? null
   if (change === null) return { text: '—', tone: 'text-dimmed' }
   const points = Math.round(Math.abs(change) * 1000) / 10
-  return { text: `${points === 0 ? '' : change > 0 ? '+' : '−'}${points.toFixed(1)}`, tone: winRateTone(0.5 + change) }
+  return { text: `${points === 0 ? '' : change > 0 ? '+' : '−'}${formatFixed(points)}`, tone: winRateTone(0.5 + change) }
 }
 
 const SORTABLE: { id: string, label: string, title: string, align: 'center' | 'end' }[] = [

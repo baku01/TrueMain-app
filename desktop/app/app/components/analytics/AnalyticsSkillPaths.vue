@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { ChampionStaticData } from '#shared/types/static-data'
 import type { SkillLevel, SkillPath } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
@@ -43,7 +44,7 @@ const COLORS: Record<string, string> = { Q: 'bg-orange-500/20 text-orange-300', 
               </span>
             </td>
             <td class="text-right font-semibold tabular-nums" :class="path.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ percent(path.winRate) }}</td>
-            <td class="text-right tabular-nums text-muted">{{ percent(path.pickRate) }}<span class="block text-2xs text-dimmed">{{ path.games.toLocaleString() }}</span></td>
+            <td class="text-right tabular-nums text-muted">{{ percent(path.pickRate) }}<span class="block text-2xs text-dimmed">{{ formatCount(path.games) }}</span></td>
           </tr>
         </tbody>
       </table>
@@ -59,7 +60,7 @@ const COLORS: Record<string, string> = { Q: 'bg-orange-500/20 text-orange-300', 
           <td><span class="flex gap-0.5"><span v-for="(key, level) in path.order" :key="level" class="flex size-6 items-center justify-center rounded text-mini font-bold" :class="COLORS[key]">{{ key }}</span></span></td>
           <td class="text-right font-semibold tabular-nums" :class="path.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ percent(path.winRate) }}</td>
           <td class="text-right tabular-nums text-muted">{{ percent(path.pickRate) }}</td>
-          <td class="text-right tabular-nums text-dimmed">{{ path.games.toLocaleString() }}</td>
+          <td class="text-right tabular-nums text-dimmed">{{ formatCount(path.games) }}</td>
         </tr>
       </tbody>
     </table>

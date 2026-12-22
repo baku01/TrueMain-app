@@ -36,7 +36,7 @@ const tone = computed(() => {
 <template>
   <div
     class="flex min-w-0 flex-col gap-1.5"
-    :class="flush ? 'items-center px-3 py-2.5 text-center' : 'rounded-lg bg-ink-950/55 px-3 pb-2 pt-2.5 ring-1 ring-white/5 backdrop-blur-md transition-all duration-200 hover:ring-white/10 hover:bg-ink-950/70'"
+    :class="flush ? 'items-center px-3 py-2.5 text-center' : 'rounded-lg bg-(--ui-bg-surface) px-3 pb-2 pt-2.5 ring-1 ring-default backdrop-blur-md transition-shadow duration-200 hover:ring-accented'"
   >
     <div class="flex min-w-0 items-center gap-2" :class="flush ? 'justify-center' : 'justify-between'">
       <span class="stat-label truncate">{{ label }}</span>
@@ -60,7 +60,7 @@ const tone = computed(() => {
     </div>
     <USkeleton
       v-if="loading"
-      class="h-5 w-16 bg-ink-950/55"
+      class="h-5 w-16"
     />
     <div
       v-else

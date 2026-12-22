@@ -47,7 +47,7 @@ async function saveEdited(kit: Kit) {
 <template>
   <div class="flex h-full min-h-0 flex-col gap-5 p-6">
     <PageHeader :title="t('kit.page.title')" :description="t('kit.page.description')">
-      <template #actions>
+      <template v-if="groups.length || editing" #actions>
         <UButton :label="t('kit.new.button')" icon="i-lucide-plus" size="sm" :disabled="editing !== null" @click="creating = true" />
       </template>
     </PageHeader>

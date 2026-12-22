@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { ItemSetBlocks } from '~/composables/useItemSetImport'
 import type { JevOption, LaidBuild } from '~/utils/jev-build'
 import type { BuildStep, DeviationReason, RankedSlot } from '~/utils/jev-recommend'
@@ -33,7 +34,7 @@ const { t } = useT()
 const { nameOf } = useChampionStatics()
 const compact = computed(() => new Intl.NumberFormat(getActiveLocale(), { notation: 'compact', maximumFractionDigits: 1 }))
 const tone = (value: number) => winRateTone(value)
-const signed = (value: number) => `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)}%`
+const signed = (value: number) => `${value >= 0 ? '+' : ''}${formatFixed(value * 100)}%`
 const wpaTone = (value: number) => (value >= 0.01 ? 'text-primary' : value <= -0.01 ? 'text-error' : 'text-muted')
 const has = (value: number | null | undefined): value is number => value !== null && value !== undefined
 const score = (entry: RankedSlot, option: JevOption) => entry.teacherRanks

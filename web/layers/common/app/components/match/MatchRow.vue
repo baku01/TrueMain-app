@@ -14,6 +14,7 @@
   `actions` slot.
 -->
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import { championDisplayName } from '#shared/utils/champion-name'
 import type { MatchSummaryResponse } from '#shared/types/matches'
 import type {
@@ -88,7 +89,7 @@ const result = computed(() => resultTone(self.value.win))
 const queueLabel = computed(() => getQueueLabel(props.match.queueId, props.match.gameMode))
 const ago = computed(() => formatRelativeTime(props.match.gameStartTimeUtc))
 const lp = computed(() => self.value.lpDelta ?? null)
-const csPerMin = computed(() => (self.value.cs / Math.max(props.match.gameDurationSeconds / 60, 1)).toFixed(1))
+const csPerMin = computed(() => formatFixed(self.value.cs / Math.max(props.match.gameDurationSeconds / 60, 1)))
 </script>
 
 <template>
@@ -158,7 +159,8 @@ const csPerMin = computed(() => (self.value.cs / Math.max(props.match.gameDurati
             <p class="text-[11px] text-dimmed">{{ t('match.row.csPerMin', { value: csPerMin }) }}</p>
           </div>
           <div v-if="match.badges?.length" class="hidden min-w-0 flex-1 @[44rem]:block">
-            <MatchRowBadges :badges="match.badges" />
+            <!-- One line, the pills that fit: wrapped, they made some rows twice as tall as the others. -->
+            <MatchRowBadges :badges="match.badges" class="h-6 overflow-hidden" />
           </div>
         </div>
       </div>

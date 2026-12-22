@@ -1,3 +1,5 @@
+import { formatFixed } from './number-locale'
+
 /**
  * The KDA ratio, the one way every surface computes and writes it (#2031).
  *
@@ -28,10 +30,10 @@ export function kdaRatio(line: KdaLine): number {
 
 /** A ratio already computed (an aggregate, an API field): `3.67`. */
 export function formatKdaRatio(ratio: number): string {
-  return ratio.toFixed(KDA_DIGITS)
+  return formatFixed(ratio, KDA_DIGITS)
 }
 
-/** One game's line as its label: `3.67 KDA`, or `Perfect` when the player never died. */
-export function formatKda(line: KdaLine): string {
-  return line.deaths === 0 ? 'Perfect' : `${formatKdaRatio(kdaRatio(line))} KDA`
+/** One game's line as its label: `3.67 KDA`, or `perfect`'s word when the player never died. */
+export function formatKda(line: KdaLine, perfect = 'Perfect'): string {
+  return line.deaths === 0 ? perfect : `${formatKdaRatio(kdaRatio(line))} KDA`
 }

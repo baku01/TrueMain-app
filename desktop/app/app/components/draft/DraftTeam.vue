@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
+import { formatFixed } from '#shared/utils/number-locale'
 import { getPositionIconUrl } from '#shared/utils/ddragon'
 import { POSITIONS, positionLabel } from '#common/utils/positions'
 import type { DropdownMenuItem } from '@nuxt/ui'
@@ -101,9 +103,9 @@ function countersOf(row: TeamRow): EnemyCounter[] {
 function counterTip(counter: EnemyCounter, enemyId: number) {
   return t('draft.counters.tip', {
     name: nameOf(counter.championId),
-    rate: `${(counter.winRate * 100).toFixed(1)}%`,
+    rate: `${formatFixed(counter.winRate * 100)}%`,
     enemy: nameOf(enemyId),
-    games: counter.games.toLocaleString(),
+    games: formatCount(counter.games),
   })
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { MatchDetailParticipant } from '#shared/types/match-detail'
 import type { MatchDetailStat } from './MatchDetailStatGrid.vue'
 
@@ -13,10 +14,10 @@ const props = defineProps<{
 const stats = computed<MatchDetailStat[]>(() => {
   const p = props.participant
   return [
-    { value: p.csPerMin.toFixed(1), label: t('match.perMinute.cs'), tone: 'text-default' },
-    { value: p.visionPerMin.toFixed(1), label: t('match.perMinute.vision'), tone: 'text-default' },
-    { value: p.damagePerMin.toFixed(0), label: t('match.perMinute.damage'), tone: 'text-default' },
-    { value: p.goldPerMin.toFixed(0), label: t('match.perMinute.gold'), tone: 'text-default' },
+    { value: formatFixed(p.csPerMin), label: t('match.perMinute.cs'), tone: 'text-default' },
+    { value: formatFixed(p.visionPerMin), label: t('match.perMinute.vision'), tone: 'text-default' },
+    { value: formatFixed(p.damagePerMin, 0), label: t('match.perMinute.damage'), tone: 'text-default' },
+    { value: formatFixed(p.goldPerMin, 0), label: t('match.perMinute.gold'), tone: 'text-default' },
   ]
 })
 </script>

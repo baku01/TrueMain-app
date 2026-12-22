@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { MatchBadge } from '#shared/types/matches'
 import type { BadgeTier } from '#common/utils/match-badges'
 import { BADGE_LOOK } from '#common/utils/match-badges'
@@ -30,7 +31,7 @@ const pills = computed(() => props.badges.map((badge) => {
     icon: look.icon,
     color: TIER_COLOR[look.tier],
     label: t(`match.badge.${badge.kind}`),
-    tip: t(`match.badge.${badge.kind}.tip`, { value: badge.value?.toLocaleString() ?? '', target: badge.target?.toLocaleString() ?? '' }),
+    tip: t(`match.badge.${badge.kind}.tip`, { value: badge.value == null ? '' : formatCount(badge.value), target: badge.target == null ? '' : formatCount(badge.target) }),
   }
 }))
 /** Nuxt UI's tooltip is one 24 px line: a title over a sentence needs its height. */

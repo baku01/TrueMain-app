@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { Parts, RankedSlot } from '~/utils/jev-recommend'
 import { formatPercentage } from '#shared/utils/ddragon'
 import { getActiveLocale } from '#common/utils/i18n'
@@ -22,7 +23,7 @@ const { t } = useT()
 const compactNum = computed(() => new Intl.NumberFormat(getActiveLocale(), { notation: 'compact', maximumFractionDigits: 1 }))
 const tone = (value: number) => winRateTone(value)
 const percent = (value: number | undefined) => `${Math.round((value ?? 0) * 100)}%`
-const signed = (value: number) => `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)}%`
+const signed = (value: number) => `${value >= 0 ? '+' : ''}${formatFixed(value * 100)}%`
 const wpaTone = (value: number) => (value >= 0.01 ? 'text-primary' : value <= -0.01 ? 'text-error' : 'text-muted')
 const slotLabel = (entry: RankedSlot) => {
   if (entry.slot.kind !== 'item') return t(`jev.slot.${entry.slot.name}`)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { StaticItemData, StaticSummonerSpellData } from '#shared/types/static-data'
 import { formatPercentage } from '#shared/utils/ddragon'
 
@@ -108,7 +109,7 @@ const columns = computed(() => [
           </td>
           <td class="py-1.5 text-right font-semibold tabular-nums" :class="tone(row.winRate)">{{ formatPercentage(row.winRate, 2) }}</td>
           <td class="py-1.5 text-right tabular-nums text-muted">{{ formatPercentage(row.pickRate, 2) }}</td>
-          <td class="py-1.5 text-right tabular-nums text-muted">{{ row.games.toLocaleString() }}</td>
+          <td class="py-1.5 text-right tabular-nums text-muted">{{ formatCount(row.games) }}</td>
           <td v-if="timed" class="py-1.5 text-right tabular-nums text-dimmed">{{ row.minute !== undefined ? t('analytics.table.minuteValue', { minute: row.minute }) : '—' }}</td>
         </tr>
       </tbody>

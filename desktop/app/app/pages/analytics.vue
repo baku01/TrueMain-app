@@ -163,7 +163,7 @@ const trendEmpty = computed(() => !analytics.value || Object.values(analytics.va
         <UBadge :label="t('analytics.source', { source })" color="neutral" variant="subtle" class="ml-auto" />
       </div>
 
-      <p v-if="championId === null" class="surface rounded-xl px-4 py-10 text-center text-sm text-muted">{{ t('analytics.pick') }}</p>
+      <EmptyState v-if="championId === null" class="py-20" icon="i-tabler-chart-dots-3" :title="t('analytics.pick')" />
 
       <template v-else>
         <header class="flex flex-wrap items-center gap-4 surface rounded-2xl bg-gradient-to-br from-primary/10 via-[var(--tm-pane)] to-[var(--tm-pane)] p-4">

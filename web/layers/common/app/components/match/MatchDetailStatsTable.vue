@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
+import { formatFixed } from '#shared/utils/number-locale'
 import type { MatchDetailParticipant } from '#shared/types/match-detail'
 import type { ChampionStaticListItem } from '#shared/types/static-data'
 import { championDisplayName } from '#shared/utils/champion-name'
@@ -22,7 +24,7 @@ const players = computed(() => [...props.blueTeam, ...props.redTeam])
 interface Row { label: string, value: (p: MatchDetailParticipant) => number, format?: (value: number) => string }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
-const decimal = (value: number) => value.toFixed(1)
+const decimal = (value: number) => formatFixed(value)
 
 const rows = computed<Row[]>(() => [
   { label: t('match.stats.kills'), value: p => p.kills },
@@ -30,13 +32,13 @@ const rows = computed<Row[]>(() => [
   { label: t('match.stats.assists'), value: p => p.assists },
   { label: t('match.stats.killParticipation'), value: p => p.killParticipation, format: percent },
   { label: t('match.stats.damage'), value: p => p.totalDamageDealtToChampions },
-  { label: t('match.stats.damagePerMin'), value: p => p.damagePerMin, format: value => Math.round(value).toLocaleString() },
+  { label: t('match.stats.damagePerMin'), value: p => p.damagePerMin, format: value => formatCount(Math.round(value)) },
   { label: t('match.stats.gold'), value: p => p.goldEarned },
-  { label: t('match.stats.goldPerMin'), value: p => p.goldPerMin, format: value => Math.round(value).toLocaleString() },
+  { label: t('match.stats.goldPerMin'), value: p => p.goldPerMin, format: value => formatCount(Math.round(value)) },
   { label: t('match.stats.cs'), value: p => p.cs },
   { label: t('match.stats.csPerMin'), value: p => p.csPerMin, format: decimal },
   { label: t('match.stats.vision'), value: p => p.visionScore },
-  { label: t('match.stats.visionPerMin'), value: p => p.visionPerMin, format: value => value.toFixed(2) },
+  { label: t('match.stats.visionPerMin'), value: p => p.visionPerMin, format: value => formatFixed(value, 2) },
   { label: t('match.stats.level'), value: p => p.champLevel },
 ])
 
@@ -45,7 +47,7 @@ const cells = computed(() => rows.value.map((row) => {
   const top = Math.max(...values)
   return {
     label: row.label,
-    values: values.map(value => ({ text: row.format ? row.format(value) : value.toLocaleString(), top: value === top && top > 0 })),
+    values: values.map(value => ({ text: row.format ? row.format(value) : formatCount(value), top: value === top && top > 0 })),
   }
 }))
 </script>
