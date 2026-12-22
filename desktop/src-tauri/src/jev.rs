@@ -98,6 +98,7 @@ pub fn jev_set_provider(app: tauri::AppHandle, kind: ProviderKind) -> Result<Key
     jev_local::write_provider(&app.config().identifier, &Provider { kind })?;
     if kind == ProviderKind::Typesafe {
         // ~600 MB the player no longer asks: loaded again if they come back.
+        crate::jev_teacher::unload(&app);
         jev_local::unload_later(&app.state::<jev_local::LocalState>());
     }
     Ok(current_status(&app))
@@ -290,6 +291,7 @@ mod tests {
     fn local(installed: bool) -> jev_local::LocalStatus {
         jev_local::LocalStatus {
             installed,
+            teacher_installed: false,
             downloading: false,
             total_bytes: 1,
             leftover_bytes: 0,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { MatchDetailParticipant } from '#shared/types/match-detail'
 import type { ChampionStaticListItem, RuneTreeResponse } from '#shared/types/static-data'
 import { championDisplayName } from '#shared/utils/champion-name'
@@ -73,7 +74,7 @@ function perk(id: number) {
 
     <UTooltip v-if="stats.damage !== null" :content="{ side: 'top' }" :ui="STATS_TOOLTIP">
       <p class="cursor-help text-center leading-tight">
-        <span class="block text-sm font-semibold tabular-nums text-highlighted">{{ stats.damage.toLocaleString() }}</span>
+        <span class="block text-sm font-semibold tabular-nums text-highlighted">{{ formatCount(stats.damage) }}</span>
         <span class="text-[10px] uppercase tracking-wide text-muted">{{ t('match.runes.damage') }}</span>
       </p>
       <template #content>

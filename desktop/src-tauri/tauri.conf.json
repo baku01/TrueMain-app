@@ -34,6 +34,9 @@
     }
   },
   "bundle": {
+    "resources": {
+      "../crates/jev-local/src/teacher/LICENSE-Teacher": "LICENSE-Teacher"
+    },
     "active": true,
     "targets": [
       "dmg",

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { TrendSeries } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
 import { rankColor } from '~/utils/rank-colors'
@@ -33,7 +34,7 @@ const charts = computed(() => (['winRate', 'pickRate', 'banRate', 'games'] as co
     label: `${point.label}: ${format(point.value)}`,
   }))
   const path = (line: TrendSeries) => pointCoords(line).map((pt, index) => `${index ? 'L' : 'M'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')
-  const format = (value: number) => (key === 'games' ? Math.round(value).toLocaleString() : formatPercentage(value, 2))
+  const format = (value: number) => (key === 'games' ? formatCount(Math.round(value)) : formatPercentage(value, 2))
   return { key, series, path, pointCoords, min: format(min), max: format(max), last: series[0]?.points.at(-1) ? format(series[0].points.at(-1)!.value) : '—', single: series.every(line => line.points.length < 2) }
 }).filter(chart => chart.series.length))
 const brackets = computed(() => [...new Set(props.trend.winRate.map(line => line.label))])

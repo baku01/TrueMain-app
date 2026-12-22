@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { numberLocale } from '#shared/utils/number-locale'
 import type { StaticItemData, StaticSummonerSpellData } from '#shared/types/static-data'
 import type { Measure } from '~/utils/blitz/options'
 import { formatPercentage } from '#shared/utils/ddragon'
@@ -35,7 +36,7 @@ const icon = computed(() => ({ width: `${size.value}px`, height: `${size.value}p
 const note = computed(() => props.options.find(option => option.note)?.note ?? null)
 const percent = (value: number, digits = 1) => formatPercentage(value, digits)
 /** Hundreds of thousands of games read as `396.9K`: the figure is a sample size, not a count to read digit by digit. */
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+const compact = new Intl.NumberFormat(numberLocale(), { notation: 'compact', maximumFractionDigits: 1 })
 const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ? 'text-muted' : 'text-highlighted')
 /** The win rate's chip in a row: the accent above even, muted below. */
 const chip = (value: number) => (value >= 0.52 ? 'bg-primary/15 text-primary' : value < 0.48 ? 'bg-accented text-muted' : 'bg-accented text-highlighted')

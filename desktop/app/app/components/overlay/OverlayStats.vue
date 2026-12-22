@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { ClockSync } from '~/composables/useGameClock'
 import { useGameClock } from '~/composables/useGameClock'
 import type { GameState } from '~/types/game'
@@ -78,7 +79,7 @@ const STANDING: Record<PaceStanding, { icon: string, tone: string }> = {
 const comparisons = computed(() => {
   const reference = props.reference
   const row = (comparison: PaceComparison | null | undefined, digits: number) => comparison
-    ? { ...STANDING[comparison.standing], median: comparison.median.toFixed(digits) }
+    ? { ...STANDING[comparison.standing], median: formatFixed(comparison.median, digits) }
     : null
   return { cs: row(reference?.cs, 1), gold: row(reference?.gold, 0) }
 })
@@ -135,14 +136,14 @@ const gradient = `pace-${useId()}`
           <span v-if="cs > 0" class="font-medium normal-case tracking-normal tabular-nums text-muted">{{ cs }} CS</span>
         </span>
         <span class="relative">
-          <span class="stat-value text-xl leading-none tabular-nums transition-[color,text-shadow] duration-300" :class="gain ? 'text-primary pace-glow' : 'text-highlighted'">{{ csPerMinute === null ? '–' : csPerMinute.toFixed(1) }}</span>
+          <span class="stat-value text-xl leading-none tabular-nums transition-[color,text-shadow] duration-300" :class="gain ? 'text-primary pace-glow' : 'text-highlighted'">{{ csPerMinute === null ? '–' : formatFixed(csPerMinute) }}</span>
           <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
             <span v-if="gain" :key="gain.id" class="pace-gain pointer-events-none absolute -top-1 left-full ml-1 text-mini font-semibold tabular-nums text-primary">+{{ gain.amount }}</span>
           </Transition>
         </span>
         <span v-if="recent" class="mt-1 flex items-center gap-1 whitespace-nowrap text-2xs leading-none tabular-nums text-muted">
           <UIcon :name="recent.icon" :class="['size-2.5 shrink-0', recent.tone]" />
-          {{ recent.value.toFixed(1) }} {{ t('overlay.stats.now') }}
+          {{ formatFixed(recent.value) }} {{ t('overlay.stats.now') }}
         </span>
       </div>
       <svg v-if="curve" :width="WIDTH" :height="HEIGHT" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" class="overflow-visible text-primary" aria-hidden="true">

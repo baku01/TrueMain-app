@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { numberLocale } from '#shared/utils/number-locale'
 import type { StaticItemData } from '#shared/types/static-data'
 import type { ItemSlot } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
@@ -13,7 +14,7 @@ const props = defineProps<{ slots: ItemSlot[], items: Record<number, StaticItemD
 // lolalytics counts "no boots" as a boots option under an id that is no item: only real items are listed.
 const shown = computed(() => props.slots.map(slot => ({ ...slot, options: slot.options.filter(option => props.items[option.itemIds[0]!]) })).filter(slot => slot.options.length))
 const { t } = useT()
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+const compact = new Intl.NumberFormat(numberLocale(), { notation: 'compact', maximumFractionDigits: 1 })
 const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ? 'text-muted' : 'text-highlighted')
 </script>
 

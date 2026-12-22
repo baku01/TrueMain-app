@@ -1,7 +1,7 @@
 import type { ChampionAnalytics, LaneRows } from '~/utils/sources/analytics'
 import type { Obj } from '~/utils/sources/opgg'
 import { emptyAnalytics, summaryFromOptions } from '~/utils/sources/analytics'
-import { POSITION, analysis, asList, items, num, optionsOf } from '~/utils/sources/opgg'
+import { POSITION, analysis, asList, items, laneRecord, measured, num, optionsOf } from '~/utils/sources/opgg'
 
 /**
  * op.gg's analytics, from the one champion analysis its API answers: the
@@ -21,8 +21,7 @@ export async function opggAnalytics(championId: number, position: string, eloBra
 
   analytics.patch = win ? String(win.version) : null
   analytics.header = {
-    games: num(average?.play),
-    winRate: num(average?.win_rate),
+    ...laneRecord(data, position),
     pickRate: num(average?.pick_rate),
     banRate: num(average?.ban_rate),
     tier: average?.tier === undefined ? null : String(average.tier),
@@ -37,7 +36,7 @@ export async function opggAnalytics(championId: number, position: string, eloBra
     position: POSITION[String(lane.name).toLowerCase()] ?? String(lane.name),
     share: lanesGames > 0 ? num((lane.stats as Obj | undefined)?.play) / lanesGames : 0,
   })).sort((a, b) => b.share - a.share)
-  analytics.options = optionsOf(data)
+  analytics.options = optionsOf(data, position)
   if (analytics.options) {
     analytics.summary = { common: summaryFromOptions(analytics.options, false), winning: summaryFromOptions(analytics.options, true) }
     analytics.skillPaths.priority = analytics.options.skills.map(skill => ({ ...skill }))
@@ -61,7 +60,7 @@ export async function opggAnalytics(championId: number, position: string, eloBra
   const synergies = data.synergies as Obj | undefined
   analytics.synergies = Object.entries(synergies ?? {}).map(([lane, list]): LaneRows => ({
     position: POSITION[lane] ?? lane.toUpperCase(),
-    rows: asList(list).map(entry => ({ championId: num(entry.synergy_champion_id), winRate: num(entry.win_rate), pickRate: null, games: num(entry.play) })),
+    rows: asList(list).map(entry => ({ championId: num(entry.synergy_champion_id), winRate: measured(entry).winRate, pickRate: null, games: num(entry.play) })),
   })).filter(lane => lane.rows.length > 0)
 
   if (win) {

@@ -95,7 +95,7 @@ const tone = (value: number) => winRateTone(value)
           @update:champion-id="pick"
         />
 
-        <p v-if="championId === null" class="surface rounded-xl px-4 py-10 text-center text-sm text-muted">{{ t('probuild.champion.pick') }}</p>
+        <EmptyState v-if="championId === null" class="py-20" icon="i-lucide-trophy" :title="t('probuild.champion.pick')" />
 
         <template v-else-if="result">
           <header class="flex flex-wrap items-center gap-4 surface rounded-xl bg-gradient-to-br from-primary/10 via-[var(--tm-pane)] to-[var(--tm-pane)] p-4">

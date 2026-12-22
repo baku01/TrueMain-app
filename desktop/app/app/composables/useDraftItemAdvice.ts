@@ -54,7 +54,7 @@ export function useDraftItemAdvice(subject: Ref<BuildSubject | null>) {
     try {
       const opponent = current.request.enemies.find(enemy => enemy.position === current.request.position)?.championId ?? null
       const [options, pro] = await Promise.all([
-        activeProvider()!.options(current.championId, current.request.position, opponent),
+        activeProvider().measured(current.championId, current.request.position, opponent),
         // The pros' games are Blitz's, whatever the source: none of the others lists them.
         readProMatches(current.championId, current.request.position).catch(() => []),
       ])

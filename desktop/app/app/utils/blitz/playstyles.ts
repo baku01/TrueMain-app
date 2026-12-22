@@ -100,8 +100,13 @@ export async function readBlitzOtpBuilds(championId: number, position: string): 
  * options under its name. Null when the lane has no document of that name.
  */
 export async function playstyleOptions(championId: number, position: string, name: string, otp = false): Promise<BuildOptions | null> {
+  const options = await measuredPlaystyle(championId, position, name, otp)
+  return options ? normalizeBuildOptions(options) : null
+}
+
+/** The same options as Blitz counted them, for Jev to rank within (`utils/jev-bases`). */
+export async function measuredPlaystyle(championId: number, position: string, name: string, otp = false): Promise<BuildOptions | null> {
   const docs = await readBlitzBuildRows(championId, position, null, otp)
   const doc = docs.length > 1 || otp ? docs.find(entry => playstyleName(entry) === name) : most(docs)
-  const options = doc ? await blitzOptionsOf(doc) : null
-  return options ? normalizeBuildOptions(options) : null
+  return doc ? await blitzOptionsOf(doc) : null
 }

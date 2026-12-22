@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 /**
  * A guide's rating as MOBAFire draws it: its score out of 10 in a ring that
  * fills with it, lit while the guide is rated this season, and its votes
@@ -39,10 +40,9 @@ const offset = computed(() => CIRCUMFERENCE * (1 - Math.min(10, Math.max(0, prop
       </svg>
       <span class="absolute inset-0 flex items-center justify-center font-bold tabular-nums text-highlighted" :class="large ? 'text-xl' : 'text-base'">{{ score ?? '–' }}</span>
     </div>
-    <div class="flex flex-col items-start text-xs tabular-nums">
-      <span class="flex items-center gap-1 font-semibold text-data-good"><UIcon name="i-lucide-thumbs-up" class="size-3.5" />{{ up.toLocaleString() }}</span>
-      <span class="stat-label text-3xs!">{{ t('guides.votes') }}</span>
-      <span class="flex items-center gap-1 text-muted"><UIcon name="i-lucide-thumbs-down" class="size-3.5" />{{ down.toLocaleString() }}</span>
+    <div class="flex flex-col items-start gap-1 text-xs tabular-nums" :title="t('guides.votes')">
+      <span class="flex items-center gap-1 font-semibold text-data-good"><UIcon name="i-lucide-thumbs-up" class="size-3.5" />{{ formatCount(up) }}</span>
+      <span class="flex items-center gap-1 text-muted"><UIcon name="i-lucide-thumbs-down" class="size-3.5" />{{ formatCount(down) }}</span>
     </div>
   </div>
 </template>

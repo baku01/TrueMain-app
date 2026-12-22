@@ -1,5 +1,6 @@
 import type { StaticItemData } from '#shared/types/static-data'
 import type { GamePlayer, GameState, GameTeam } from '~/types/game'
+import { formatFixed } from '#shared/utils/number-locale'
 import { itemGold, sideInLaneOrder } from '~/utils/item-value'
 
 /**
@@ -56,5 +57,5 @@ export function lanePlates(game: GameState, items: Record<number, StaticItemData
 export function plateGold(gold: number): string {
   if (gold < 1000) return String(Math.round(gold))
   const thousands = Math.round(gold / 100) / 10
-  return `${thousands >= 10 ? Math.round(thousands) : thousands}k`
+  return `${thousands >= 10 ? Math.round(thousands) : formatFixed(thousands, Number.isInteger(thousands) ? 0 : 1)}k`
 }

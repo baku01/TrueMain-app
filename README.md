@@ -97,8 +97,8 @@ O app do macOS é assinado em modo ad hoc, sem certificado da Apple, e não é n
 - **O cliente do League of Legends** instalado no mesmo computador. O TrueMain o encontra sozinho, no macOS e no
   Windows.
 - **Internet**, para as estatísticas e as imagens do jogo.
-- **Opcional:** uma chave do [Jev](https://typesafe.ai) para o modo *Confronto · Jev*. Ela é sua, fica só neste
-  computador e só é usada quando você pede.
+- A chave do [Jev](https://typesafe.ai) é opcional. Para builds locais, escolha **Configurações → Integrações →
+  Jev → Modelo local** e clique em **Perguntar ao Jev** na aba **Builds**.
 
 ## Primeiros passos
 
@@ -155,6 +155,12 @@ flowchart TB
 - **Aba Builds:** runas, feitiços, itens iniciais, ordem de itens e de habilidades em largura cheia, com a variação
   para o draft atual, estilos de jogo, builds de pros, one-tricks e os cards de *Ganha de* / *Counters*.
 - **Modo Jev:** com a sua chave do Jev, as builds e picks são avaliados contra os kits do time inimigo.
+- **Builds locais experimentais** usam o [Teacher](https://github.com/fpramunno/lol-item-recommender).
+  A primeira comparação de compras baixa 33 MB do Google Drive do autor. O app verifica o arquivo e executa
+  o modelo com Metal no macOS ou na CPU. O draft fica no computador. A simulação estima tempo, ouro e nível,
+  considera as compras anteriores e ordena itens da fonte selecionada. O modelo não tem um campo de time
+  para distinguir aliados de adversários. Runas, feitiços e escolhas sem previsão seguem a popularidade.
+  As sugestões locais de campeões usam outro modelo, o Verdict, disponível nas configurações.
 - **Lobby do Swiftplay:** configura e importa as builds dos dois campeões escolhidos.
 
 ### Importação de runas e itens

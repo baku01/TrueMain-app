@@ -1036,6 +1036,18 @@ scores an off-class item low; the item reads' cache key carries the questions' v
   base 36. The page takes no region, so a matchup is every server's. Blitz reads the matchup's own build document,
   never the lane's in its place, its header from the lane's matchups; the win rate is set against the champion's
   usual one. op.gg, Tencent and TrueMain measure none: the page says so and shows the lane (2026-11-10) — no issue yet
+- The sources' lists are cleaned up for what a view shows, never for what an algorithm chooses from: the views read
+  `ActiveProvider.options` (a core's third items folded into the most played, thin entries dropped or shrunk once toward
+  their own list's rate), while Jev, Teacher and the draft build read `measured`, every option with its own games. A
+  share on another scale is brought to the first source's before it is pooled — Blitz's picks to ten a game, op.gg's
+  cores from the games that finished three items —, op.gg's rounded rates are recomputed from its counts, two patches
+  are never blended, and a list read without one of its sources is read again after a minute. Jev is asked again three
+  times when busy (429, 529), once after a failure on the way, never the local model; Teacher never takes a purchase
+  that wins credibly less than the most played (2026-12-22) — #24
+- Every palette theme is made legible by one rule (`flavorTokens`, `utils/contrast`) rather than theme by theme: small
+  text and accents reach 4.5:1 on a pane, faint type and marks 3:1, a published colour that falls short moved the
+  least it takes toward black (light) or white (dark). The palettes are made for an editor's ground: as published,
+  Rosé Pine Dawn's secondary type read at 2.2:1. The app's icon keeps the published colour (2026-12-22) — #24
 
 **The phone companion is a native Android app driving the client through the desktop, over the local network only,
 on TrueMain's own protocol.** Modelled on Lexu (an Electron connector + an Expo app over Socket.IO on the LAN), but

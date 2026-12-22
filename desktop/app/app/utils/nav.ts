@@ -58,12 +58,22 @@ export function navMatches(path: string, prefix: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`)
 }
 
+/** The pages reached from another one, not from the rail, each filed with the rail's page it belongs to. */
+const FILED_WITH: Record<string, string> = {
+  '/lobby': '/draft',
+  '/nerd-stats': '/',
+  '/analytics': '/champions',
+  '/classes': '/champions',
+  '/matchup': '/champions',
+  '/probuild': '/champions',
+  '/stats': '/champions',
+}
+
 /**
  * The message key of the section `path` sits in, as the rail files it; null
- * for a page outside the rail's sections (Settings, a player). Champion
- * select's Swiftplay variant, the lobby, files under the live tools with it.
+ * for a page outside the rail's sections (Settings, a player).
  */
 export function navSection(path: string): string | null {
-  const page = path === '/lobby' || path.startsWith('/lobby/') ? '/draft' : path
+  const page = Object.entries(FILED_WITH).find(([route]) => navMatches(path, route))?.[1] ?? path
   return NAV_GROUPS.find(group => group.entries.some(entry => navMatches(page, entry.to)))?.label ?? null
 }

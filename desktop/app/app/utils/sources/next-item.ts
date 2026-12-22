@@ -57,7 +57,10 @@ function boardFor(provider: Provider, championId: number, body: NextItemRequest)
       if (!options) return null
       return { options, traits, items, pros: proShares(pros, opponent, items) }
     })()
-    answer.catch(() => boards.delete(key))
+    // A board no source answered is asked again at the next read, not kept empty for the game.
+    answer.then((board) => {
+      if (!board) boards.delete(key)
+    }).catch(() => boards.delete(key))
     boards.set(key, answer)
     // A handful of boards a session: the oldest goes first.
     if (boards.size > 8) boards.delete(boards.keys().next().value!)

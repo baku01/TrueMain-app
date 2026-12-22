@@ -194,12 +194,12 @@ const inspected = computed(() => {
     </p>
 
     <template v-if="shown.length || others.length">
-      <div class="grid min-h-0 flex-1 items-stretch gap-3" :class="mode === 'pick' && cards.length ? 'lg:grid-cols-[minmax(16.5rem,18.5rem)_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]' : ''">
+      <div class="grid min-h-0 flex-1 items-stretch gap-3" :class="mode === 'pick' && cards.length ? 'md:grid-cols-[minmax(16.5rem,18.5rem)_minmax(0,1fr)] xl:grid-cols-[21rem_minmax(0,1fr)]' : ''">
         <!-- The card in focus is ringed by CSS (the style below), never by a hovered id held here: one would re-render every card on each hover. -->
         <ol
           v-if="cards.length"
           class="suggestion-grid"
-          :class="mode === 'pick' ? 'flex min-h-0 flex-col gap-0.5 overflow-y-auto pr-1' : 'grid grid-cols-2 gap-2.5 overflow-y-auto @lg:grid-cols-3 @5xl:grid-cols-5'"
+          :class="mode === 'pick' ? 'flex min-h-0 flex-col gap-0.5 overflow-y-auto pr-1' : 'grid grid-cols-2 content-start gap-2.5 overflow-y-auto @lg:grid-cols-3 @3xl:grid-cols-5'"
         >
           <li
             v-for="(item, index) in cards"

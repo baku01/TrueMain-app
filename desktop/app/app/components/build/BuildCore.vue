@@ -76,7 +76,7 @@ withDefaults(defineProps<{
           <span v-if="runePage && runePage.games > 0" class="whitespace-nowrap text-xs tabular-nums text-muted">{{ formatPercentage(runePage.winRate, 1) }} · {{ t('build.skillGrid.games', { games: formatCount(runePage.games) }) }}</span>
           <BuildRuneImport v-if="runePage && runeTree && championName !== null" :page="runePage" :champion="championName" :closed-hint="t('app.status.clientOff')" labeled class="ml-auto shrink-0" />
         </div>
-        <div ref="runesBox" class="flex w-full flex-1 items-center justify-center overflow-hidden">
+        <div ref="runesBox" class="flex w-full flex-1 items-start justify-center overflow-hidden pt-2">
           <ChampionCoreRunes v-if="runePage && runeTree" :page="runePage" :tree="runeTree" :size="runeSize" :keystone-size="Math.round(runeSize * 1.3)" />
           <p v-else-if="!runePage && noRunesMessage" class="text-sm text-muted">{{ noRunesMessage }}</p>
         </div>
@@ -88,12 +88,12 @@ withDefaults(defineProps<{
           <h3 class="whitespace-nowrap text-sm font-semibold text-highlighted">{{ t('build.compact.spellsBuilds') }}</h3>
           <span class="ml-auto shrink-0"><slot name="itemImport" /></span>
         </div>
-        <div class="grid justify-items-center gap-4" :class="questReward ? 'grid-cols-3' : 'grid-cols-2'">
+        <div class="grid gap-4" :class="questReward ? 'grid-cols-3' : 'grid-cols-2'">
           <ChampionCoreSpells :summoners="summonerSpells" :summoners-map="summonersMap" :summoners-pending="summonersPending" />
           <ChampionCoreStarterItems :starter="starterItems" :items-map="itemsMap" />
           <BuildQuestReward v-if="questReward" :reward="questReward" :items-map="itemsMap" />
         </div>
-        <ChampionCoreBuildPath :path="itemPath" :items-map="itemsMap" />
+        <ChampionCoreBuildPath :path="itemPath" :items-map="itemsMap" class="items-start! [&>div]:justify-start!" />
         <div class="grid grid-cols-2 gap-4">
           <ChampionCoreBoots :boots="boots" :items-map="itemsMap" />
           <div v-if="situational.length" class="flex flex-col gap-2">

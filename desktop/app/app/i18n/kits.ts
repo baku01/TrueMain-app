@@ -297,7 +297,7 @@ export default {
     'build.questReward.title': 'Recompensa da missão',
     'build.questReward.hint': 'Escolha ao completar a missão de suporte: não é comprada.',
     'build.compact.thisDraft': 'Este draft',
-    'build.compact.pros': 'Jogadores profissionais',
+    'build.compact.pros': 'Profissionais',
     'build.compact.gameWinRate': 'Vitória com esta build',
     'build.compact.laneWinRate': 'Rota ganha aos 15 min',
     'build.compact.laneWinRateHint': 'Parte destas partidas em que a rota estava à frente aos 15 minutos: como a rota vai, não quem venceu a partida.',

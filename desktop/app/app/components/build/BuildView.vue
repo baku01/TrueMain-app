@@ -165,12 +165,11 @@ const emptyMessage = computed(() => t('build.view.none'))
 </script>
 
 <template>
-  <!-- Champion select's card, as Blitz lays a build there: one header — whose build, which build, how it does — over the runes beside spells and build. -->
-  <!-- Never shorter than its cards: whatever follows it in the pane (a jungler's paths) starts below them, not over them. -->
+  <!-- Champion select's card, as Blitz lays a build there: one header — whose build, which build, how it does — over the runes beside spells and build. Never shorter than its cards: whatever follows it in the pane (a jungler's paths) starts below them, not over them. -->
   <div v-if="compact" class="flex flex-col gap-3">
-    <header class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-default pb-3">
-      <div class="min-w-48"><slot name="header" /></div>
-      <div class="flex flex-wrap gap-1.5">
+    <header class="flex items-start gap-4 border-b border-default pb-3">
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+      <div class="mr-1"><slot name="header" /></div><div class="flex flex-wrap gap-1.5">
         <button
           v-for="option in headerOptions"
           :key="option.key"
@@ -227,7 +226,7 @@ const emptyMessage = computed(() => t('build.view.none'))
               <span class="min-w-0 flex-1 truncate font-semibold">{{ option.name }}</span>
               <span v-if="option.key.startsWith('otp-')" class="rounded bg-primary/10 px-1 py-px text-3xs font-semibold text-primary">OTP</span>
               <span v-if="option.lowSample" class="rounded bg-accented/70 px-1 py-px text-3xs font-medium text-muted">{{ t('build.lowSample') }}</span>
-              <span class="tabular-nums text-muted">{{ option.games.toLocaleString() }}</span>
+              <span class="tabular-nums text-muted">{{ formatCount(option.games) }}</span>
               <span v-if="option.winRate !== null" class="w-12 text-right font-semibold tabular-nums" :class="option.lowSample ? 'text-muted' : winRateTone(option.winRate)">
                 <span v-if="option.lowSample" class="mr-0.5 font-normal text-dimmed">~</span>{{ formatPercentage(option.winRate, 1) }}
               </span>
@@ -251,7 +250,8 @@ const emptyMessage = computed(() => t('build.view.none'))
           </div>
         </template>
       </UPopover>
-      <div v-if="shown && !kitShown" class="ml-auto flex items-baseline gap-5 text-right">
+      </div>
+      <div v-if="shown && !kitShown" class="flex shrink-0 items-start gap-5 text-right">
         <div v-if="shown.winRate !== null" :title="shown.lowSample ? t('build.lowSampleHint') : undefined">
           <p class="text-lg font-bold leading-tight tabular-nums" :class="shown.lowSample ? 'text-muted' : winRateTone(shown.winRate)">
             <span v-if="shown.lowSample" class="mr-0.5 text-xs font-normal text-dimmed">~</span>{{ formatPercentage(shown.winRate, 1) }}

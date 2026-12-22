@@ -9,10 +9,9 @@ import { itemSetOf } from '~/utils/jev-recommend'
 import { INVENTORY, placeGames } from '~/utils/jev-build'
 import { readItemStats } from '~/utils/blitz/item-stats'
 import { most, readBlitzBuildDoc, readBlitzBuildRows } from '~/utils/blitz/builds'
-import { playstyleName, playstyleOptions } from '~/utils/blitz/playstyles'
+import { measuredPlaystyle, playstyleName } from '~/utils/blitz/playstyles'
 import { MIN_MATCHUP_GAMES, blitzOptionsOf } from '~/utils/sources/blitz'
 import { activeProvider } from '~/utils/sources'
-import { normalizeBuildOptions } from '~/utils/sources/normalize'
 
 /**
  * The family of builds Jev ranks within — its base. Jev's measured pool is
@@ -30,6 +29,11 @@ import { normalizeBuildOptions } from '~/utils/sources/normalize'
  * is one concrete build, not a family measured over games, so there is
  * nothing in it for Jev to rank — the build list marks how it fits the draft
  * instead (`utils/jev-row-fit`).
+ *
+ * Every base is read as measured, never as the views draw it
+ * (`utils/sources/normalize`): folding the cores by their first two items left
+ * Jev one third item to rank, with the games of all of them, and the display's
+ * floor dropped the boots `withDraftBoots` looks for.
  *
  * Changing the base never asks Jev: its calls are paid and wait for the
  * player's click. Its item reads are kept per patch, champion, lane and item,
@@ -60,7 +64,7 @@ export async function resolveBases(candidates: BaseCandidate[]): Promise<LoadedB
 
 /** The lane, every game: every source's options as one, averaged without counting a game twice (`activeProvider`). */
 export async function laneOptions(championId: number, position: string): Promise<BuildOptions | null> {
-  return await activeProvider().options(championId, position)
+  return await activeProvider().measured(championId, position)
 }
 
 /**
@@ -83,15 +87,13 @@ export async function lanePlaces(championId: number, position: string): Promise<
 /** Blitz's builds against the lane opponent; none below the games that let them stand on their own. */
 export async function matchupOptions(championId: number, position: string, opponentId: number): Promise<BuildOptions | null> {
   const doc = await readBlitzBuildDoc(championId, position, opponentId)
-  const options = doc && doc.games >= MIN_MATCHUP_GAMES ? await blitzOptionsOf(doc) : null
-  return options ? normalizeBuildOptions(options) : null
+  return doc && doc.games >= MIN_MATCHUP_GAMES ? await blitzOptionsOf(doc) : null
 }
 
 /** The one-tricks' games: their most played playstyle's document. */
 export async function otpOptions(championId: number, position: string): Promise<BuildOptions | null> {
   const doc = most(await readBlitzBuildRows(championId, position, null, true))
-  const options = doc ? await blitzOptionsOf(doc) : null
-  return options ? normalizeBuildOptions(options) : null
+  return doc ? await blitzOptionsOf(doc) : null
 }
 
 /** The bases a champion's lane can offer, before their options are read. */
@@ -100,7 +102,7 @@ export async function baseCandidates(championId: number, position: string, oppon
   return [
     { base: LANE_BASE, read: () => laneOptions(championId, position) },
     ...(opponentId ? [{ base: { key: `matchup:${opponentId}`, kind: 'matchup' as const, name: null }, read: () => matchupOptions(championId, position, opponentId) }] : []),
-    ...names.map(name => ({ base: { key: `style:${name}`, kind: 'playstyle' as const, name }, read: () => playstyleOptions(championId, position, name) })),
+    ...names.map(name => ({ base: { key: `style:${name}`, kind: 'playstyle' as const, name }, read: () => measuredPlaystyle(championId, position, name) })),
     { base: { key: 'otp', kind: 'otp' as const, name: null }, read: () => otpOptions(championId, position) },
   ]
 }

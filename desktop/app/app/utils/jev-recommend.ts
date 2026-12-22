@@ -121,6 +121,8 @@ export interface Scored {
 }
 
 export interface RankedSlot {
+  /** Local ordering among known candidates. No composite score is available. */
+  teacherRanks?: Record<string, number>
   slot: JevSlot
   /** The option taken: the most played, unless another has a reason to take its place (`DEVIATE`). */
   pick: JevOption

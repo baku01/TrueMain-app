@@ -65,7 +65,9 @@ function ensureParagraphBeforeLabels(doc: ParsedDocument): ParsedDocument {
       const labelKey = `${seg.tag.toLowerCase()}:${normalizedText}`
       const isReference = seenLabels.has(labelKey)
       seenLabels.add(labelKey)
-      if (isReference) {
+      // "Perde 10 <passive>de Glória</passive> ao morrer": a name in the middle
+      // of a sentence, in words the label was not written in.
+      if (isReference || (isMidSentence(result) && !isFlattenContinuation(result, seg.tag.toLowerCase()))) {
         // Retag references so the renderer can drop the header-style
         // (uppercase / tracking / text-xs) and keep the inline mention
         // visually subdued — otherwise an inline "IGNORE PAIN'S" looks
@@ -87,6 +89,12 @@ function ensureParagraphBeforeLabels(doc: ParsedDocument): ParsedDocument {
     result.push(seg)
   }
   return result
+}
+
+/** The last thing emitted is prose on the same line that no punctuation closed. */
+function isMidSentence(result: ParsedDocument): boolean {
+  const last = result.at(-1)
+  return last?.kind === 'text' && last.text.trim() !== '' && !/[.!?:;)]\s*$/.test(last.text)
 }
 
 function countTrailingBreaks(segments: ParsedDocument): number {

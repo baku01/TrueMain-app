@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { Camp, JungleSide, MapSide } from '~/utils/sources/opgg-jungle'
 import { readJunglePaths } from '~/utils/sources/opgg-jungle'
 import { formatCount } from '#shared/utils/counts'
@@ -41,7 +42,7 @@ const POSITION: Record<MapSide, Record<Camp, [number, number]>> = {
 }
 const points = computed(() => (shown.value && side.value ? shown.value.camps.map(camp => POSITION[side.value!.side][camp]) : []))
 const mapUrl = computed(() => (patch.value ? `https://ddragon.leagueoflegends.com/cdn/${patch.value}/img/map/map11.png` : null))
-const percent = (share: number) => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`
+const percent = (share: number) => `${formatFixed(share * 100, share < 0.1 ? 1 : 0)}%`
 </script>
 
 <template>

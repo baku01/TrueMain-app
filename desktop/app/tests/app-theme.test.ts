@@ -77,7 +77,7 @@ describe('app theme', () => {
     const tokens = flavorTokens('cinnamoroll-sakura', 'pink')
     expect(tokens['--ui-bg-elevated']).toBe('#ffd9e4')
     expect(tokens['--ui-primary']).toBe('#cf3f74')
-    expect(tokens['--color-ally']).toBe('#2f7fc2')
+    expect(tokens['--color-ally']).toBe('#2d7aba')
   })
 
   it('mixes two colours channel by channel', () => {
@@ -96,7 +96,8 @@ describe('app theme', () => {
     expect(mocha['--color-enemy']).toBe(PALETTES.mocha.red)
     const latte = flavorTokens('latte', 'blue')
     expect(latte['color-scheme']).toBe('light')
-    expect(latte['--color-rosegold-600']).toBe(PALETTES.latte.blue)
+    // Deepened just enough to read on Latte's panes (4.3:1 as published).
+    expect(latte['--color-rosegold-600']).toBe('#1d62eb')
     expect(latte['--ui-text-inverted']).toBe(PALETTES.latte.base)
   })
 
@@ -109,7 +110,7 @@ describe('app theme', () => {
   it('outranks the app\'s own blocks, and keeps Latte\'s art banners dark in Mocha\'s tones', () => {
     const css = themeCss({ theme: 'latte', accent: 'peach' })!
     expect(css).toContain('html:root[data-theme="latte"] {')
-    expect(css).toContain(`--ui-primary: ${PALETTES.latte.peach};`)
+    expect(css).toContain('--ui-primary: #bc4a08;')
     expect(css).toContain('html:root[data-theme="latte"] .on-art {')
     expect(css).toContain(`--ui-primary: ${PALETTES.mocha.peach};`)
     expect(themeCss({ theme: 'mocha', accent: 'peach' })).not.toContain('.on-art')

@@ -71,8 +71,8 @@ watch(sections, (list) => {
 </script>
 
 <template>
-  <div class="surface grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-xl lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-    <div class="flex min-h-0 flex-col border-b border-default lg:border-b-0 lg:border-r">
+  <div class="surface grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-xl md:grid-cols-[minmax(0,1fr)_minmax(0,23rem)]">
+    <div class="flex min-h-0 flex-col border-b border-default md:border-b-0 md:border-r">
       <div class="border-b border-default p-3">
         <UInput v-model="query" icon="i-lucide-search" :placeholder="t('runes.search')" class="w-full" :aria-label="t('runes.search')">
           <template v-if="query" #trailing>
@@ -104,7 +104,7 @@ watch(sections, (list) => {
                   v-for="id in block.perks"
                   :key="id"
                   type="button"
-                  class="rounded-full ring-2 ring-transparent transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-primary"
+                  class="flex rounded-full ring-2 ring-transparent transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-primary"
                   :class="id === selectedId ? 'ring-[var(--tree)]!' : ''"
                   :aria-label="runeTree?.perks[id]?.name"
                   :aria-current="id === selectedId"

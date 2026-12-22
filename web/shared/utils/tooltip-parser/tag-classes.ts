@@ -10,10 +10,11 @@
  * this table when a new tag surfaces in real patch data.
  */
 export const TAG_CLASS: Record<string, string> = {
-  // Structural wrappers (no class — children carry the styling; line breaks
-  // come from <br> tags between stat rows, not from a block label).
+  // Structural wrappers (children carry the emphasis; line breaks come from
+  // <br> tags between stat rows, not from a block label). A stat's own label
+  // ("Ability Power") is text of the wrapper itself, so it names its colour.
   maintext: '',
-  stats: '',
+  stats: 'text-default',
 
   // <attention> = numeric callout. The item parser retroactively retags each
   // `attention` segment into `attention<stat>` based on the following stat

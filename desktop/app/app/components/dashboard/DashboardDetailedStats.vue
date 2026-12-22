@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
+import { formatFixed } from '#shared/utils/number-locale'
 import type { DetailedStats, StatLine } from '~/utils/player-stats'
 import type { FormBenchmarkResponse } from '~/utils/form-benchmark'
 import type { ChampionStaticListItem } from '#shared/types/static-data'
@@ -33,9 +35,9 @@ const open = ref(false)
 const format = (value: number | null, line: StatLine) => {
   if (value === null) return '—'
   switch (line.unit) {
-    case 'share': return `${Math.round(value * 1000) / 10}%`
-    case 'number': return value.toFixed(2)
-    default: return value >= 100 ? Math.round(value).toLocaleString() : value.toFixed(1)
+    case 'share': return `${formatFixed(value * 100)}%`
+    case 'number': return formatFixed(value, 2)
+    default: return value >= 100 ? formatCount(Math.round(value)) : formatFixed(value)
   }
 }
 

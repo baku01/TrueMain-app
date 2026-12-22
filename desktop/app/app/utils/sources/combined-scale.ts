@@ -68,6 +68,18 @@ export function sameScale<T>(answers: T[], cells: (answer: T) => Map<string, num
   return alike(answers, cells, SAME_SCALE, false)
 }
 
+/** The middle value, the mean of the two middle ones of an even count; null for none. */
+function medianOf(values: number[]): number | null {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const at = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[at]! : (sorted[at - 1]! + sorted[at]!) / 2
+}
+
+/** `ratio` where it sets a share on another scale (`SAME_SCALE`), 1 where it does not or cannot tell. */
+export const rescaleOf = (ratio: number | null | undefined): number =>
+  (ratio && (ratio < SAME_SCALE[0] || ratio > SAME_SCALE[1]) ? ratio : 1)
+
 /**
  * The answers whose cells sit within `band` of the first answer's — the
  * first that has a positive one —, by the median of their ratios over the
@@ -82,12 +94,11 @@ function alike<T>(answers: T[], cells: (answer: T) => Map<string, number>, band:
   return counted.filter((entry) => {
     if (entry === first) return true
     if (!positive(entry)) return unmeasured
-    const ratios = [...entry.cells].flatMap(([key, value]) => {
+    const median = medianOf([...entry.cells].flatMap(([key, value]) => {
       const base = first.cells.get(key)
       return base && value > 0 ? [value / base] : []
-    }).sort((a, b) => a - b)
-    const median = ratios[Math.floor(ratios.length / 2)]
-    return median === undefined || (median >= band[0] && median <= band[1])
+    }))
+    return median === null || (median >= band[0] && median <= band[1])
   }).map(entry => entry.answer)
 }
 
@@ -103,10 +114,9 @@ export function scaleOf<T>(answers: T[], cells: (answer: T) => Map<string, numbe
   return new Map(counted.map(({ answer, cells: own }) => {
     if (!first) return [answer, null]
     if (answer === first.answer) return [answer, 1]
-    const ratios = [...own].flatMap(([key, value]) => {
+    return [answer, medianOf([...own].flatMap(([key, value]) => {
       const base = first.cells.get(key)
       return base && value > 0 ? [value / base] : []
-    }).sort((a, b) => a - b)
-    return [answer, ratios[Math.floor(ratios.length / 2)] ?? null]
+    }))]
   }))
 }

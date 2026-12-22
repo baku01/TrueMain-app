@@ -9,6 +9,8 @@ export default {
     'tooltip.cooldown': 'Cooldown:',
     'tooltip.cost': 'Cost:',
     'tooltip.range': 'Range:',
+    'tooltip.melee': 'melee',
+    'tooltip.ranged': 'ranged',
   },
   'pt-BR': {
     'tooltip.item.core': 'Item essencial',
@@ -17,5 +19,7 @@ export default {
     'tooltip.cooldown': 'Recarga:',
     'tooltip.cost': 'Custo:',
     'tooltip.range': 'Alcance:',
+    'tooltip.melee': 'corpo a corpo',
+    'tooltip.ranged': 'à distância',
   },
 } satisfies MessageDictionary

@@ -33,7 +33,7 @@ const flavor = computed(() => (isPaletteTheme(choice.value.theme) ? choice.value
       <p class="text-xs text-muted">{{ t('appearance.description') }}</p>
     </header>
 
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" role="radiogroup" :aria-label="t('appearance.title')">
+    <div class="grid grid-cols-3 gap-2.5 md:grid-cols-5" role="radiogroup" :aria-label="t('appearance.title')">
       <button
         v-for="theme in APP_THEMES"
         :key="theme"
@@ -45,7 +45,7 @@ const flavor = computed(() => (isPaletteTheme(choice.value.theme) ? choice.value
         @click="setTheme(theme)"
       >
         <!-- The frame along the top, the page, a pane on it with a line of text, and the accent. -->
-        <span class="flex aspect-[4/3] w-full flex-col justify-end gap-1.5 overflow-hidden rounded-lg border-t-[6px] p-2" :style="{ background: preview(theme).page, borderTopColor: preview(theme).frame }">
+        <span class="flex h-16 w-full flex-col justify-end gap-1.5 overflow-hidden rounded-lg border-t-[6px] p-2" :style="{ background: preview(theme).page, borderTopColor: preview(theme).frame }">
           <span class="flex flex-col gap-1 rounded-md p-1.5" :style="{ background: preview(theme).pane }">
             <span class="h-1.5 w-3/4 rounded-full" :style="{ background: preview(theme).text }" />
             <span class="h-1.5 w-1/2 rounded-full" :style="{ background: preview(theme).dim }" />

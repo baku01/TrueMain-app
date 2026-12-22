@@ -4,7 +4,7 @@ import type { MessageDictionary } from '#common/utils/i18n'
 export default {
   'en': {
     'nav.nerdStats': 'My stats',
-    'nerd.title': 'Stats for nerds',
+    'nerd.title': 'My stats',
     'nerd.description': 'Your match history turned into clear, actionable goals to help you climb — with every underlying stat and formula still available when you want to dig deeper.',
     'nerd.tabs': 'Sections',
     'nerd.tab.overview': 'How to improve',
@@ -597,7 +597,7 @@ export default {
   },
   'pt-BR': {
     'nav.nerdStats': 'Minhas estatísticas',
-    'nerd.title': 'Estatísticas para nerds',
+    'nerd.title': 'Minhas estatísticas',
     'nerd.description': 'Seu histórico traduzido em metas claras para subir de elo — juntando hábitos, campeões, rotas e rotina, com a matemática completa sempre a um clique.',
     'nerd.tabs': 'Seções',
     'nerd.tab.overview': 'Como melhorar',

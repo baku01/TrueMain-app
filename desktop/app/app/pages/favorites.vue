@@ -39,12 +39,9 @@ function confirmAndClear() {
       <div v-if="!championsHydrated" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <USkeleton v-for="i in 3" :key="i" class="h-14 w-full" />
       </div>
-      <UEmpty
-        v-else-if="!favorites.length"
-        icon="i-lucide-star"
-        :title="t('pages.favorites.emptyTitle')"
-        :actions="[{ to: '/champions', color: 'primary', variant: 'soft', icon: 'i-lucide-swords', label: t('pages.favorites.browseChampions') }]"
-      />
+      <EmptyState v-else-if="!favorites.length" class="py-20" icon="i-tabler-star" :title="t('pages.favorites.emptyTitle')" :description="t('pages.favorites.emptyDescription')">
+        <UButton to="/champions" icon="i-tabler-swords" :label="t('pages.favorites.browseChampions')" />
+      </EmptyState>
       <div v-else class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <FavoritesChampionRow
           v-for="favorite in favorites"

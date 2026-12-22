@@ -1,3 +1,4 @@
+import { formatFixed } from '#shared/utils/number-locale'
 import type { MatchSummaryResponse } from '#shared/types/matches'
 import { formatPercentage } from '#shared/utils/ddragon'
 import { formatPointDelta } from '#shared/utils/deltas'
@@ -88,7 +89,7 @@ const METRICS: Metric[] = [
     key: 'csPerMinute',
     label: () => tr('match.form.csPerMin'),
     read: ({ self, gameDurationSeconds }) => self.cs / Math.max(gameDurationSeconds / 60, 1),
-    format: value => value.toFixed(1),
+    format: value => formatFixed(value),
     higherIsBetter: true,
   },
 ]

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { OpggProfile, SeasonTier } from '~/utils/sources/opgg-profile'
 import { formatTierName } from '#common/utils/tiers'
 import { rankColor, rankTint } from '~/utils/rank-colors'
@@ -30,7 +31,7 @@ const top = computed(() => {
     <div class="grid grid-cols-2 gap-2">
       <div v-if="profile.ladder" class="rounded-lg bg-elevated/50 px-3 py-2 ring-1 ring-default">
         <p class="stat-label">{{ t('dash.seasons.ladder') }}</p>
-        <p class="text-sm font-semibold tabular-nums text-highlighted">#{{ profile.ladder.rank.toLocaleString() }}</p>
+        <p class="text-sm font-semibold tabular-nums text-highlighted">#{{ formatCount(profile.ladder.rank) }}</p>
         <p v-if="top !== null" class="text-2xs tabular-nums text-muted">{{ t('dash.seasons.top', { share: top }) }}</p>
       </div>
       <div v-if="profile.peak" class="rounded-lg bg-elevated/50 px-3 py-2 ring-1 ring-default">

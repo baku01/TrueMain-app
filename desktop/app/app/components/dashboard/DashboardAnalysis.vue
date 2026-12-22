@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { ChampionStaticListItem } from '#shared/types/static-data'
 import type { DetailedStats, StatLine } from '~/utils/player-stats'
 import type { PlayerGame } from '~/types/record'
@@ -129,7 +130,7 @@ const pick = (entry: ChampionPick) => ({
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-medium text-highlighted">{{ entry.name }}</p>
                 <p class="text-mini text-muted">
-                  {{ t('dash.analysis.record', { wins: entry.wins, losses: entry.games - entry.wins }) }}<template v-if="entry.kda !== null"> · {{ entry.kda.toFixed(2) }} KDA</template>
+                  {{ t('dash.analysis.record', { wins: entry.wins, losses: entry.games - entry.wins }) }}<template v-if="entry.kda !== null"> · {{ formatFixed(entry.kda, 2) }} KDA</template>
                 </p>
               </div>
               <span class="text-sm font-semibold tabular-nums text-primary">{{ entry.rate }}</span>

@@ -1,3 +1,4 @@
+import { formatFixed } from '#shared/utils/number-locale'
 import { formatPercentage } from '#shared/utils/ddragon'
 import { formatKdaRatio, kdaRatio } from '#shared/utils/kda'
 import { POSITIONS } from '#common/utils/positions'
@@ -72,7 +73,7 @@ const perMinute = (value: (game: PlayerGame) => number) => ({
   over: (games: PlayerGame[]) => ratioOfSums(games, value, minutes),
 })
 
-const fixed = (digits: number) => (value: number) => value.toFixed(digits)
+const fixed = (digits: number) => (value: number) => formatFixed(value, digits)
 const percent = (value: number) => formatPercentage(value, 0)
 
 export const METRICS: MetricDefinition[] = [

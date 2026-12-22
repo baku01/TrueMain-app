@@ -93,7 +93,8 @@ const missing = computed(() => {
       </button>
     </div>
 
-    <div class="flex min-h-24 flex-col items-center gap-1.5">
+    <!-- The lane's figures keep their room; a hint alone does not leave it empty. -->
+    <div class="flex flex-col items-center gap-1.5" :class="!missing && 'min-h-24'">
       <p
         v-if="missing"
         class="text-sm text-muted"

@@ -15,6 +15,8 @@
 //! ones, without Verdict's per-option-count temperatures. The checkpoint is
 //! the same; its calibration is not.
 
+pub mod teacher;
+
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};

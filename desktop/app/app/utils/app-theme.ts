@@ -1,6 +1,7 @@
 import type { Accent, Palette } from '~/utils/catppuccin'
-import type { PaletteTheme } from '~/utils/themes'
+import type { PaletteTheme, ThemeDef } from '~/utils/themes'
 import { ACCENTS, mix } from '~/utils/catppuccin'
+import { legible } from '~/utils/contrast'
 import { PALETTE_THEMES, THEMES, themeDef } from '~/utils/themes'
 
 /**
@@ -120,9 +121,42 @@ export const markStops = (color: string): [string, string, string] => [mix(color
 /** Accents too close to loss-red to double as a positive/win indicator. */
 const RED_ACCENTS = new Set<Accent>(['red', 'maroon', 'flamingo'])
 
+/**
+ * How strongly each neutral reads on the page and the panes. The published
+ * palettes are made for an editor's type on one ground: laid out as an
+ * interface, Rosé Pine Dawn's secondary type came to 2.2:1, Gruvbox light's to
+ * 2.5:1 and Solarized light's to 2.6:1, where small text needs 4.5:1.
+ */
+const TEXT_CONTRAST: Record<string, number> = {
+  '--ui-text-highlighted': 6,
+  '--ui-text': 5.5,
+  '--ui-text-toned': 5,
+  '--ui-text-muted': 4.5,
+  '--ui-text-dimmed': 3.2,
+  '--color-data-mid': 4,
+  '--color-data-bad-dim': 3.6,
+  '--color-data-bad': 3.2,
+  '--color-data-good-dim': 3.6,
+  '--color-tier-b': 4,
+  '--color-tier-d': 3.2,
+}
+/** An accent's: small text on a pane, a mark or a title on the page and the frame around it. */
+const ACCENT_ON_PANE = 4.5
+const ACCENT_ON_PAGE = 3.5
+
+/** The palette with every accent legible on the theme's own surfaces; one that already is stays as published. */
+function legiblePalette({ palette, light, tokens }: ThemeDef): Palette {
+  const pane = tokens?.['--tm-pane'] ?? palette.base
+  const page = tokens?.['--ui-bg'] ?? (light ? palette.crust : palette.mantle)
+  const accents = ACCENTS.map(name => [name, legible(palette[name], [[pane, ACCENT_ON_PANE], [page, ACCENT_ON_PAGE]], light)])
+  return { ...palette, ...Object.fromEntries(accents) }
+}
+
 /** Every token a flavour restates, as custom properties. */
 export function flavorTokens(theme: PaletteTheme, accent: Accent): Record<string, string> {
-  const { palette: p, light } = themeDef(theme)
+  const def = themeDef(theme)
+  const { light } = def
+  const p = legiblePalette(def)
   const a = p[accent]
   const good = RED_ACCENTS.has(accent) ? p.green : a
   const tokens: Record<string, string> = {
@@ -192,12 +226,15 @@ export function flavorTokens(theme: PaletteTheme, accent: Accent): Record<string
     ...metal('c', p.peach),
     ...metal('d', p.overlay0),
   }
-  const [top, middle, foot] = markStops(a)
+  const [top, middle, foot] = markStops(def.palette[accent])
   Object.assign(tokens, { '--tm-mark-1': top, '--tm-mark-2': middle, '--tm-mark-3': foot })
   accentRamp(a, p, light).forEach((color, index) => (tokens[`--color-rosegold-${STEPS[index]}`] = color))
   for (const [family, name] of Object.entries(TAILWIND)) accentRamp(p[name], p, light).forEach((color, index) => (tokens[`--color-${family}-${STEPS[index]}`] = color))
   inkRamp(p, light).forEach((color, index) => (tokens[`--color-ink-${STEPS[index]}`] = color))
-  return Object.assign(tokens, themeDef(theme).tokens)
+  Object.assign(tokens, def.tokens)
+  const surfaces = [tokens['--ui-bg']!, tokens['--tm-pane']!]
+  for (const [name, ratio] of Object.entries(TEXT_CONTRAST)) tokens[name] = legible(tokens[name]!, surfaces.map(surface => [surface, ratio] as const), light)
+  return tokens
 }
 
 const block = (selector: string, tokens: Record<string, string>) =>

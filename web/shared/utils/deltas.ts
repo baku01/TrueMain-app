@@ -1,3 +1,5 @@
+import { numberLocale } from './number-locale'
+
 /**
  * Signed differences, the one way every surface writes them (#2031).
  *
@@ -7,20 +9,20 @@
  * - A difference between two rates (win rate, pick rate, a win probability) is in
  *   **percentage points**, written `pts`: a win rate going from 50% to 53% moved
  *   `+3.0 pts`, not `+6%`.
- * - Grouping is pinned to `en-US`, like `formatCount`, so the server and the
- *   browser render the same string.
+ * - Written in the language numbers are (`numberLocale`), like `formatCount`:
+ *   `en-US` on the site, so the server and the browser render the same string.
  */
 
 const MINUS = '−'
 
 function magnitude(value: number, digits: number): string {
-  return Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return Math.abs(value).toLocaleString(numberLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
 /** A signed number at a fixed precision: `+312`, `−1,204`, `+0.25`, `0`. */
 export function formatSigned(value: number, digits = 0): string {
   const text = magnitude(value, digits)
-  if (Number(text.replaceAll(',', '')) === 0) return text
+  if (!/[1-9]/.test(text)) return text
   return `${value > 0 ? '+' : MINUS}${text}`
 }
 

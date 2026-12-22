@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import { formatPercentage } from '#shared/utils/ddragon'
 import type { ChampionItemContextAxis } from '#shared/types/item-context'
 import type { DraftBuildStep } from '~/composables/useDraftItemAdvice'
@@ -33,7 +34,7 @@ const percent = (share: number) => formatPercentage(share, 0)
 const measureOf = (step: { share?: number, baseShare?: number, games?: number }) =>
   step.share !== undefined && step.baseShare !== undefined
     ? t('draft.advice.vs', { share: percent(step.share), base: percent(step.baseShare) })
-    : t('draft.advice.games', { games: (step.games ?? 0).toLocaleString() })
+    : t('draft.advice.games', { games: formatCount(step.games ?? 0) })
 const titleOf = (step: { share?: number, baseShare?: number, games?: number, pros?: number | null }) => [
   step.share !== undefined && step.baseShare !== undefined ? t('draft.advice.title', { share: percent(step.share), base: percent(step.baseShare) }) : measureOf(step),
   step.pros != null ? t('draft.advice.prosTitle', { share: percent(step.pros) }) : null,

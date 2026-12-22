@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { OVERLAY_PANEL_INFO, OVERLAY_PANELS, PANEL_KEY } from '~/types/overlay'
+import { numberLocale } from '#shared/utils/number-locale'
 
 /**
  * The running game. The gameflow phase opens this page on its own when a game
@@ -25,14 +26,20 @@ const overlayStatus = computed(() => {
   if (!view) return null
   if (!view.supported) return t('game.overlay.unsupported')
   if (!view.settings.enabled) return t('game.overlay.off')
-  // Each panel on a chord, as the player brings it up (#1915).
-  const keys = OVERLAY_PANELS.flatMap((panel) => {
+  // Each chord with the panels it brings up, as the player presses it (#1915).
+  const byChord = new Map<string, { how: string, chord: string, panels: string[] }>()
+  for (const panel of OVERLAY_PANELS) {
     const panelSettings = view.settings[PANEL_KEY[panel]]
     const chord = view.chords[panel]
-    if (!panelSettings.enabled || !chord || panelSettings.trigger.kind === 'always') return []
+    if (!panelSettings.enabled || !chord || panelSettings.trigger.kind === 'always') continue
     const how = panelSettings.trigger.kind === 'toggle' ? 'game.overlay.chordToggles' : 'game.overlay.chordShows'
-    return [t(how, { chord: chord.label, panel: OVERLAY_PANEL_INFO[panel].label.toLowerCase() })]
-  })
+    const key = `${how}:${chord.label}`
+    const entry = byChord.get(key) ?? { how, chord: chord.label, panels: [] }
+    entry.panels.push(OVERLAY_PANEL_INFO[panel].label.toLowerCase())
+    byChord.set(key, entry)
+  }
+  const list = new Intl.ListFormat(numberLocale(), { type: 'conjunction' })
+  const keys = [...byChord.values()].map(({ how, chord, panels }) => t(how, { chord, panel: list.format(panels) }))
   return keys.length
     ? t('game.overlay.statusKeys', { keys: keys.join(', '), shortcut: view.shortcut })
     : t('game.overlay.status', { shortcut: view.shortcut })

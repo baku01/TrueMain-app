@@ -60,7 +60,12 @@ jobs:
         working-directory: desktop
         env:
           JEV_LOCAL_ROOT: ${{ runner.temp }}/jev-local-model
-        run: cargo test -p jev-local --release --locked -- --ignored --nocapture
+          TEACHER_CHECKPOINT: ${{ runner.temp }}/teacher.pt
+        run: |
+          curl --fail --location --retry 3 --max-time 120 \
+            'https://drive.usercontent.google.com/download?id=1MM6YV6aXMOkqnT0As9RzI5S3SVdgj50t&export=download&confirm=t' \
+            --output "$TEACHER_CHECKPOINT"
+          cargo test -p jev-local --release --locked -- --ignored --nocapture --test-threads=1
 
   build:
     name: Build (${{ matrix.name }})

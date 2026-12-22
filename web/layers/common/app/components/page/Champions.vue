@@ -188,7 +188,8 @@ await directory.ready
           :on-retry="() => directory.refresh()"
         />
 
-        <div v-if="$slots.note" class="flex justify-end">
+        <!-- Against the table it annotates, not a row of its own between two gaps. -->
+        <div v-if="$slots.note" class="mb-2! flex justify-end">
           <slot name="note" />
         </div>
         <ChampionDirectoryTable

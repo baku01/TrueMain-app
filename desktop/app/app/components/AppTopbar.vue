@@ -27,7 +27,7 @@ defineShortcuts({
   <!-- "deep": the whole bar drags the window, as a native title bar does; buttons, links and the search still take their clicks. -->
   <header data-tauri-drag-region="deep" class="app-topbar @container grid grid-cols-[1fr_minmax(0,28rem)_1fr] items-center gap-3 px-4">
     <div class="flex min-w-0 items-center gap-2.5">
-      <NuxtLink to="/" :aria-label="t('nav.dashboard')" class="shrink-0">
+      <NuxtLink to="/" :aria-label="t('nav.dashboard')" class="flex shrink-0 items-center">
         <AppWordmark class="app-wordmark text-lg" />
       </NuxtLink>
       <UButton

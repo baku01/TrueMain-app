@@ -1,3 +1,5 @@
+import { setNumberLocale } from '#shared/utils/number-locale'
+
 /**
  * The two languages the apps speak and the lookup behind every visible string.
  *
@@ -50,6 +52,7 @@ let activeLocale: Locale = DEFAULT_LOCALE
 export const getActiveLocale = () => activeLocale
 export function setActiveLocale(locale: Locale) {
   activeLocale = locale
+  setNumberLocale(locale)
 }
 
 export function isLocale(value: unknown): value is Locale {

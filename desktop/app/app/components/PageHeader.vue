@@ -35,12 +35,10 @@ const section = computed(() => {
   <header class="space-y-5">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
       <div class="min-w-0 flex-1">
-        <p class="flex items-center gap-1 text-xs text-dimmed">
+        <p v-if="section" class="flex items-center gap-1 text-xs text-dimmed">
           <span>TrueMain</span>
-          <template v-if="section">
-            <UIcon name="i-lucide-chevron-right" class="size-3" />
-            <span>{{ section }}</span>
-          </template>
+          <UIcon name="i-lucide-chevron-right" class="size-3" />
+          <span>{{ section }}</span>
         </p>
         <h1 class="font-display mt-0.5 truncate text-2xl font-semibold leading-tight tracking-tight text-highlighted">
           {{ title }}<span v-if="suffix" class="ml-2 font-normal text-muted">{{ suffix }}</span>

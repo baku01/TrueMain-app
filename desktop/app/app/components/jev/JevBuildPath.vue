@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { ItemSetBlocks } from '~/composables/useItemSetImport'
 import type { JevOption, LaidBuild } from '~/utils/jev-build'
 import type { BuildStep, DeviationReason, RankedSlot } from '~/utils/jev-recommend'
@@ -33,10 +34,12 @@ const { t } = useT()
 const { nameOf } = useChampionStatics()
 const compact = computed(() => new Intl.NumberFormat(getActiveLocale(), { notation: 'compact', maximumFractionDigits: 1 }))
 const tone = (value: number) => winRateTone(value)
-const signed = (value: number) => `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)}%`
+const signed = (value: number) => `${value >= 0 ? '+' : ''}${formatFixed(value * 100)}%`
 const wpaTone = (value: number) => (value >= 0.01 ? 'text-primary' : value <= -0.01 ? 'text-error' : 'text-muted')
 const has = (value: number | null | undefined): value is number => value !== null && value !== undefined
-const score = (entry: RankedSlot, option: JevOption) => Math.round((entry.scored[option.key]?.total ?? 0) * 100)
+const score = (entry: RankedSlot, option: JevOption) => entry.teacherRanks
+  ? (entry.teacherRanks[option.key] ? '#' + entry.teacherRanks[option.key] : '—')
+  : Math.round((entry.scored[option.key]?.total ?? 0) * 100)
 const recommended = computed(() => props.side === 'jev')
 /** Why a pick parts from the most played, as one line (`reasonMessage`). */
 const why = (reason: DeviationReason) => {
@@ -117,7 +120,7 @@ const levelsOf = (option: JevOption) => {
                 </li>
               </ol>
               <span class="flex items-baseline gap-1.5">
-                <span class="text-lg font-bold leading-none tabular-nums" :class="step.option.key === step.entry.pick.key ? 'text-primary' : 'text-highlighted'" :title="t('jev.card.totalHint')">{{ score(step.entry, step.option) }}</span>
+                <span class="text-lg font-bold leading-none tabular-nums" :class="step.option.key === step.entry.pick.key ? 'text-primary' : 'text-highlighted'" :title="step.entry.teacherRanks ? 'Teacher' : t('jev.card.totalHint')">{{ score(step.entry, step.option) }}</span>
                 <span v-if="step.option.games" class="text-xs font-semibold tabular-nums" :class="tone(step.option.winRate)">{{ formatPercentage(step.option.winRate, 1) }}</span>
               </span>
               <span v-if="step.option.games" class="text-2xs tabular-nums text-dimmed">{{ formatPercentage(step.option.pickRate, 1) }} · {{ compact.format(step.option.games) }}</span>

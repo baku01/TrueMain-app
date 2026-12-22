@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatFixed } from '#shared/utils/number-locale'
 import type { FormBenchmarkResponse, Quartiles } from '~/utils/form-benchmark'
 import type { DetailedStats } from '~/utils/player-stats'
 import { formatTierName } from '#common/utils/tiers'
@@ -65,7 +66,7 @@ const rows = computed(() => {
   })
 })
 
-const format = (value: number, share?: boolean) => (share ? `${Math.round(value * 100)}%` : value.toFixed(value >= 10 ? 1 : 2))
+const format = (value: number, share?: boolean) => (share ? `${Math.round(value * 100)}%` : formatFixed(value, value >= 10 ? 1 : 2))
 </script>
 
 <template>

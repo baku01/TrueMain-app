@@ -70,8 +70,9 @@ const ROWS = [
 </script>
 
 <template>
-  <section v-if="recipe" class="surface min-w-0 space-y-3 rounded-2xl p-3">
-    <h3 class="stat-label">{{ t('panel.recipe') }}</h3>
+  <!-- Two short rows share a line when they fit: one under the other, they left the right half empty. -->
+  <section v-if="recipe" class="surface flex min-w-0 flex-wrap gap-x-10 gap-y-3 rounded-2xl p-3">
+    <h3 class="stat-label w-full">{{ t('panel.recipe') }}</h3>
     <div v-for="row in ROWS" v-show="recipe[row.key].length" :key="row.key" class="space-y-1.5">
       <p class="text-xs font-medium text-muted">{{ t(row.label) }}</p>
       <div class="flex flex-wrap items-center gap-1">

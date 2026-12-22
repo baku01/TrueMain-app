@@ -353,6 +353,31 @@ main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .text-3xs, .text-2xs, .t
   box-shadow: 0 2px 8px -2px rgb(17 24 39 / 0.08);
 }
 
+/*
+ * Text in a fixed pale shade — the shared layer's rank names (`utils/tiers.ts`),
+ * results and ability chips, tuned for the site's dark page — in its deep one:
+ * "Emerald II" read at 1.5:1 on white. Over art and in the overlay the ground
+ * stays dark, and so does the shade. The ranks go a step past their own tokens,
+ * made for white: a palette's pane is tinted.
+ */
+:root:not(.dark) .text-stone-400:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-iron) 90%, black); }
+:root:not(.dark) .text-slate-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-silver) 90%, black); }
+:root:not(.dark) .text-amber-400:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-gold) 90%, black); }
+:root:not(.dark) .text-teal-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-platinum) 90%, black); }
+:root:not(.dark) .text-emerald-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-emerald) 90%, black); }
+:root:not(.dark) .text-blue-400:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-diamond) 90%, black); }
+:root:not(.dark) .text-fuchsia-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-master) 90%, black); }
+:root:not(.dark) .text-red-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-grandmaster) 90%, black); }
+:root:not(.dark) .text-cyan-200:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: color-mix(in oklch, var(--color-rank-challenger) 90%, black); }
+:root:not(.dark) .text-sky-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)),
+:root:not(.dark) .text-sky-400:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: var(--color-sky-700); }
+:root:not(.dark) .text-red-400:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: var(--color-red-700); }
+:root:not(.dark) .text-amber-200:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: var(--color-amber-700); }
+:root:not(.dark) .text-orange-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: var(--color-orange-700); }
+:root:not(.dark) .text-cyan-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: var(--color-cyan-700); }
+:root:not(.dark) .text-blue-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: var(--color-blue-700); }
+:root:not(.dark) .text-yellow-300:not(:where(.on-art, .on-art *, .overlay-pane, .overlay-pane *)) { color: var(--color-yellow-700); }
+
 /* Skeletons: `ui.skeleton.base` and `img-skeleton` both paint `ink-700`, a near-black block on a light page. */
 :root:not(.dark) .animate-pulse.bg-ink-700,
 :root:not(.dark) .img-skeleton {
@@ -578,7 +603,7 @@ button:not(:disabled, [role="tab"], [role="switch"]):active,
 }
 
 /* A short window: the rail's rows tighten so every section fits without scrolling. */
-@media (max-height: 800px) {
+@media (max-height: 740px) {
   .rail-item {
     height: 1.875rem;
   }
@@ -643,12 +668,21 @@ img.tm-fade {
 }
 
 /*
- * Thin, dark scrollbars on Windows: the window is small and a default bar is a
- * stripe of white. macOS keeps its own overlay scrollbars.
+ * Thin scrollbars in the theme's own tone: the window is small and a default
+ * bar is a wide stripe beside dark panes. A Mac that hides its bars until a
+ * scroll still does. The page keeps the bar's room whether it scrolls or not,
+ * so its right edge does not move from one page to the next. In the base
+ * layer, so a component that hides its bar still can.
  */
-.platform-windows * {
-  scrollbar-width: thin;
-  scrollbar-color: var(--ui-border-accented) transparent;
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-border-accented) transparent;
+  }
+}
+
+main > .overflow-y-auto {
+  scrollbar-gutter: stable;
 }
 
 /*
@@ -707,7 +741,7 @@ a[href] {
 /*
  * macOS draws its traffic lights over the top bar's left end; in full screen
  * they hide. The bar is a Mac toolbar's 52 px, the lights centred on it
- * (`trafficLightPosition`, 20 × 19 in `tauri.macos.conf.json`), and the
+ * (`trafficLightPosition`, 20 × 25 in `tauri.macos.conf.json`), and the
  * wordmark a title's size, a toolbar's gap after the lights.
  */
 .platform-macos.in-tauri .app-topbar {
@@ -966,6 +1000,13 @@ a[href] {
 /* Spells, starters and boots side by side as soon as each has a readable width: a row stretched across the pane reads its icons far from its numbers. */
 .blitz-small {
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+/* Two to a row, the third takes the whole of its own. */
+@container (29rem <= width < 48rem) {
+  .blitz-small > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 @container (width >= 56rem) {

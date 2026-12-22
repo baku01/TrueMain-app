@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
+import { formatFixed } from '#shared/utils/number-locale'
 import type { ChampionAnalytics } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
 
@@ -16,7 +18,7 @@ const props = defineProps<{
 const { t } = useT()
 
 const percent = (value: number | null) => (value === null ? '—' : formatPercentage(value, 2))
-const signed = (delta: number) => `${delta >= 0 ? '+' : ''}${(delta * 100).toFixed(2)}`
+const signed = (delta: number) => `${delta >= 0 ? '+' : ''}${formatFixed(delta * 100, 2)}`
 const tone = (delta: number) => (delta > 0.0005 ? 'text-primary' : delta < -0.0005 ? 'text-error' : 'text-dimmed')
 
 const tiles = computed(() => {
@@ -27,7 +29,7 @@ const tiles = computed(() => {
     ...(header.averageWinRate !== null ? [{ key: props.versus ? 'usual' : 'average', value: percent(header.averageWinRate), delta: null }] : []),
     { key: 'pickRate', value: percent(header.pickRate), delta: previous ? { value: header.pickRate - previous.pickRate, text: t('analytics.header.vsPrevious', { delta: signed(header.pickRate - previous.pickRate), patch: previous.patch }) } : null },
     { key: 'banRate', value: percent(header.banRate), delta: previous && header.banRate !== null && previous.banRate !== null ? { value: header.banRate - previous.banRate, text: t('analytics.header.vsPrevious', { delta: signed(header.banRate - previous.banRate), patch: previous.patch }) } : null },
-    { key: 'games', value: header.games.toLocaleString(), delta: null },
+    { key: 'games', value: formatCount(header.games), delta: null },
   ]
 })
 // The three damage colours are the stats' (`DamagePills`'), which a theme restates.

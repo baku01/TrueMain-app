@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
+import { formatFixed } from '#shared/utils/number-locale'
 import type { ChampionAnalytics } from '~/utils/sources/analytics'
 
 /** The champion's per-game averages — damage, healing, kills, gold, farm — and its rank among all champions on each. */
@@ -8,7 +10,7 @@ const label = (key: string) => {
   const translated = t(`analytics.stat.${key}`)
   return translated === `analytics.stat.${key}` ? key : translated
 }
-const value = (number: number) => (Number.isInteger(number) || number >= 100 ? Math.round(number).toLocaleString() : number.toFixed(2))
+const value = (number: number) => (Number.isInteger(number) || number >= 100 ? formatCount(Math.round(number)) : formatFixed(number, 2))
 </script>
 
 <template>

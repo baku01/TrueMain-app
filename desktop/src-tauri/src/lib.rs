@@ -16,6 +16,7 @@ mod graphics;
 mod itemsets;
 mod jev;
 mod jev_local;
+mod jev_teacher;
 mod kits;
 mod loading;
 mod lobby;
@@ -115,6 +116,7 @@ pub fn run() {
         .manage(champselect::ChampSelectWriter::new(client.clone()))
         .manage(GameCache::default())
         .manage(jev_local::LocalState::default())
+        .manage(jev_teacher::State::default())
         .manage(SharedGame::default())
         .manage(loading::SharedLoading::default())
         .manage(graphics)
@@ -136,6 +138,7 @@ pub fn run() {
             jev_local::jev_local_download,
             jev_local::jev_local_remove,
             jev_local::jev_local_cancel,
+            jev_teacher::jev_teacher_rank,
             sources::opgg_call,
             sources::clear_source_cache,
             open_on_site,
@@ -270,7 +273,7 @@ mod tests {
     #[test]
     fn every_registered_command_has_a_permission() {
         let registered = registered();
-        assert_eq!(registered.len(), 58);
+        assert_eq!(registered.len(), 59);
         assert_eq!(registered, listed());
     }
 
@@ -288,6 +291,7 @@ mod tests {
             "jev_set_provider",
             "jev_local_download",
             "jev_local_remove",
+            "jev_teacher_rank",
             "champ_select_lock",
             "lobby_slot_set",
             "write_recommended_item_sets",

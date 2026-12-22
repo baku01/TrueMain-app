@@ -43,6 +43,8 @@ describe('the rail', () => {
   it('files a page under its section, the lobby with champion select', () => {
     expect(navSection('/champions/266')).toBe('nav.group.champions')
     expect(navSection('/lobby')).toBe('nav.group.live')
+    expect(navSection('/analytics')).toBe('nav.group.champions')
+    expect(navSection('/nerd-stats')).toBe('nav.group.you')
     expect(navSection('/')).toBe('nav.group.you')
     expect(navSection('/settings')).toBeNull()
     expect(navSection('/player/abc')).toBeNull()

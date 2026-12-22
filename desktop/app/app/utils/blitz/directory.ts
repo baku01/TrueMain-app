@@ -43,6 +43,21 @@ async function inBatches<T>(list: T[], limit: number, work: (entry: T) => Promis
   }
 }
 
+/** Rows enough to be the whole roster, lane by lane: 173 champions fill ~870. */
+const WHOLE_ROSTER = 400
+
+/**
+ * What brings Blitz's pick and ban rates to the others' scale. A game has ten
+ * picks, so a whole list's pick rates add up to 1,000 %; Blitz's add up to
+ * 535.5 %, each the same 0.5355 of its games over the games played (16.24,
+ * Emerald+) — Ahri at 6 % where the others read 11 %. The sum gives the scale
+ * without another source to compare with; 1 for a partial list.
+ */
+export function blitzPickScale(rows: { pick_rate: number }[]): number {
+  const picks = rows.reduce((sum, row) => sum + (row.pick_rate || 0), 0)
+  return rows.length >= WHOLE_ROSTER && picks > 0 ? 10 / picks : 1
+}
+
 /**
  * Blitz's rows of the champions list, the champion's lane by lane, without
  * the builds: what the merged list pools (`utils/sources` `pooledRows`) —
@@ -58,8 +73,9 @@ export async function blitzDirectoryRows(query: Record<string, unknown>): Promis
   const now = new Date().toISOString()
   const position = typeof query.position === 'string' && query.position ? query.position : null
   const championId = Number(query.championId) || null
-  return rows
-    .filter(row => row.individual_position !== 'ALL')
+  const lanes = rows.filter(row => row.individual_position !== 'ALL')
+  const scale = blitzPickScale(lanes)
+  return lanes
     .map((row): ChampionSummaryResponse => {
       const grade = row.champion_role_tier ?? 5
       return {
@@ -67,10 +83,10 @@ export async function blitzDirectoryRows(query: Record<string, unknown>): Promis
         games: row.games,
         wins: Math.round(row.games * row.win_rate),
         winRate: row.win_rate,
-        pickRate: row.pick_rate,
+        pickRate: row.pick_rate * scale,
         lanePlayRate: row.role_pct_games ?? 0,
         trueMainCount: 0,
-        banRate: row.champion_ban_rate ?? null,
+        banRate: typeof row.champion_ban_rate === 'number' ? row.champion_ban_rate * scale : null,
         tier: TIER_BY_GRADE[grade] ?? 'D',
         // Higher is better, as TrueMain's score: grade 1 (S) scores 5.
         tierScore: 6 - grade,

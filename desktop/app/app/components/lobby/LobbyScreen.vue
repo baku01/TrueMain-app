@@ -46,7 +46,7 @@ const status = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-5">
+  <div class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-6 *:shrink-0">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <span class="eyebrow">{{ t('lobby.eyebrow') }}</span>
@@ -77,7 +77,7 @@ const status = computed(() => {
       />
     </div>
 
-    <section class="surface flex min-h-[32rem] flex-1 flex-col rounded-xl p-4">
+    <section class="surface flex min-h-[32rem] grow flex-col rounded-xl p-4">
       <BuildView
         v-if="shown?.championId && shown.position"
         :key="active"

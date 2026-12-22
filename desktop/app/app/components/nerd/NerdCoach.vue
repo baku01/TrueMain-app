@@ -58,7 +58,7 @@ function posInfo(key: string) {
                     <UIcon :name="PILLAR_ICONS[lever.pillar]" class="size-4" />
                   </span>
                   <div class="min-w-0">
-                    <p class="text-[10.5px] font-semibold uppercase tracking-wide text-dimmed">
+                    <p class="text-mini font-medium text-dimmed">
                       {{ t('nerd.coach.priority', { rank: index + 1 }) }} · {{ t(`nerd.coach.pillar.${lever.pillar}`) }}
                     </p>
                     <h3 class="truncate text-sm font-semibold text-highlighted">

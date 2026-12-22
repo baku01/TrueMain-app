@@ -142,7 +142,7 @@ const heroTrend = computed<ChampionTrendPoint[] | null>(() => {
     <!-- Breadcrumb and champion banner: the tier list's sample for the lane and the
          lane's figures against the patch before; the app's lane picker stands in
          for the lane icon. -->
-    <div class="shrink-0 space-y-2 px-4 pt-3">
+    <div class="shrink-0 space-y-2 px-6 pt-4">
       <nav :aria-label="t('app.breadcrumb')" class="flex items-center gap-1.5 text-xs text-muted">
         <UButton icon="i-lucide-arrow-left" :label="t('app.page.champions')" to="/champions" size="xs" color="neutral" variant="ghost" />
         <span class="text-dimmed">/</span>
@@ -184,7 +184,7 @@ const heroTrend = computed<ChampionTrendPoint[] | null>(() => {
       </ChampionHero>
     </div>
 
-    <div v-if="lane" class="flex min-h-0 flex-1 flex-col gap-3 p-4">
+    <div v-if="lane" class="flex min-h-0 flex-1 flex-col gap-3 px-6 pb-6 pt-4">
       <!-- The champion's views as the app's other pages lay theirs: underlined, Blitz's way. -->
       <nav class="flex shrink-0 gap-6 border-b border-default">
         <button
@@ -230,7 +230,7 @@ const heroTrend = computed<ChampionTrendPoint[] | null>(() => {
         </template>
       </BuildView>
     </div>
-    <div v-else class="flex min-h-0 flex-1 flex-col gap-3 p-4" aria-busy="true">
+    <div v-else class="flex min-h-0 flex-1 flex-col gap-3 px-6 pb-6 pt-4" aria-busy="true">
       <USkeleton class="h-10 w-80 rounded-lg" />
       <USkeleton class="min-h-64 flex-1 rounded-xl" />
     </div>

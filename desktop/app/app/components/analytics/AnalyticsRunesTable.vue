@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { RuneTreeResponse } from '#shared/types/static-data'
 import type { RuneStat } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
@@ -76,7 +77,7 @@ const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ?
             <template v-if="of(id)">
               <span class="block text-mini font-semibold tabular-nums" :class="litPage && dim(id, row) ? 'text-dimmed opacity-60' : tone(of(id)!.winRate)">{{ formatPercentage(of(id)!.winRate, 1) }}</span>
               <span class="block text-2xs tabular-nums" :class="litPage && dim(id, row) ? 'text-dimmed opacity-60' : 'text-muted'">{{ formatPercentage(of(id)!.pickRate, 1) }}</span>
-              <span class="block text-2xs tabular-nums text-dimmed" :class="litPage && dim(id, row) ? 'opacity-60' : ''">{{ of(id)!.games.toLocaleString() }}</span>
+              <span class="block text-2xs tabular-nums text-dimmed" :class="litPage && dim(id, row) ? 'opacity-60' : ''">{{ formatCount(of(id)!.games) }}</span>
             </template>
           </div>
         </div>

@@ -90,7 +90,8 @@ const reasonLines = computed(() => props.item.reasons.slice(0, 4).map(r => descr
 </script>
 
 <template>
-  <div class="@container flex min-w-0 flex-col gap-3 lg:border-l lg:border-default lg:pl-4">
+  <!-- Its blocks keep their height and the column scrolls: squeezed, the first one cut its own buttons. -->
+  <div class="@container flex min-w-0 flex-col gap-3 *:shrink-0 md:border-l md:border-default md:pl-4">
     <!-- Hero: the pick, its art, and its win rate in this draft. -->
     <div class="relative overflow-hidden rounded-xl bg-elevated/40 ring-1 ring-white/[0.06]">
       <ChampionArt :champion-id="item.championId" kind="splash" fade="x" position="70% 22%" class="absolute inset-y-0 right-0 w-3/4 opacity-60" />

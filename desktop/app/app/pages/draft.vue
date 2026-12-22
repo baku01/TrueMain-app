@@ -29,8 +29,8 @@ const { t } = useT()
       </p>
     </div>
     <div class="relative flex flex-wrap items-center justify-center gap-2">
-      <UButton to="/matchup" icon="i-lucide-wand-sparkles" :label="t('app.page.matchup')" color="neutral" variant="soft" size="sm" />
-      <UButton to="/jev" icon="i-tabler-chess-knight" :label="t('app.page.jev')" color="neutral" variant="soft" size="sm" />
+      <UButton to="/matchup" icon="i-lucide-wand-sparkles" :label="t('draft.page.matchup')" color="neutral" variant="soft" size="sm" />
+      <UButton to="/jev" icon="i-tabler-chess-knight" :label="t('draft.page.jev')" color="neutral" variant="soft" size="sm" />
     </div>
   </div>
 </template>

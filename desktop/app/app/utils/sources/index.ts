@@ -10,6 +10,7 @@ import { blitzDirectoryRows, directoryFromBlitz } from '~/utils/blitz/directory'
 import { MIN_MATCHUP_GAMES, blitzOptions, blitzOptionsOf } from '~/utils/sources/blitz'
 import { readBlitzBuildDoc } from '~/utils/blitz/builds'
 import { compositionFromSource, compositionGamesFromBlitz } from '~/utils/sources/composition'
+import { firstAnswering } from '~/utils/sources/first-answering'
 import { nextItemFromSource } from '~/utils/sources/next-item'
 import { championTraits, currentPatch  } from '~/utils/sources/champions'
 import type { NextItemRequest } from '~/utils/next-item'
@@ -112,9 +113,16 @@ export function settled<T>(reads: Promise<T>[]): Promise<(T | null)[]> {
 
 const present = <T>(answers: (T | null)[]) => answers.filter((answer): answer is T => answer !== null)
 
-/** Pooled rows cached per `(patch, eloBracket)` so `/tierlist`, `/champions`, and `/champions/:id` share one answer. */
+/**
+ * Pooled rows cached per `(patch, eloBracket)` so `/tierlist`, `/champions`, and `/champions/:id` share one answer.
+ * op.gg's ban rate, rounded to whole percents (3.7 % reads 4, 0.4 % reads 0), counts only when it is alone.
+ */
 const pooledRows = (query: Record<string, unknown>) =>
-  readPooledDirectoryRows(query, async baseQuery => present(await settled([lolalyticsRows(baseQuery), blitzDirectoryRows(baseQuery), opggRows(baseQuery)])))
+  readPooledDirectoryRows(query, async (baseQuery) => {
+    const [lolalytics, blitz, opgg] = await settled([lolalyticsRows(baseQuery), blitzDirectoryRows(baseQuery), opggRows(baseQuery)])
+    const measured = !!lolalytics?.length || !!blitz?.length
+    return present([lolalytics ?? null, blitz ?? null, opgg?.map(row => (measured ? { ...row, banRate: null } : row)) ?? null])
+  }, 3)
 
 /**
  * The sources whose lane builds are read on the same games (Emerald+): not
@@ -158,39 +166,6 @@ const pooledProvider: Provider = {
   },
 }
 
-/** An answer that says nothing: no build, no row, no point — the next source is asked. */
-function empty(value: unknown): boolean {
-  if (value === null || value === undefined) return true
-  if (typeof value !== 'object') return false
-  const answer = value as Record<string, unknown>
-  if (Array.isArray(answer.builds)) return !answer.builds.length
-  if (Array.isArray(answer.tiers)) return !(answer.tiers as { entries: unknown[] }[]).some(group => group.entries.length)
-  if (Array.isArray(answer.rows)) return !answer.rows.length
-  if (Array.isArray(answer.matchups)) return !answer.matchups.length
-  if (Array.isArray(answer.points)) return !answer.points.length
-  if ('cores' in answer) return !(answer.cores as unknown[]).length && !(answer.boots as unknown[]).length
-  return false
-}
-
-/** Each read asked of `sources` in turn, the first that answers something kept. */
-function firstAnswering(sources: Provider[]): Provider {
-  const chain = <K extends keyof Provider>(method: K) => (async (...args: unknown[]) => {
-    let failure: unknown = null
-    for (const source of sources) {
-      try {
-        const answer = await (source[method] as (...a: unknown[]) => Promise<unknown>)(...args)
-        if (!empty(answer)) return answer
-      }
-      catch (error) {
-        failure = error
-      }
-    }
-    if (failure) throw failure
-    return (sources[0]![method] as (...a: unknown[]) => Promise<unknown>)(...args)
-  }) as Provider[K]
-  return { builds: chain('builds'), options: chain('options'), tierList: chain('tierList'), directory: chain('directory'), matchups: chain('matchups'), trend: chain('trend') }
-}
-
 /**
  * Blitz's builds in the games against one opponent — the only source that
  * measures builds by matchup —, once there are enough of them to stand on
@@ -215,15 +190,24 @@ const blitzVersus: Provider = {
  * (`pooledProvider`, `utils/sources/combined`); Tencent only when they all
  * answer nothing. Against a lane opponent, Blitz's builds in those very
  * games come first — no other source measures builds by matchup.
+ *
+ * `options` is what the views draw (`utils/sources/normalize`), `measured`
+ * what the build algorithms choose from: every core and pair as counted.
  */
-export function activeProvider(): Provider {
+export interface ActiveProvider extends Provider {
+  measured: Provider['options']
+}
+
+export function activeProvider(): ActiveProvider {
   const lane = firstAnswering([pooledProvider, tencentProvider])
   const versus = firstAnswering([blitzVersus, pooledProvider, tencentProvider])
+  const measured: Provider['options'] = (championId, position, opponent) => (opponent ? versus : lane).options(championId, position, opponent)
   return {
     ...lane,
     builds: async (championId, position, opponent) => normalizeChampionBuilds(await (opponent ? versus : lane).builds(championId, position, opponent)),
+    measured,
     options: async (championId, position, opponent) => {
-      const result = await (opponent ? versus : lane).options(championId, position, opponent)
+      const result = await measured(championId, position, opponent)
       return result ? normalizeBuildOptions(result) : null
     },
   }
@@ -284,7 +268,9 @@ export function answerFromSource(path: string, query: Record<string, unknown>): 
  * then fails — TrueMain is never asked.
  */
 export function answerPostFromSource(path: string, body: unknown, query: Record<string, unknown>): Promise<unknown> | undefined {
-  const provider = activeProvider()
+  // These builds are chosen from the options as measured, not as a view draws them.
+  const active = activeProvider()
+  const provider: Provider = { ...active, options: active.measured }
   const request = body as CompositionBuildRequest
   const games = /^\/champions\/(\d+)\/composition-build\/games$/.exec(path)
   if (games) return compositionGamesFromBlitz(Number(games[1]), request, Math.max(1, Number(query.page) || 1), Math.max(1, Number(query.pageSize) || 13))

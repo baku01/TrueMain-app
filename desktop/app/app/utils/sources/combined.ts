@@ -3,7 +3,7 @@ import type { BuildOptions, ItemOption, Measure, SlotGroup } from '~/utils/sourc
 import { wilson } from '~/utils/blitz/stats'
 import { isBoots } from '~/utils/blitz/builds'
 import { isQuestReward } from '~/utils/support-quest'
-import { sameGames, samePatch, sameScale } from '~/utils/sources/combined-scale'
+import { rescaleOf, sameGames, samePatch, sameScale, scaleOf } from '~/utils/sources/combined-scale'
 
 /**
  * Several sources read as one, without counting a game twice.
@@ -67,12 +67,18 @@ export function poolMeasure<T extends Measure>(measures: T[]): T {
 /**
  * Lists of the same kind of option from several sources, as one: each option
  * pooled over the sources that listed it — an option a source left out is
- * below its threshold there, not 0 —, most picked first.
+ * below its threshold there, not 0 —, most picked first. A list whose shares
+ * are of something else is brought to the first's scale (`scaleOf`): op.gg
+ * gives a core's share of the games that finished three items (Ahri's
+ * Malignance, Shadowflame, Zhonya's: 12 %, over 7,378 of her 232,093 games),
+ * where a share is meant of all the games on the lane.
  */
 export function poolLists<T extends Measure>(lists: T[][], key: (option: T) => string): T[] {
   const byKey = new Map<string, T[]>()
+  const scales = scaleOf(lists, list => new Map(list.map(option => [key(option), option.pickRate])))
   for (const list of lists) {
-    for (const option of list) {
+    const scale = rescaleOf(scales.get(list))
+    for (const option of scale === 1 ? list : list.map(entry => ({ ...entry, pickRate: Math.min(1, entry.pickRate / scale) }))) {
       const id = key(option)
       byKey.set(id, [...(byKey.get(id) ?? []), option])
     }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from '#shared/utils/counts'
 import type { ChampionAnalytics } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
 import { formatTierName } from '#common/utils/tiers'
@@ -33,7 +34,7 @@ const best = computed(() => props.analytics.best)
       </span>
     </p>
     <p v-if="best">
-      {{ t('analytics.line.best', { rate: formatPercentage(best.winRate, 2), games: best.games.toLocaleString(), players: best.players.toLocaleString(), elo: formatTierName(best.elo.toUpperCase()), rank: best.expertRank }) }}
+      {{ t('analytics.line.best', { rate: formatPercentage(best.winRate, 2), games: formatCount(best.games), players: formatCount(best.players), elo: formatTierName(best.elo.toUpperCase()), rank: best.expertRank }) }}
     </p>
   </div>
 </template>

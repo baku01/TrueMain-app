@@ -1,4 +1,5 @@
 import type { CompositionBuildRequest } from '~/types/build'
+import { teacherBuild } from '~/utils/jev-teacher'
 import type { JevReply } from '~/utils/jev'
 import type { LaidBuild, Names, Situational } from '~/utils/jev-build'
 import type { DraftOptional } from '~/utils/jev-optionals'
@@ -31,7 +32,7 @@ export type { JevAnswerStatus as JevStatus } from '~/utils/jev-answers'
 /** Jev's answer for one champion on one lane. */
 interface BuildAnswer {
   ranked: RankedSlot[]
-  needs: { team: Needs, lane: Needs }
+  needs: { team: Needs, lane: Needs } | null
   enemies: EnemyReading[]
   jevBuild: LaidBuild | null
   standardBuild: LaidBuild | null
@@ -101,16 +102,37 @@ export function useJevBuild(
 
   const ask = () => jev.run(async (): Promise<Outcome<BuildAnswer>> => {
     const current = subject.value!
-    if (!jevReady(await jevKeyStatus().catch(() => ({ set: false, hint: null })))) return { status: 'noKey' }
+    const key = await jevKeyStatus().catch(() => null)
+    if (!key || (key.provider !== 'local' && !jevReady(key))) return { status: 'noKey' }
     const started = performance.now()
     const { request, championId } = current
     const position = request.position
+    const source = base ? base() : laneOptions(championId, position).then(options => (options ? { base: LANE_BASE, options } : null))
+    const namesOf = () => {
+      const tree = runeTree.value
+      const names: Names = {
+        item: id => items.value[id]?.name ?? `Item ${id}`,
+        perk: id => tree?.perks[id]?.name ?? `Rune ${id}`,
+        style: id => tree?.perkStyles[id]?.name ?? `Tree ${id}`,
+        spell: id => summoners.value[id]?.name ?? `Spell ${id}`,
+      }
+      return names
+    }
+    if (key.provider === 'local') {
+      const data = await source
+      if (!data?.options?.cores.length) return { status: 'noOptions' }
+      const build = await teacherBuild(championId, request, data.options, namesOf(), id => items.value[id]?.tags?.includes('Consumable') ?? false)
+      return {
+        status: 'ready',
+        answer: { ...build, needs: null, enemies: [], optionals: [], answered: data.base, elapsedMs: Math.round(performance.now() - started) },
+      }
+    }
     const opponentId = request.enemies.find(enemy => enemy.position === position)?.championId ?? null
     const enemyIds = request.enemies.map(enemy => enemy.championId)
 
     // 1. The measures.
     const [loaded, laneStats, versusStats, slotStats] = await Promise.all([
-      base ? base() : laneOptions(championId, position).then(options => (options ? { base: LANE_BASE, options } : null)),
+      source,
       readItemStats(championId, position).catch(() => new Map()),
       opponentId ? readItemStats(championId, position, opponentId).catch(() => new Map()) : new Map(),
       Promise.all(Array.from({ length: INVENTORY }, (_, index) => readItemStats(championId, position, null, { slot: index + 1 }).catch(() => new Map()))),
@@ -121,13 +143,7 @@ export function useJevBuild(
     const options = loaded?.options
     if (!loaded || !options || !options.cores.length) return { status: 'noOptions' }
 
-    const tree = runeTree.value
-    const names: Names = {
-      item: id => items.value[id]?.name ?? `Item ${id}`,
-      perk: id => tree?.perks[id]?.name ?? `Rune ${id}`,
-      style: id => tree?.perkStyles[id]?.name ?? `Tree ${id}`,
-      spell: id => summoners.value[id]?.name ?? `Spell ${id}`,
-    }
+    const names = namesOf()
     const ours = textOf(championId)
     if (!ours) throw new Error('our champion is not known yet')
     // Jev reads the game's English text (`useJevTexts`): without the items, spells and runes, or our own kit, in English, nothing is asked.

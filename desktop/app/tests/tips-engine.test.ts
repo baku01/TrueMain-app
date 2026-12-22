@@ -181,7 +181,7 @@ describe('the farm', () => {
   it('judges a laner\'s CS per minute at 10:00 against 7 and 5', () => {
     const great = verdict(farmed(AHRI, 75))
     expect(great.map(entry => entry.key)).toEqual(['farm.great'])
-    expect(great[0]!.tip.params).toEqual({ csPerMin: 7.5, minute: 10 })
+    expect(great[0]!.tip.params).toEqual({ csPerMin: '7.5', minute: 10 })
     expect(verdict(farmed(AHRI, 60)).map(entry => entry.key)).toEqual(['farm.ok'])
     expect(verdict(farmed(AHRI, 40)).map(entry => entry.key)).toEqual(['farm.low'])
   })
