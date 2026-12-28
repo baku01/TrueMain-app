@@ -58,8 +58,10 @@ function cited(value: unknown, found: Set<string>) {
 // Spells we take effects from that hold no calculation, or none that we read. Their value names are the
 // only structure they have.
 const valuesOnly = new Set([
-  'aatroxr', 'camiller', 'dariusaxegrabcone', 'ezrealpassive', 'fiorae', 'fiorar', 'garenr', 'kalistaw',
-  'karthuswallofpain', 'ryzer', 'tristanaq', 'twitchfullautomatic', 'vayneinquisition', 'warwickw', 'xayahw',
+  'aatroxr', 'camiller', 'dariusaxegrabcone', 'ezrealpassive', 'fiorae', 'fiorar', 'garenr',
+  'highlander', 'kalistaw', 'karthuswallofpain', 'nocturnep', 'nocturneshroudofdarkness', 'olaffrenziedstrikes',
+  'olafragnarok', 'ryzer', 'tristanaq', 'trundledesecrate', 'twitchfullautomatic', 'undyingrage',
+  'vayneinquisition', 'viegoe', 'warwickw', 'xayahw',
   'yonee', 'zedw',
 ])
 

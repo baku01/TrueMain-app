@@ -12,6 +12,7 @@ const nocturne = () => setup(56, [
   }),
   spell('NocturneDuskbringer', { TotalDamage: calc(named('BaseDamage'), stat(0.85, 2, 2)) },
     { BaseDamage: [65, 105, 145, 185, 225], BonusTrailAD: [15, 25, 35, 45, 55], TrailDuration: all(5) }),
+  spell('NocturneShroudofDarkness', {}, { ActiveAS: [30, 35, 40, 45, 50], DoubleASDuration: all(5) }),
   spell('NocturneUnspeakableHorror', { TotalDamage: calc(named('DamageToDeal'), stat(1)) },
     { DamageToDeal: [80, 125, 170, 215, 260], LeashDuration: all(2) }),
   spell('NocturneParanoia', { Damage: calc(named('BaseDamage'), stat(1.2, 2, 2)) },

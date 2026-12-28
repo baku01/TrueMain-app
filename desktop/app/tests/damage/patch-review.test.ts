@@ -7,6 +7,7 @@ import { initialOptions } from '~/utils/damage/initial'
 import { pins } from '~/utils/damage/pins'
 import { reviewChampion } from '~/utils/damage/review'
 import reviewed from '~/utils/damage/reviewed.json'
+import { unwatched } from '~/utils/damage/wiki'
 import { calc, named, setup, stat } from './motor-fixtures'
 import { aliases, cutPrints, file, httpError, play, rowIn, serve, spellIn } from './patch-fixtures'
 
@@ -189,7 +190,10 @@ describe('fingerprints', () => {
 
   it('agree with the durations our code repeats', () => {
     const first = new Map(pins.map(([id, , , seconds, use]) => [id + use, typeof seconds === 'number' ? seconds : seconds[0]]))
-    for (const [button, seconds] of Object.entries(noRepeat)) expect(first.get(button), button).toBe(seconds)
+    // The flight of Lissandra's claw is in no file, so it is a value of the wiki instead.
+    expect(unwatched.champions[127]).toContain(`(${noRepeat['127E']} s)`)
+    for (const [button, seconds] of Object.entries(noRepeat))
+      if (button !== '127E') expect(first.get(button), button).toBe(seconds)
     for (const [id, , , seconds, use] of pins) {
       if (/^[QWER]$/.test(use)) expect(noRepeat[id + use], id + use).toBeDefined()
       else expect(initialOptions(id).find(({ key }) => key === use)?.seconds, id + use).toBe(seconds)

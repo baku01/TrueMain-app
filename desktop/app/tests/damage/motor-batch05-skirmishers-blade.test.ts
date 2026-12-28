@@ -36,7 +36,9 @@ it('Gwen spends her Snippy stacks on Snip Snip!', () => {
   expect(run().combo.total).toBeCloseTo(110)
   scenario.combo = [{ key: 'AA' }, { key: 'Q', delay: 6 }]
   expect(run().combo.total).toBeCloseTo(150 + cut + 110 + 2 * cut)
-  expect(run('Q', 'AA').combo.reason).toBe('timing')
+  expect(run('Q', 'AA').combo.total).toBeCloseTo(110 + 2 * cut + 150 + cut)
+  scenario.combo = [{ key: 'Q' }, { key: 'AA', delay: 0.4 }]
+  expect(run().combo.reason).toBe('timing')
   scenario.combo = [{ key: 'Q' }, { key: 'AA', delay: 0.5 }]
   expect(run().combo.total).toBeCloseTo(110 + 2 * cut + 150 + cut)
 })
@@ -102,7 +104,10 @@ it('Viego takes missing health with Heartbreaker once it lands', () => {
   const { scenario, run } = viego()
   // 120% of 150 AD and the on-hit. Nothing is missing yet.
   expect(run('R').combo.total).toBeCloseTo(240)
-  expect(run('R', 'AA').combo.reason).toBe('timing')
+  // The attack waits for R to land: 2% of the 2760 left.
+  expect(run('R', 'AA').combo.total).toBeCloseTo(240 + 150 + 55.2)
+  scenario.combo = [{ key: 'R' }, { key: 'AA', delay: 0.4 }]
+  expect(run().combo.reason).toBe('timing')
   scenario.targets[0]!.currentHealth = 1500
   // 14.5% of the 1500 missing, and 2% of the 1500 left.
   expect(run('R').combo.total).toBeCloseTo(180 + 217.5 + 30)

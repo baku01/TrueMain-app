@@ -67,6 +67,8 @@ export interface FormulaInput {
   level: number
   bonusMana?: () => number
   maxMana?: () => number
+  /** Units per second after the caps. Only a passive applied with the build knows it. */
+  bonusMoveSpeed?: () => number
   stats: CombatStats
   base: CombatStats
 }
@@ -100,8 +102,10 @@ export function valueAt(numbers: ChampionNumbers, script: string, name: string, 
 }
 
 function statOf(input: FormulaInput, id: number, formula: number) {
+  if (id === 7 && formula === 2 && input.bonusMoveSpeed) return numeric(input.bonusMoveSpeed())
   const fields: Record<number, keyof CombatStats> = {
-    0: 'abilityPower', 1: 'armor', 2: 'attackDamage', 8: 'critChance', 9: 'critDamage', 12: 'health',
+    0: 'abilityPower', 1: 'armor', 2: 'attackDamage', 6: 'magicResist', 8: 'critChance', 9: 'critDamage',
+    12: 'health',
   }
   const field = fields[id]
   if (!field || ![0, 1, 2].includes(formula)) refuse('formula')

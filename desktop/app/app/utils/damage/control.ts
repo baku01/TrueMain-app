@@ -79,6 +79,18 @@ const effects: Record<string, [ControlEffect['kind'], string, string]> = {
   '202R': ['slow', 'JhinR', 'SlowDuration'],
   '266W': ['slow', 'AatroxW', 'WSlowDuration'],
   '429E': ['slow', 'KalistaExpungeWrapper', 'SlowDuration'],
+  '234R': ['slow', 'ViegoR', 'SlowDuration'],
+  '887R': ['slow', 'GwenR', 'DebuffDuration'],
+  '3E': ['airborne', 'GalioE', 'KnockupDuration'],
+  '3R': ['airborne', 'GalioR', 'StunDurationOuter'],
+  '50E': ['root', 'SwainE', 'RootDuration'],
+  '79Q': ['slow', 'GragasQ', 'SlowDuration'],
+  '79E': ['airborne', 'GragasE', 'StunDuration'],
+  '127Q': ['slow', 'LissandraQ', 'Effect2Amount'],
+  '127W': ['root', 'LissandraW', 'SnareDuration'],
+  '127R': ['stun', 'LissandraR', 'EnemyCastDuration'],
+  '143E': ['root', 'ZyraE', 'RootDuration'],
+  '893E': ['slow', 'AuroraE', 'SlowDuration'],
 }
 
 // The other buttons of the kits above that neither slow nor immobilize
@@ -91,6 +103,9 @@ const harmless = new Set([
   '19Q', '19W', '29Q', '29E', '29R', '59E', '80Q', '80E', '92E', '92R', '96Q', '96W', '96R', '114Q', '114R',
   '119Q', '119W', '119R', '145Q', '145W', '145E', '145R', '164Q', '164R', '202Q', '266E', '266R',
   '360Q', '360W', '360E', '360R', '429Q', '429W', '498Q', '498W', '498R',
+  '2W', '2E', '2R', '11Q', '11W', '11E', '11R', '23Q', '23E', '23R', '48W', '48R', '56Q', '56W', '120Q', '120W',
+  '234Q', '234E', '887Q', '887W', '887E',
+  '3Q', '7Q', '7W', '50Q', '50R', '79W', '127E', '143Q', '143W', '893Q', '893W',
 ])
 const reviewed = new Set([99, 25, 103, 89, 113, 51, 54, 86, 24, 254])
 /** Whether any control of a known length has started in this line. */

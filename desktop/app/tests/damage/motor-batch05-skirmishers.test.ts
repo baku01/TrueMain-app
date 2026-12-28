@@ -39,7 +39,10 @@ it('Master Yi marks four times with Alpha Strike, carrying Wuju Style at the on-
   // Wuju Style = 20 + 0.35 x 50 = 37.5: 75% on the first mark, a quarter of that on the rest.
   expect(run().line('E').total).toBeCloseTo(187.5)
   expect(run('E', 'Q').combo.total).toBeCloseTo(192.5 + 28.125 + 21.09375)
-  expect(run('Q', 'AA').combo.reason).toBe('timing')
+  // A step without a delay waits for the strikes to end. A stated one is kept, and he cannot attack then.
+  expect(run('Q', 'AA').combo.total).toBeCloseTo(342.5)
+  scenario.combo = [{ key: 'Q' }, { key: 'AA', delay: 1 }]
+  expect(run().combo.reason).toBe('timing')
   scenario.combo = [{ key: 'Q' }, { key: 'AA', delay: 1.1 }]
   expect(run().combo.total).toBeCloseTo(342.5)
   // Alpha Strike refreshes Wuju Style: it still holds 10 s after E.

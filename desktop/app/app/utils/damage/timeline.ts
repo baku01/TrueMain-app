@@ -4,6 +4,7 @@ import type { Prepared } from './prepare'
 import type { ComboStep, DamageHit, DamageLine, EffectContext } from './types'
 import { actionStats } from './action-stats'
 import { activation } from './champions/activation'
+import { readsOwnHealth } from './champions/passives'
 import { after, before, elapsed, instant } from './clock'
 import { beforeCast, controlEnd, controlOnHit } from './control'
 import { failure, numeric, refuse } from './errors'
@@ -90,6 +91,9 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
       .some(key => action.conditions?.[key] != null)) refuse('stacks')
     if (championId === 22 && action.key === 'AA' && before(time, counters.focusUntil ?? 0)
       && items.some(item => item.id === 3071)) refuse('timing')
+    // Read once with the build, so a step cannot move it.
+    if (readsOwnHealth.has(championId)
+      && (conditions.attackerHealthFraction ?? 1) !== (input.initial.conditions.attackerHealthFraction ?? 1)) refuse('variant')
     const context: EffectContext = {
       key: action.key, itemId: action.itemId, time, step,
       attacker, target: enemy.stats, currentHealth: queue.balance, counters,
@@ -117,9 +121,12 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
     const response = enemy.effects.onCast?.(checked, hits)
     if (response?.reason) refuse(response.reason)
     if (response?.hits?.length || response?.amplify || response?.controls?.length || response?.refund) refuse('effect')
+    // A kit whose own resource adds critical chance says when its strike is random.
+    const random = counters.kitRandom === step + 1
+    if (random) note('expected')
     queue.launch(hits, {
       key: action.key, step, time, attacker, conditions, place, armorReduction,
-      random: scenario.crit === 'average' && attacker.critChance > 0 && attacker.critChance < 1,
+      random: random || (scenario.crit === 'average' && attacker.critChance > 0 && attacker.critChance < 1),
       amplify: type => numeric(extra?.amplify?.[type] ?? 0),
       scale: type => numeric(extra?.multipliers?.[type] ?? 1) * numeric(response?.multipliers?.[type] ?? 1),
       first: event => controlOnHit(input, context, event),
@@ -164,6 +171,11 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
   }
 }
 
+/** When the last channel or cast that holds the champion ends. Alpha Strike and the casts of Gwen and Viego let some buttons through. */
+function busyUntil({ channelUntil = 0, castUntil = 0, alphaUntil = 0 }: Readonly<Record<string, number>>) {
+  return Math.max(channelUntil, castUntil, alphaUntil)
+}
+
 /** The steps the user wrote, in order. One without a delay waits for the channel before it. A stated delay is kept. */
 export function sequence(input: Prepared, key: DamageLine['key'], steps: ComboStep[]): DamageLine {
   if (!steps.length || steps.length > 32) refuse('combo')
@@ -173,9 +185,9 @@ export function sequence(input: Prepared, key: DamageLine['key'], steps: ComboSt
     const delay = numeric(action.delay ?? 0, 'timing')
     if (delay < 0 || delay > 120) refuse('timing')
     if (delay) offsets.push(delay)
-    const { channelUntil = 0 } = line.counters
-    if (action.delay == null && before(instant(offsets), channelUntil)) {
-      offsets.push(elapsed(channelUntil, instant(offsets)))
+    const busy = busyUntil(line.counters)
+    if (action.delay == null && before(instant(offsets), busy)) {
+      offsets.push(elapsed(busy, instant(offsets)))
       line.note('channelWait')
     }
     const time = instant(offsets)

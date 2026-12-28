@@ -246,6 +246,8 @@ export interface BuildEffects {
    * Omit either if unknown. Zero must be explicit for a known empty contribution. */
   moveSpeedFlat?: number
   moveSpeedPercent?: number
+  /** The same two without what comes and goes in a fight, for a build that has to omit them. */
+  standingSpeed?: { flat: number, percent: number }
   /** Flat mana before champion-specific modifiers. Missing is not zero on equipped builds. */
   bonusMana?: number
   bonus?: Partial<CombatStats>

@@ -23,6 +23,7 @@ function mark(key: string, max: number, seconds: number, en: string, pt: string)
 
 const options: Record<number, Option[]> = {
   4: [own('deck', 3, 'Stacked Deck', 'Baralho Marcado')],
+  11: [{ ...own('doubleStrike', 3, 'Double Strike stacks', 'Cargas do Golpe Duplo'), seconds: 4 }],
   13: [mark('flux', 1, 4, 'Spell Flux', 'Fluxo de Feitiço')],
   22: [{ ...own('focus', 4, 'Focus', 'Foco'), seconds: 4 }, mark('frost', 1, 2, 'Frost', 'Gelo')],
   24: [{ ...own('relentless', 8, 'Relentless Assault stacks', 'Cargas da passiva'), seconds: 2.5 },
@@ -45,11 +46,13 @@ const options: Record<number, Option[]> = {
   113: [mark('freeze', 4, 5, 'Frost stacks', 'Cargas de Congelamento')],
   115: [{ ...own('fuse', 1, 'Short Fuse cooldown', 'Recarga do Pavio Curto'), seconds: 12 }],
   117: [mark('pixAway', 1, 4, 'Pix on enemy', 'Pix no inimigo')],
+  120: [{ ...own('rampage', 3, 'Rampage stacks', 'Cargas do Q'), seconds: 8 }],
   131: [{ ...own('moon', 2, 'Moonsilver stacks', 'Cargas da Lâmina de Prata Lunar'), seconds: 5 }],
   134: [own('splinters', 120, 'Splinters', 'Fragmentos')],
   145: [mark('plasma', 4, 4, 'Plasma stacks', 'Cargas de Plasma')],
   161: [mark('research', 2, 7, 'Deconstruction', 'Desconstrução')],
   201: [mark('braum', 3, 4, 'Concussive Blows', 'Golpes Concussivos')],
+  234: [mark('ruined', 1, 4, 'Hit by an ability', 'Atingido por habilidade')],
   245: [mark('resonance', 2, 4, 'Resonance stacks', 'Cargas de Ressonância')],
   254: [mark('denting', 2, 4, 'Denting Blows stacks', 'Cargas do W')],
   360: [{ ...own('style', 6, 'Style stacks', 'Cargas de Estilo'), seconds: 6 }],
@@ -57,7 +60,9 @@ const options: Record<number, Option[]> = {
   429: [mark('spears', 254, 4, 'Rend spears', 'Lanças do Dilacerar')],
   711: [mark('gloom', 1, 6, 'Gloom', 'Melancolia')],
   875: [{ ...own('right', 1, 'Next punch is the right one', 'Próximo soco é o direito'), seconds: 2 }],
+  887: [{ ...own('snippy', 4, 'Snip Snip! stacks', 'Cargas do Q'), seconds: 6 }],
   888: [mark('renata', 1, 6, 'Leverage', 'Influência')],
+  893: [mark('abjuration', 2, 4, 'Spirit Abjuration stacks', 'Cargas da passiva')],
 }
 
 export function initialOptions(id: number): readonly Readonly<Option>[] {

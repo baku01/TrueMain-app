@@ -23,7 +23,7 @@ const champions = {
 type Name = keyof typeof champions
 
 const file = (name: string) =>
-  JSON.parse(readFileSync(resolve(__dirname, `../fixtures/damage-expected/${name}.json`), 'utf8')) as ChampionNumbers
+  JSON.parse(readFileSync(resolve(__dirname, `../fixtures/damage-champions/${name}.json`), 'utf8')) as ChampionNumbers
 
 /** At level 11 and at level 18. */
 type Pair = [number, number]

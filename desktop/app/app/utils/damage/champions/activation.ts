@@ -25,6 +25,8 @@ export const activations: Readonly<Record<number, string>> = {
   14: 'ZZFZ', 82: 'FFFF', 106: 'FFFF', 516: 'FFFX',
   5: 'FFFF', 19: 'FFFF', 59: 'FFFZ', 80: 'FFFF', 92: 'HFFH', 114: 'FFFF', 164: 'HFFF', 266: 'HFFF',
   29: 'FFFF', 96: 'FFFH', 119: 'HFFX', 145: 'FFFF', 202: 'FFHH', 360: 'FFFF', 429: 'FFFF', 498: 'FFFF',
+  2: 'FFFF', 11: 'FFHF', 23: 'FFFF', 48: 'FFFF', 56: 'FFFH', 120: 'HFFF', 234: 'FFFF', 887: 'FFFH',
+  3: 'FFFF', 7: 'FZFH', 50: 'FFZH', 79: 'ZFFF', 127: 'FFZF', 143: 'FFFF', 163: 'FFFF', 893: 'HFFH',
 }
 
 // The first activation resolves the selected hit. A command during these
@@ -45,6 +47,10 @@ export const noRepeat: Readonly<Record<string, number>> = {
   '14Q': 2, // SionQ channel, the step already holds the release
   '14W': 6, // SionW.ShieldDuration, the step already holds the detonation
   '14R': 8, // SionR channel
+  '7W': 4, // LeblancW.SnapbackTimeAllowed, the second press returns to the pad
+  '50E': 1.5, // SwainE.RootDuration, the second press only pulls
+  '79Q': 4, // GragasQ.BarrelMaxDuration, the step already holds the burst
+  '127E': 1.5, // Flight of the claw, from its page alone (wiki.ts). The second press only moves her
   '59R': 3.5, // JarvanIVCataclysm.WallDuration, the second press only drops the arena
   '4R': 6, // Destiny.RecastDuration, +2 seconds per additional rank
 }
