@@ -283,7 +283,14 @@ exemplo, `http://localhost:3003/?scenario=draft-locked#/draft` ou `?scenario=in-
 | `desktop/app` | A interface em Nuxt, que estende `web/layers/common` |
 | `mobile/` | App Android em Kotlin + Jetpack Compose, com testes de captura (Roborazzi) |
 | `voice-packs/` | Pacotes de voz das dicas |
-| `web/`, `backend/`, `admin/` | Site, API .NET e portal herdados do original (não implantados neste fork) |
+| `web/layers/common`, `web/shared` | Camada Nuxt, tipos e utilitários que o desktop usa |
+| Restante de `web/` e `admin/` | Site e portal herdados do original, sem implantação neste fork |
+
+Em 2026-12-28, o fork removeu o servidor C# (`backend/`, [#26](https://github.com/baku01/TrueMain-app/issues/26)).
+O fork não o implanta e os apps desktop e Android consultam serviços públicos sem precisar de uma cópia
+local do servidor. O código está no
+[projeto original](https://github.com/ilyanfraimbault/TrueMain) e no histórico do Git deste fork
+(`git log -- backend/`, revisão anterior à remoção `25cd5564`).
 
 **Android** (`mobile/`), com JDK 21 e o Android SDK:
 

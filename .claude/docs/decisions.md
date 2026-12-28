@@ -9,6 +9,9 @@ index to know whether a decision exists, then open only the file you need — ea
 
 Last verified against `develop` on 2026-09-02.
 
+In this fork the C# server was removed on 2026-12-28 (#26). Earlier server decisions
+remain here as historical context for the original project.
+
 ## Mains, dedication and candidate intake — [`decisions/product-mains.md`](decisions/product-mains.md)
 
 - Ranked solo/duo (queue 420) is the only queue stored; match history is solo/duo-only by design — #680
@@ -257,6 +260,7 @@ Last verified against `develop` on 2026-09-02.
 
 ## Backend code conventions — [`decisions/backend-conventions.md`](decisions/backend-conventions.md)
 
+- [Server removed from the fork](decisions/backend-conventions.md#server-removed-from-the-fork) (2026-12-28) — #26
 - Where API reads live — #865, #924
 - Tables are snake_case, columns are PascalCase — and enums split by who reads them (2026-08-28) — #1251
 - Postgres columns stay quoted PascalCase; only tables are snake_case — #227

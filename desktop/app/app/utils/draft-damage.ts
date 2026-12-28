@@ -7,11 +7,11 @@ import { teamDamage } from '~/utils/damage-profile'
  * The draft's damage reading (#1907): the team bars in champion select and the
  * note on a suggested pick, on the same rules as the damage axes of the
  * item-context fold, so what the player sees and what the build advice was
- * measured against cannot disagree. Held to the C# by a shared fixture
- * (`backend/tests/TrueMain.UnitTests/Fixtures/team-damage-share.json`).
+ * measured against cannot disagree. The original DraftAxisEvaluator cases
+ * are preserved in `desktop/app/tests/fixtures/team-damage-share.json`.
  */
 
-/** The damage bands of `DraftAxisThresholds` (C#), restated: the fixture test fails if either side moves. */
+/** Damage bands from the original server's DraftAxisThresholds, checked against the local fixture. */
 export const DAMAGE_THRESHOLDS = {
   enemyMagicShareLow: 0.30,
   enemyMagicShareHigh: 0.55,

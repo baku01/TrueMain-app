@@ -5,6 +5,11 @@ Companion file: [decisions.md](decisions.md) (the *why*). Keep both updated — 
 
 Last verified against `develop` on 2026-08-25.
 
+**Fork scope (2026-12-28, #26).** The desktop and Android apps use public services without
+building the server locally. This fork does not deploy the site, admin portal or C# server.
+The desktop still needs `web/layers/common` and `web/shared`. References to server code below
+describe the original project. See the [removal decision](decisions/backend-conventions.md#server-removed-from-the-fork).
+
 ---
 
 ## web/ — public site (Nuxt 4 + Nuxt UI v4)
@@ -1028,7 +1033,12 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
 
 ---
 
-## backend/ — .NET 10 solution
+## Historical upstream server — .NET 10 solution
+
+The fork removed `backend/` on 2026-12-28 (#26). The following inventory documents the
+[original project](https://github.com/ilyanfraimbault/TrueMain) and the snapshot in Git at
+`25cd5564:backend/`. The desktop draft test keeps its own vectors in
+`desktop/app/tests/fixtures/team-damage-share.json`.
 
 ### Api
 Four controllers, all delegating to injected `I*QueryService` — no EF types cross the controller boundary; read models are `sealed record`s under `Api/ReadModels/`.

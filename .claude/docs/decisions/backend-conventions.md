@@ -2,6 +2,17 @@
 
 Part of the [decision log](../decisions.md). Format: **Decision** — why — `source`.
 
+## Server removed from the fork
+
+**Decided 2026-12-28 ([#26](https://github.com/baku01/TrueMain-app/issues/26)).** Remove the C# server
+(`backend/`) from this fork. The fork does not deploy it and neither the desktop nor the Android app
+needs its source or a local server. Both can still query public services. Keep the desktop's draft
+damage test vectors in `desktop/app/tests/fixtures/team-damage-share.json`.
+
+The server is available in the [original repository](https://github.com/ilyanfraimbault/TrueMain)
+and this fork's Git history (`git log -- backend/`, snapshot `25cd5564:backend/`).
+The decisions below describe the upstream codebase.
+
 ## Where API reads live
 
 **Decided 2026-07-30 (#865): the documentation was stale, and now matches the code.** API reads are
