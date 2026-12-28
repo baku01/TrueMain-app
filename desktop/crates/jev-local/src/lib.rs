@@ -573,20 +573,27 @@ mod tests {
     #[test]
     #[ignore]
     fn the_deadline_ends_a_batch_being_read() {
+        use olaya::olaya_candle::families::gliclass::checked_groups;
+
         let local = LocalJev::on_cpu(real_root()).unwrap();
         if !local.installed() {
             local.download().unwrap();
         }
         time_a_lane_batch(&local, 1, MEASURE);
-        let (_, one_row) = time_a_lane_batch(&local, 1, MEASURE);
-        // 48 rows are about ten passes of 4096 tokens: two rows' time runs out in the first.
+        let (row_tokens, one_row) = time_a_lane_batch(&local, 1, MEASURE);
+        // The deadline is only looked at between passes, so the pass under way is
+        // read to its end: time one full pass, as many rows as the engine packs.
+        let full = checked_groups(&[row_tokens as usize; 48]).next().unwrap().unwrap().len();
+        let (_, one_pass) = time_a_lane_batch(&local, full, MEASURE);
+        let one_pass = Duration::from_millis(one_pass as u64);
+        // 48 rows are about ten passes: two rows' time runs out in the first.
         let limit = Duration::from_millis(2 * one_row as u64);
         let started = Instant::now();
         let reply = local.answer(&lane_batch(48), "openjev-local", Ticket::new(limit));
         let elapsed = started.elapsed();
         assert_eq!(reply, Err(LocalError::Runtime("local Jev timed out".into())));
         // The error alone would also follow a batch read to the end: the time tells them apart.
-        assert!(elapsed < limit * 6, "the passes left were read: {elapsed:?}, one row {one_row} ms");
+        assert!(elapsed < one_pass * 3, "the passes left were read: {elapsed:?}, one pass of {full} rows {one_pass:?}");
     }
 
     /// The real model, downloaded (~610 MB) and asked: `JEV_LOCAL_ROOT=<dir>
