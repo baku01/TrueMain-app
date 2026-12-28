@@ -131,7 +131,7 @@ export function farmTips(reading: Reading) {
 export const GOLD_LEAD = { ahead: 6, even: 3, from: 600, every: 300 } as const
 
 /**
- * How far our side is ahead, from −10 to 10 and a little past with the map:
+ * How far our side is ahead, null while an item price is missing. From −10 to 10 and a little past with the map:
  * the item-gold gap as a share of all item gold — 15 % is the whole scale —
  * plus a point a drake, half a turret, a fifth a kill, and two for a Baron
  * buff running. Enemy gold in hand is not in the API: items are what is seen.
@@ -141,8 +141,11 @@ export function goldLead(game: GameState, team: GameTeam, clock: number, items: 
   const gold = (ours: boolean) => side(ours).reduce((sum, player) => sum + itemGold(player, items), 0)
   const kills = (ours: boolean) => side(ours).reduce((sum, player) => sum + player.kills, 0)
   const [mine, theirs] = team === 'ORDER' ? [game.objectives.order, game.objectives.chaos] : [game.objectives.chaos, game.objectives.order]
-  const total = gold(true) + gold(false)
-  const share = total > 0 ? (gold(true) - gold(false)) / total : 0
+  const ours = gold(true)
+  const enemy = gold(false)
+  const total = ours + enemy
+  if (!Number.isFinite(total)) return null
+  const share = total > 0 ? (ours - enemy) / total : 0
   const buff = (until: number | null) => (until !== null && until > clock ? 2 : 0)
   return Math.max(-10, Math.min(10, (share / 0.15) * 10))
     + (mine.dragons - theirs.dragons)
@@ -156,6 +159,7 @@ export function goldTips(reading: Reading) {
   const { clock, memory } = reading
   if (clock < GOLD_LEAD.from || Object.keys(reading.items).length === 0) return
   const lead = goldLead(reading.game, reading.me.team, clock, reading.items)
+  if (lead === null) return
   if (Math.abs(lead) < GOLD_LEAD.even) {
     memory.goldStanding = 'even'
     return

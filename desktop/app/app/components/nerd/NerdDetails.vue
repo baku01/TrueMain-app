@@ -26,7 +26,7 @@ function toggle() {
       {{ open ? t('nerd.details.hide') : label ?? t('nerd.details.show') }}
       <UIcon name="i-lucide-chevron-down" class="size-3.5 transition-transform duration-300" :class="open ? 'rotate-180' : ''" />
     </button>
-    <div class="nerd-details-body" :data-open="open || undefined">
+    <div class="nerd-details-body" :inert="open ? undefined : true" :data-open="open || undefined">
       <div class="min-h-0 overflow-hidden">
         <div v-if="drawn" class="space-y-3 pt-3">
           <dl v-if="symbols?.length" class="nerd-symbols">

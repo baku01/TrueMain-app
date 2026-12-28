@@ -23,41 +23,66 @@ export interface Champion {
  */
 let inFlight: Promise<void> | null = null
 
+/** A transient failure gets one more try. Permanent failures wait for an explicit retry. */
+export async function retryStaticRead<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read()
+  }
+  catch {
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    return read()
+  }
+}
+
 export function useChampionStatics() {
   const champions = useState<Map<number, Champion>>('ddragon-champions', () => new Map())
   const patch = useState<string>('ddragon-patch', () => '')
   const loaded = useState<boolean>('ddragon-loaded', () => false)
 
+  const failed = useState('ddragon-failed', () => false)
+
   /** Every card on screen asks at mount; they share the one request in flight. */
   function load() {
-    if (loaded.value) return Promise.resolve()
+    if (loaded.value || failed.value) return Promise.resolve()
     inFlight ??= fetchChampions().finally(() => (inFlight = null))
     return inFlight
   }
 
+  function retryChampions() {
+    failed.value = false
+    return load()
+  }
+
   async function fetchChampions() {
     try {
-      const versions = await $fetch<string[]>('https://ddragon.leagueoflegends.com/api/versions.json')
-      const latest = versions[0]
-      if (!latest) return
-
-      const payload = await $fetch<{ data: Record<string, { key: string, id: string, name: string, tags?: string[], info?: { attack: number, defense: number, magic: number }, stats?: { attackrange?: number } }> }>(
-        `https://ddragon.leagueoflegends.com/cdn/${latest}/data/${ddragonLocale(getActiveLocale())}/champion.json`,
-      )
-
-      const next = new Map<number, Champion>()
-      for (const entry of Object.values(payload.data)) {
-        next.set(Number(entry.key), { id: Number(entry.key), alias: entry.id, name: entry.name, tags: entry.tags, info: entry.info, attackRange: entry.stats?.attackrange })
-      }
-      champions.value = next
-      patch.value = latest
-      loaded.value = true
+      await retryStaticRead(readRoster)
     }
     catch {
-      // Offline, or Data Dragon is down. The draft still works on ids — the
-      // panel degrades to numbers rather than failing to render.
-      loaded.value = false
+      failed.value = true
     }
+  }
+
+  async function readRoster() {
+    if (!patch.value) {
+      const versions = await $fetch<string[]>('https://ddragon.leagueoflegends.com/api/versions.json', { retry: 0, timeout: 10000 })
+      if (!versions[0]) throw new Error('Missing Data Dragon version')
+      // Items, runes and spells only need the version, not the roster.
+      patch.value = versions[0]
+    }
+    const latest = patch.value
+
+    const payload = await $fetch<{ data: Record<string, { key: string, id: string, name: string, tags?: string[], info?: { attack: number, defense: number, magic: number }, stats?: { attackrange?: number } }> }>(
+      `https://ddragon.leagueoflegends.com/cdn/${latest}/data/${ddragonLocale(getActiveLocale())}/champion.json`,
+      { retry: 0, timeout: 10000 },
+    )
+
+    const next = new Map<number, Champion>()
+    for (const entry of Object.values(payload.data)) {
+      next.set(Number(entry.key), { id: Number(entry.key), alias: entry.id, name: entry.name, tags: entry.tags, info: entry.info, attackRange: entry.stats?.attackrange })
+    }
+    if (!next.size) throw new Error('Empty champion list')
+    champions.value = next
+    loaded.value = true
   }
 
   onMounted(load)
@@ -96,6 +121,9 @@ export function useChampionStatics() {
     champions: champions as Ref<Map<number, Champion>>,
     patch,
     loaded,
+    failed,
+    retryChampions,
+    load,
     aliasOf,
     nameOf,
     portraitOf,

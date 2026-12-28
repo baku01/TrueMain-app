@@ -44,6 +44,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -63,6 +65,13 @@ fun rememberGameData(): GameData? {
     return data
 }
 
+/** An identified champion stays distinguishable while the catalogue is loading. */
+@Composable
+fun GameData?.championLabel(id: Int?): String {
+    if (id == null || id <= 0) return ""
+    return this?.championName(id).orEmpty().ifBlank { stringResource(R.string.draft_champion_id, id) }
+}
+
 /** A remote image in a fixed square, the slot kept while it loads. */
 @Composable
 fun RemoteImage(
@@ -73,11 +82,14 @@ fun RemoteImage(
     grayscale: Boolean = false,
     contentDescription: String? = null,
 ) {
-    Box(modifier.size(size).clip(shape).background(Tm.Ink800)) {
+    val label = contentDescription?.takeIf { it.isNotBlank() }?.let { name ->
+        Modifier.semantics { this.contentDescription = name }
+    } ?: Modifier
+    Box(modifier.size(size).clip(shape).background(Tm.Ink800).then(label)) {
         if (url != null) {
             AsyncImage(
                 model = url,
-                contentDescription = contentDescription,
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 colorFilter = if (grayscale) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null,
                 modifier = Modifier.fillMaxSize(),

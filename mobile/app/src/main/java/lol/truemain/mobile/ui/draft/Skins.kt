@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonElement
@@ -45,6 +48,7 @@ import lol.truemain.mobile.lcu.items
 import lol.truemain.mobile.lcu.list
 import lol.truemain.mobile.lcu.str
 import lol.truemain.mobile.link.LinkUnavailable
+import lol.truemain.mobile.ui.AppWindow
 import lol.truemain.mobile.ui.components.Chip
 import lol.truemain.mobile.ui.components.EmptyState
 import lol.truemain.mobile.ui.components.Eyebrow
@@ -113,21 +117,23 @@ fun SkinsSheet(me: Cell, actions: DraftActions, onDismiss: () -> Unit) {
             delay(CAROUSEL_RETRY_MILLIS)
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState(), containerColor = Tm.Ink900) {
-        Box(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Eyebrow(stringResource(R.string.draft_skins_title), Modifier.padding(horizontal = 20.dp))
-                when (val state = carousel) {
-                    Carousel.Loading -> Loading()
-                    Carousel.Failed -> EmptyState(stringResource(R.string.draft_skins_failed), action = stringResource(R.string.link_retry) to { attemptTick++ })
-                    is Carousel.Ready -> if (state.skins.isEmpty()) {
-                        EmptyState(stringResource(R.string.draft_skins_none))
-                    } else {
-                        SkinPager(state.skins, me, actions)
+    AppWindow {
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState(), containerColor = Tm.Ink900) {
+            Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Eyebrow(stringResource(R.string.draft_skins_title), Modifier.padding(horizontal = 20.dp))
+                    when (val state = carousel) {
+                        Carousel.Loading -> Loading()
+                        Carousel.Failed -> EmptyState(stringResource(R.string.draft_skins_failed), action = stringResource(R.string.link_retry) to { attemptTick++ })
+                        is Carousel.Ready -> if (state.skins.isEmpty()) {
+                            EmptyState(stringResource(R.string.draft_skins_none))
+                        } else {
+                            SkinPager(state.skins, me, actions)
+                        }
                     }
                 }
+                SnackbarHost(sheetSnackbar, Modifier.align(Alignment.BottomCenter).padding(12.dp))
             }
-            SnackbarHost(sheetSnackbar, Modifier.align(Alignment.BottomCenter).padding(12.dp))
         }
     }
 }
@@ -140,11 +146,14 @@ private fun SkinPager(skins: List<Skin>, me: Cell, actions: DraftActions) {
     HorizontalPager(state = pager, contentPadding = PaddingValues(horizontal = 48.dp), pageSpacing = 12.dp) { page ->
         val skin = skins[page]
         val selected = skin.id == me.skinId
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.clickable(enabled = skin.owned && !selected && !actions.busy) { actions.skin(skin.id) },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Box(
                 Modifier.clip(RoundedCornerShape(14.dp))
-                    .border(3.dp, if (selected) Tm.Rose400 else Color.Transparent, RoundedCornerShape(14.dp))
-                    .clickable(enabled = skin.owned && !selected && !actions.busy) { actions.skin(skin.id) },
+                    .border(3.dp, if (selected) Tm.Rose400 else Color.Transparent, RoundedCornerShape(14.dp)),
             ) {
                 RemoteImage(skin.tile, 240.dp, shape = RoundedCornerShape(14.dp), grayscale = !skin.owned)
                 if (!skin.owned) Chip(stringResource(R.string.draft_skin_locked), modifier = Modifier.align(Alignment.TopEnd).padding(8.dp))
@@ -160,12 +169,14 @@ private fun SkinPager(skins: List<Skin>, me: Cell, actions: DraftActions) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 chromas.forEach { chroma ->
                     val selected = chroma.id == me.skinId
+                    val locked = if (!chroma.owned) stringResource(R.string.draft_skin_locked) else null
                     Box(
                         Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(50))
                             .background(if (selected) Tm.Rose400 else Tm.Ink800)
-                            .clickable(enabled = chroma.owned && !selected && !actions.busy) { actions.skin(chroma.id) }
+                            .selectable(selected = selected, enabled = chroma.owned && !selected && !actions.busy) { actions.skin(chroma.id) }
+                            .semantics { if (locked != null) stateDescription = locked }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {

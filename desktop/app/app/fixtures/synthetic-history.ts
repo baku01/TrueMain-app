@@ -5,8 +5,8 @@ import type { GameParticipant, PlayerGame, TimelineMark } from '~/types/record'
  * scenario's record — those its client would page back through
  * (`olderGames`), those Blitz's match list would hold past them (`blitzGames`,
  * served in Riot's shape by `synthetic-blitz`) and those this machine would
- * have saved before (`savedGames`) — so the history can be paged and the nerd
- * statistics have a sample of a couple of hundred games to read.
+ * have saved before (`savedGames`) — so the history can be paged and
+ * Dashboard Insights has a sample of a couple of hundred games to read.
  *
  * Dev-only, like every fixture: nothing here is a measurement. The games are
  * drawn from a seeded generator so a scenario always gives the same ones, and

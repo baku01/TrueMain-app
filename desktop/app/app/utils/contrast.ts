@@ -29,3 +29,35 @@ export function legible(color: string, readings: Reading[], light: boolean): str
   }
   return end
 }
+
+/**
+ * The tier list's small figures, on the solid pane under each name. Keep the
+ * one-sided data axis: the losing bands step down a neutral ramp, the two
+ * winning bands take the accent at different strengths.
+ */
+export function tierRateTokens(pane: string, accent: string, light: boolean) {
+  const neutral = (ratio: number) => legible(pane, [[pane, ratio]], light)
+  const mid = neutral(7)
+  const good = legible(accent, [[pane, 6]], light)
+  // Even a very bright accent needs a separate, quieter step just above average.
+  let quiet = good
+  for (let amount = 0.02; amount < 1; amount += 0.02) {
+    const next = mix(good, pane, amount)
+    if (contrast(next, pane) < 4.6) break
+    quiet = next
+  }
+  return {
+    '--tm-rate-good': good,
+    '--tm-rate-good-dim': quiet,
+    '--tm-rate-mid': mid,
+    '--tm-rate-bad-dim': neutral(5.6),
+    '--tm-rate-bad': neutral(4.6),
+  }
+}
+
+/** The catalogue tints a header by up to 22%. Bound every tree tint by white on dark, black on light. */
+export function runeTitleInk(text: string, surfaces: string[], light: boolean) {
+  const tint = light ? '#000000' : '#ffffff'
+  // Include the pane's faint top light as well as the tree wash.
+  return legible(text, surfaces.map(surface => [mix(surface, tint, 0.25), 4.6] as const), light)
+}

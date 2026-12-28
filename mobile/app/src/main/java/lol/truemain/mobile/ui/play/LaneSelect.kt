@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import lol.truemain.mobile.R
+import lol.truemain.mobile.ui.LocalReadyCheckVisible
 import lol.truemain.mobile.data.Position
 import lol.truemain.mobile.ui.components.Eyebrow
 import lol.truemain.mobile.ui.components.Panel
@@ -129,7 +130,7 @@ private fun LaneSlot(title: String, value: String, primary: Boolean, enabled: Bo
                 )
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = if (enabled) Tm.Ink400 else Tm.Ink500)
             }
-            DropdownMenu(
+            if (!LocalReadyCheckVisible.current) DropdownMenu(
                 expanded = open,
                 onDismissRequest = { open = false },
                 containerColor = Tm.colors.bgElevated,

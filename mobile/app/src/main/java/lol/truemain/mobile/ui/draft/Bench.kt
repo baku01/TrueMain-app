@@ -23,6 +23,7 @@ import lol.truemain.mobile.data.GameData
 import lol.truemain.mobile.ui.components.ChampionIcon
 import lol.truemain.mobile.ui.components.Eyebrow
 import lol.truemain.mobile.ui.components.Panel
+import lol.truemain.mobile.ui.components.championLabel
 import lol.truemain.mobile.ui.theme.Tm
 
 /**
@@ -48,10 +49,10 @@ fun BenchPanel(draft: Draft, data: GameData?, actions: DraftActions) {
                 ) {
                     ChampionIcon(championId, 50.dp)
                     Text(
-                        data?.championName(championId).orEmpty(),
+                        data.championLabel(championId),
                         style = MaterialTheme.typography.labelSmall,
                         color = Tm.Ink300,
-                        maxLines = 1,
+                        maxLines = if (data?.championName(championId).isNullOrBlank()) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                     )

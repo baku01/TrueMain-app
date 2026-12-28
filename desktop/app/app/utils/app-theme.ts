@@ -1,7 +1,7 @@
 import type { Accent, Palette } from '~/utils/catppuccin'
 import type { PaletteTheme, ThemeDef } from '~/utils/themes'
 import { ACCENTS, mix } from '~/utils/catppuccin'
-import { legible } from '~/utils/contrast'
+import { legible, runeTitleInk, tierRateTokens } from '~/utils/contrast'
 import { PALETTE_THEMES, THEMES, themeDef } from '~/utils/themes'
 
 /**
@@ -9,7 +9,7 @@ import { PALETTE_THEMES, THEMES, themeDef } from '~/utils/themes'
  * bar's switch) or one painted from a palette (`utils/themes`) — Catppuccin's
  * four flavours, Dracula, Nord, Gruvbox, Tokyo Night, Rosé Pine, Solarized,
  * One Dark — in any of its fourteen accents, each theme keeping its own.
- * Kept across launches, in every window (the overlay's panels too).
+ * Kept across launches in the main window. The overlay has its own dark pane.
  *
  * TrueMain's colours are the stylesheet's (`assets/css/main.css`). A palette
  * theme restates the same custom properties (`themeCss`), so every component —
@@ -234,6 +234,8 @@ export function flavorTokens(theme: PaletteTheme, accent: Accent): Record<string
   Object.assign(tokens, def.tokens)
   const surfaces = [tokens['--ui-bg']!, tokens['--tm-pane']!]
   for (const [name, ratio] of Object.entries(TEXT_CONTRAST)) tokens[name] = legible(tokens[name]!, surfaces.map(surface => [surface, ratio] as const), light)
+  Object.assign(tokens, tierRateTokens(tokens['--tm-pane']!, tokens['--color-data-good']!, light))
+  tokens['--tm-rune-title'] = runeTitleInk(tokens['--ui-text-highlighted']!, [...surfaces, tokens['--tm-pane-2']!, tokens['--ui-bg-muted']!], light)
   return tokens
 }
 

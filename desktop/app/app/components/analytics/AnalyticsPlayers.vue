@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { winRateTone } from '#common/utils/rate-tone'
 import { formatTierName } from '#common/utils/tiers'
 import PlayerAvatar from '~/components/PlayerAvatar.vue'
 import type { TopPlayer } from '~/utils/sources/analytics'
@@ -43,7 +44,7 @@ const rankName = (rank: string | null) => {
       </span>
       <UIcon v-if="pending === player.name" name="i-lucide-loader-circle" class="size-4 shrink-0 text-dimmed" />
       <span class="shrink-0 text-right">
-        <span v-if="player.winRate !== null" class="block font-semibold tabular-nums" :class="[player.winRate >= 0.5 ? 'text-primary' : 'text-error', compact ? 'text-xs' : 'text-sm']">{{ formatPercentage(player.winRate, 0) }}</span>
+        <span v-if="player.winRate !== null" class="block font-semibold tabular-nums" :class="[winRateTone(player.winRate), compact ? 'text-xs' : 'text-sm']">{{ formatPercentage(player.winRate, 0) }}</span>
         <span class="block text-2xs tabular-nums text-dimmed">{{ t('analytics.players.games', { games: player.games }) }}</span>
       </span>
     </li>

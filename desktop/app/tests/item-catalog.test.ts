@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { tr } from '#common/utils/i18n'
+import CatalogItemRecipe from '~/components/catalog/CatalogItemRecipe.vue'
 import type { StaticItemData } from '#shared/types/static-data'
 import { buildCatalog, searchCatalog } from '~/utils/item-catalog'
 
@@ -39,6 +42,32 @@ describe('buildCatalog', () => {
   it('has no combine cost when a component is unknown', () => {
     const broken = { 1: item(1, 'Orphan', 900, { from: [999] }) }
     expect(buildCatalog(broken)[0]!.combineCost).toBeNull()
+  })
+
+  it('omits the combination for a missing price but counts a free component', () => {
+    const base = item(1, 'Free', 0)
+    const final = item(2, 'Finished', 900, { from: [1] })
+    const missing = { ...base, priceMissing: true }
+    const unknown = { ...final, totalGold: 0, priceMissing: true }
+    expect(buildCatalog({ 1: missing, 2: final })[1]!.combineCost).toBeNull()
+    expect(buildCatalog({ 1: base, 2: unknown })[1]!.combineCost).toBeNull()
+    expect(buildCatalog({ 1: base, 2: final })[1]!.combineCost).toBe(900)
+  })
+
+  it('labels absent and unpriced components and the missing total separately from zero', () => {
+    const data = {
+      1: item(1, 'Free', 0),
+      2: { ...item(2, 'Missing', 0), priceMissing: true },
+      3: { ...item(3, 'Final', 0, { from: [1, 2, 999] }), priceMissing: true },
+    }
+    const wrapper = mount(CatalogItemRecipe, {
+      props: { items: data, entry: buildCatalog(data)[2]! },
+      global: { stubs: { UIcon: true, SkeletonImage: true, GameTooltipItemIcon: true } },
+    })
+    const missing = tr('items.recipe.unpriced')
+    expect(wrapper.findAll('li button span:last-child').map(node => node.text())).toEqual(['0', missing, missing])
+    expect(wrapper.findAll('dd').map(node => node.text())).toEqual([missing])
+    wrapper.unmount()
   })
 })
 

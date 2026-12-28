@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import fixture from '../../../backend/tests/TrueMain.UnitTests/Fixtures/team-damage-share.json'
+import fixture from './fixtures/team-damage-share.json'
 import type { DamageProfile } from '~/utils/damage-profile'
 import { teamDamage } from '~/utils/damage-profile'
 import { DAMAGE_THRESHOLDS, band, compBalanceDelta, damageNote, dominant, draftPush, isUsable } from '~/utils/draft-damage'
@@ -32,7 +32,7 @@ const unknown: DamageProfile = {
   damageClass: 'magic',
 }
 
-describe('the shared fixture (C# DraftAxisEvaluator ↔ the draft bar)', () => {
+describe('the draft bar against the original DraftAxisEvaluator cases', () => {
   for (const entry of fixture.cases) {
     it(entry.name, () => {
       const picks = [

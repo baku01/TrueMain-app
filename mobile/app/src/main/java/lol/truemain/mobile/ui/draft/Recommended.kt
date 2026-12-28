@@ -120,11 +120,12 @@ private fun Ready(state: Recommendation.Ready, me: Cell, championName: String, d
     }
     val games = top.int("games")
     Text(
-        pluralStringResource(
+        if (games == null) stringResource(R.string.draft_recommended_unknown_games, percent(top.double("winRate")))
+        else pluralStringResource(
             if (state.vsOpponent) R.plurals.draft_recommended_stats_vs else R.plurals.draft_recommended_stats,
-            games ?: 0,
+            games,
             percent(top.double("winRate")),
-            games ?: 0,
+            games,
         ),
         style = MaterialTheme.typography.bodySmall,
         color = Tm.Ink400,

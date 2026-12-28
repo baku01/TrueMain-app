@@ -89,5 +89,6 @@ export function useDraftSubject(
     return { championId: current.championId, opponentId, position }
   }
 
-  return { subject, shownView, duel }
+  const lockedWithoutLane = computed(() => draft.value.myChampionLocked && draft.value.myChampion !== null && !draft.value.myPosition && !subject.value)
+  return { subject, shownView, duel, lockedWithoutLane }
 }

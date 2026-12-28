@@ -8,7 +8,7 @@ import type { RiotTimeline } from '~/utils/blitz/player'
  * marks.rs`): the frame nearest the mark, only within half a minute of it, of
  * two equally near the later one. A game over before a mark lacks it, never
  * gets a zeroed one. So a game read from Blitz carries the same marks — and
- * the same lane leads in the nerd statistics — as one read from the client.
+ * the same lane leads in Dashboard Insights — as one read from the client.
  */
 
 /** The canonical marks, in minutes — `MARK_MINUTES` in `marks.rs`. */

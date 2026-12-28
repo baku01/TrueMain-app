@@ -16,7 +16,7 @@ const { bootsDue, statics, order, top, remaining, path, state, name, starter, st
 
 /** The gold still to earn before it can be bought; 0 once the gold in hand covers it. */
 const { t } = useT()
-const missing = computed(() => Math.max(0, remaining.value - props.game.gold))
+const missing = computed(() => remaining.value === null ? null : Math.max(0, remaining.value - props.game.gold))
 
 /** The basket's face: its first item that is not a potion. */
 const starterItem = computed(() => {
@@ -36,11 +36,12 @@ const message = computed(() => {
 </script>
 
 <template>
-  <OverlayNextItemCard v-if="starter" :label="t('overlay.nextItem.starter')" :item="starterItem" :name="basketName(starter.itemIds, name)" :missing="Math.max(0, starterGold - game.gold)" :total="starterGold" />
+  <OverlayNextItemCard v-if="starter" :label="t('overlay.nextItem.starter')" :item="starterItem" :name="basketName(starter.itemIds, name)" :missing="starterGold === null ? null : Math.max(0, starterGold - game.gold)" :total="starterGold" />
   <div v-else-if="state === 'ready' && top" class="space-y-2.5">
     <!-- The player's active kit (#2185) answers under its own label: its next step, not the mains'. -->
     <OverlayNextItemCard :item="statics[top.itemId] ?? null" :name="name(top.itemId)" :missing="missing" :total="remaining" :label="fromKit ? t('overlay.nextItem.kit') : bootsDue ? t('overlay.nextItem.boots') : t('overlay.nextItem.title')" />
-    <OverlayNextItemPath :path="path" :order="order" :statics="statics" :gold="game.gold" />
+    <USkeleton v-if="remaining === null" class="h-32 w-full rounded-md" />
+    <OverlayNextItemPath v-else class="min-h-32" :path="path" :order="order" :statics="statics" :gold="game.gold" />
   </div>
   <div v-else class="flex items-center gap-2.5">
     <USkeleton v-if="!message" class="size-9 shrink-0 rounded-md" />

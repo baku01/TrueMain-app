@@ -3,7 +3,7 @@ import { mergeHistory } from '~/utils/deep-history'
 
 /**
  * The games of each account this machine has read, kept between sessions, so
- * the nerd statistics start from everything seen before and the history grows
+ * Dashboard Insights starts from everything seen before and the history grows
  * past what the client (about twenty games) and Blitz (about a hundred) hold
  * at any one time. One entry per account (its Riot ID), the newest
  * `SAVED_GAMES_LIMIT` games, kept in the webview's IndexedDB — a few hundred
@@ -49,7 +49,7 @@ export function createHistoryStore(backend: HistoryBackend, limit = SAVED_GAMES_
     try {
       const entry = await backend.get(accountKey(riotId))
       const games = Array.isArray(entry?.games) ? entry.games.filter(isGame) : []
-      return { games: mergeHistory([['saved', games]], limit).games, puuid: typeof entry?.puuid === 'string' ? entry.puuid : null }
+      return { games: mergeHistory([games], limit), puuid: typeof entry?.puuid === 'string' ? entry.puuid : null }
     }
     catch {
       return { games: [], puuid: null }
@@ -65,7 +65,7 @@ export function createHistoryStore(backend: HistoryBackend, limit = SAVED_GAMES_
   async function save(riotId: string, games: readonly PlayerGame[], puuid: string | null = null): Promise<number> {
     try {
       const stored = await load(riotId)
-      const merged = mergeHistory([['client', games], ['saved', stored.games]], limit).games
+      const merged = mergeHistory([games, stored.games], limit)
       // A plain copy: the games come out of reactive state, as proxies a structured clone refuses.
       const plain = JSON.parse(JSON.stringify(merged)) as PlayerGame[]
       await backend.put({ account: accountKey(riotId), puuid: puuid ?? stored.puuid, savedAt: Date.now(), games: plain })

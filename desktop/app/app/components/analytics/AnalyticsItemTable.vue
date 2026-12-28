@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { winRateTone } from '#common/utils/rate-tone'
 import { formatCount } from '#shared/utils/counts'
 import type { StaticItemData, StaticSummonerSpellData } from '#shared/types/static-data'
 import { formatPercentage } from '#shared/utils/ddragon'
@@ -60,7 +61,7 @@ const keyed = computed(() => {
 })
 const total = computed(() => props.tabs.find(tab => tab.key === active.value)?.rows.length ?? 0)
 const timed = computed(() => rows.value.some(row => row.minute !== undefined))
-const tone = (winRate: number) => (props.average === null ? 'text-highlighted' : winRate >= props.average ? 'text-primary' : 'text-error')
+const tone = (winRate: number) => (props.average === null ? winRateTone(winRate) : winRate >= props.average ? 'text-primary' : 'text-error')
 const columns = computed(() => [
   { key: 'winRate' as const, label: t('analytics.table.winRate') },
   { key: 'pickRate' as const, label: t('analytics.table.pickRate') },

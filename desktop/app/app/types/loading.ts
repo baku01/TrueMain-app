@@ -95,3 +95,18 @@ export interface LoadingView {
   /** The shard the game is played on, e.g. `EUW1`; empty until the first history is read. */
   platformId: string
 }
+
+export interface LoadingVersion {
+  generation: number
+  revision: number
+}
+
+export type LoadingSnapshot = LoadingView & LoadingVersion
+
+export interface LoadingRow extends LoadingVersion {
+  platformId: string
+  index: number
+  player: LoadingPlayer
+}
+
+export type LoadingUpdate = LoadingSnapshot | LoadingRow | LoadingVersion

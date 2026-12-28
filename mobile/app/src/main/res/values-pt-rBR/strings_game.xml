@@ -9,6 +9,8 @@
     <string name="game_your_team">%1$s · Seu time</string>
     <string name="game_team_kills">%1$d abates</string>
     <string name="game_cs">%1$d CS</string>
+    <string name="game_spell_slot">Tecla %1$s, %2$s</string>
+    <string name="game_spell_unknown">Feitiço desconhecido</string>
     <string name="game_gold">%1$d de ouro para gastar</string>
     <string name="game_spectating">Assistindo</string>
     <string name="game_objectives">Objetivos</string>

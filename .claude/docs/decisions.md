@@ -9,6 +9,9 @@ index to know whether a decision exists, then open only the file you need — ea
 
 Last verified against `develop` on 2026-09-02.
 
+In this fork the C# server was removed on 2026-12-28 (#26). Earlier server decisions
+remain here as historical context for the original project.
+
 ## Mains, dedication and candidate intake — [`decisions/product-mains.md`](decisions/product-mains.md)
 
 - Ranked solo/duo (queue 420) is the only queue stored; match history is solo/duo-only by design — #680
@@ -257,6 +260,7 @@ Last verified against `develop` on 2026-09-02.
 
 ## Backend code conventions — [`decisions/backend-conventions.md`](decisions/backend-conventions.md)
 
+- [Server removed from the fork](decisions/backend-conventions.md#server-removed-from-the-fork) (2026-12-28) — #26
 - Where API reads live — #865, #924
 - Tables are snake_case, columns are PascalCase — and enums split by who reads them (2026-08-28) — #1251
 - Postgres columns stay quoted PascalCase; only tables are snake_case — #227
@@ -417,6 +421,20 @@ Last verified against `develop` on 2026-09-02.
 - The health verdict keeps refreshing in a background tab, once a minute, so the tab title and favicon can carry a non-green verdict; every other live panel still stops when hidden (2026-10-26) — #2296, #1411
 
 ## Desktop companion — [`decisions/desktop.md`](decisions/desktop.md)
+
+- Retire the standalone Stats for nerds page and keep Dashboard Insights, including chart details and tooltips (2026-12-28) — #26
+- Overlay colours are independent of the main theme and both win probabilities stay fully opaque (2026-12-28) — #26
+- Small tier-list win rates retain the #1096 bands and at least 4.5∶1 contrast, including on hover (2026-12-28) — #26
+- Narrow draft headers mirror each damage bar in the localised key (2026-12-28) — #26
+- Profile refreshes isolate shared LP and insights reads from stale results and failures (2026-12-28) — #26
+- Local Jev work belongs to one request and provider. A Local click never calls the paid API (2026-12-28) — #26
+- Teacher requests share a download and only the current session can save it (2026-12-28) — #26
+- Start League client reads and subscription together and reconcile the gameflow phase (2026-12-28) — #26
+- The loading roster sends one versioned row at a time with snapshot recovery and timelines scoped to one read (2026-12-28) — #26
+- Write `phone-link.json` only on change and keep changes in memory after a read error (2026-12-28) — #26
+- Android keeps the ready check on top while the client offers the match, even at zero (2026-12-28) — #26
+- Android requires an authenticated refusal from the paired desktop for revocation (2026-12-28) — #26
+- Android verifies the APK’s SHA-256 on download, cache reuse and installation (2026-12-28) — #26
 
 - The app follows the reference client's layout — a sidebar to every site section; the gameflow phase still opens the draft — #1671
 - No win probability: the draft strip carries the clock, the middle the lane duel (lane win rate only) — #1671

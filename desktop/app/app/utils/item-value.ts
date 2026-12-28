@@ -9,6 +9,11 @@ import {
 } from '#common/utils/win-probability'
 import { positionIndex } from '#common/utils/positions'
 
+/** A missing Data Dragon price is different from a free item. */
+export function hasPrice(item: StaticItemData | undefined): item is StaticItemData {
+  return !!item && !('priceMissing' in item) && Number.isFinite(item.totalGold)
+}
+
 /**
  * What the items in a player's inventory cost — the arithmetic the scoreboard
  * does not do (#1752). Each item at its full price (Data Dragon `gold.total`),
@@ -20,8 +25,9 @@ export function itemGold(player: GamePlayer, items: Record<number, StaticItemDat
   let total = 0
   for (const held of player.items) {
     const item = items[held.itemId]
-    if (!item) continue
-    if (item.tags?.includes('Consumable') || item.tags?.includes('Trinket')) continue
+    if (item?.tags?.includes('Consumable') || item?.tags?.includes('Trinket')) continue
+    // Propagate the unknown through team sums. A partial sum could point at the wrong team.
+    if (!hasPrice(item)) return Number.NaN
     total += item.totalGold
   }
   return total

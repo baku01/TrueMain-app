@@ -62,6 +62,16 @@ pub async fn stream_endpoints(
     uris: &[&str],
     sender: mpsc::Sender<LcuEvent>,
 ) -> Result<()> {
+    stream_subscribed(credentials, uris, sender, &mut None).await
+}
+
+/// Signal once all subscriptions have been sent, even on a quiet socket.
+pub async fn stream_subscribed(
+    credentials: Credentials,
+    uris: &[&str],
+    sender: mpsc::Sender<LcuEvent>,
+    ready: &mut Option<tokio::sync::oneshot::Sender<()>>,
+) -> Result<()> {
     let mut request = format!("wss://127.0.0.1:{}/", credentials.port)
         .into_client_request()
         .map_err(|e| Error::Transport(e.to_string()))?;
@@ -92,6 +102,9 @@ pub async fn stream_endpoints(
             .map_err(|e| Error::Transport(e.to_string()))?;
     }
 
+    if let Some(ready) = ready.take() {
+        let _ = ready.send(());
+    }
     while let Some(message) = socket.next().await {
         let message = match message {
             Ok(message) => message,

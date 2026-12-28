@@ -5,6 +5,11 @@ Companion file: [decisions.md](decisions.md) (the *why*). Keep both updated — 
 
 Last verified against `develop` on 2026-08-25.
 
+**Fork scope (2026-12-28, #26).** The desktop and Android apps use public services without
+building the server locally. This fork does not deploy the site, admin portal or C# server.
+The desktop still needs `web/layers/common` and `web/shared`. References to server code below
+describe the original project. See the [removal decision](decisions/backend-conventions.md#server-removed-from-the-fork).
+
 ---
 
 ## web/ — public site (Nuxt 4 + Nuxt UI v4)
@@ -256,6 +261,9 @@ mounted components (`ProcessSummaryView`, `PanelTitle`). No page-level tests.
 Reads the local League client (LCU) in Rust; the webview renders the state. Details and dev workflow in
 `desktop/README.md`; decisions in [`decisions/desktop.md`](decisions/desktop.md).
 
+- **Client startup** (#26, `src-tauri/src/supervisor.rs`) — initial REST reads and the WebSocket subscription start
+  together. The shell processes buffered events in order and rechecks the gameflow phase until a phase event arrives
+  or a read after subscription closes the gap. A ready check can trigger while the other reads are still pending.
 - **Data sources, merged** (`utils/data-source.ts`, `utils/sources/index.ts` `activeProvider`, `utils/sources/combined.ts`,
   Settings' "Fontes de dados" card) — no source to pick any more (the launch picker and Settings' radio cards are gone):
   every read asks lolalytics, Mobalytics, Blitz and op.gg at once (an 8 s budget per source) and averages their
@@ -308,13 +316,19 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   subclasses as panels side by side; class tabs (counting the whole roster) stay pinned at the top while scrolling,
   and a filter beside the title narrows by name. A champion in two subclasses shows in both, its tooltip naming the
   other; a click opens its page.
-- **Confronto · Jev** (`/jev`, `pages/jev.vue`, key in `/settings` → `SettingsJev.vue`, kept by the shell in
-  `src-tauri/src/jev.rs`, file mode 0600, never returned to the webview) — the matchup board with a build ranked by
-  TypeSafe's Jev (`POST api.typesafe.ai/v1/systemone`, pinned to `jev-1.14.0`, the version its constants were measured on — `desktop/tools/jev-calibrate.mjs` re-measures them) and statistics. Jev only reads texts, never
-  numbers, and always in English — the game's own `en_US` texts (`useJevTexts`), whatever the app's language, since
-  its questions name the game's English terms (Grievous Wounds, Tenacity); Noul facts are asked as questions and a
-  Score is read as its expected level over the levels' span, Jev's confidence used only as a filter (2026-12-11);
-  each question carries only its own subject in its instructions: `utils/jev-read.ts` sends three requests at once, each a small object state — the enemy kits (five Score
+- **Confronto · Jev** (`/jev`, `pages/jev.vue`) — choose Local or TypeSafe in Settings → Integrations (#26).
+  Local uses OpenJev Verdict for draft picks and Teacher for build purchases in sequence. Other slots use the most
+  popular option. Each click uses the provider shown when the player clicked. Leaving the page, turning off
+  Jev in draft or switching providers cancels local work. A Local click never calls TypeSafe (`utils/jev-ask.ts`,
+  `src-tauri/src/jev.rs`, `jev_local.rs`). Concurrent requests share the Teacher download. Only the current session
+  can save the model while a request still needs it (`jev_teacher.rs`).
+  The shell stores the TypeSafe key in `jev-key` until the player removes it in Settings. It only returns the
+  last four characters to the webview. One click can make several paid calls
+  through batching and retries (`POST api.typesafe.ai/v1/systemone`, pinned to `jev-1.14.0`).
+  TypeSafe builds use the game's `en_US` texts (`useJevTexts`) in every app language because the questions name
+  English terms such as Grievous Wounds and Tenacity. The app asks for Noul facts as questions and reads a
+  Score as its expected level over the levels' span. Confidence only filters answers.
+  Each question carries only its own subject in its instructions. The batches cover enemy kits (five Score
   scales each: crowd control, healing, burst, basic attacks, tankiness), the candidate items (five Noul facts each:
   Grievous Wounds, Tenacity, anti-burst, anti-autoattack, anti-tank, plus a Score of how it suits our kit and how our
   champion's class itemizes, sent with it — `itemizationOf`: what the class builds, what it never builds, its defensive
@@ -423,14 +437,12 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   Jev's build for the draft in short — buy order, rune and item-set import — the whole of it (`JevBuildBody`) in a
   slide-over. Jev answers only a click; an answer stays, marked stale, when the board it read changes (an ally's hover,
   the bracket or a peek at another build change nothing it read), comes back with its champion, and a failed batch keeps
-  the others' reads — "Ask for the rest" pays only for what is missing; a first pick with nothing to judge asks nothing.
-  A missing or refused key shows the Settings link, not a retry. The draft screen keeps one damage split, the thin bars
-  under each team.
-- **Shell** — sidebar in five sections, one tree (`utils/nav.ts`) shared with the page breadcrumbs and the native Go
-  menu (⌘1–9 on its first nine, a test fails on drift, 2026-12-11): **Ao vivo** (Champion select — the lobby in
-  Swiftplay —, Game, each badged "Live" during its phase; Overlay), **Você** (Dashboard, My stats, Favorites, My kits),
-  **Campeões** (Champion list, Tier list, Matchup, Matchup · Jev, Analysis, Champion stats, Classes), **Builds e guias**
-  (Pro builds, Guides), **Biblioteca** (Items & runes, Patch notes); the tray offers Open, Champion select, Settings,
+  the others' reads. "Ask for the rest" retries only missing batches. A first pick with nothing to judge asks nothing.
+  A missing or refused TypeSafe key shows the Settings link.
+- **Shell** — four sidebar groups share one tree (`utils/nav.ts`) with the breadcrumbs and native Go menu
+  (⌘1–9 on its first nine entries). **Ao vivo** (Champion select, Game, Overlay), **Você** (Dashboard, Favorites,
+  My kits), **Campeões** (Champion list, Tier list, Matchup · Jev) and **Biblioteca** (Guides, Items & runes,
+  Patch notes). Settings sits at the foot of the sidebar. The tray offers Open, Champion select, Settings,
   Check for updates and Quit. Settings are grouped as General, Data, Champion select, Overlay and Integrations. Player card (Riot ID, level, client status), top bar with a ⌘K champion search (no
   back/forward, no patch label). Hash routing; the gameflow phase opens `/draft` on its own, and `/game` from home or
   the draft (never from a page opened by hand); leaving either phase goes home only from its page.
@@ -492,7 +504,7 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   and builds line up. The right column reads ranked card, Today, activity, champions, roles. The history has no visible "Match history"
   heading, and the dashboard carries no Riot legal line (the app's other pages keep it, `SharedPage`). The goals card (#1913)
   was removed in #2074 at the product owner's request. With no client: a waiting banner over the patch's best picks by lane.
-- **Stats for nerds** (`/nerd-stats`, `components/nerd/`, `utils/nerd-stats/`) — the player's own games read against winning: win rate with its likely range, what weighs most on the wins (a ridge logistic formula, cross-validated, read as "a typical step more of X, in the game's own units, takes your chance from A to B", with a calculator in those units), what comes with the wins (the win rate with more of each metric against with less), length, hours, weekdays, sittings, streaks, choices (Beta-Binomial adjusted rates), how the metrics move together, every game. Each block leads with a plain sentence written from the real figures and a confidence word (strong / moderate / weak / uncertain, from its p- or q-value, `insights.ts`), "few games — read it as a trend" under 40 games, a "how to read" line under every chart with 50% and the player's average ruled across, and the statistics (d, r, p, q, odds ratios, AUC, Brier) behind "show the maths", each symbol explained in a line; the Methods tab writes every formula out. The history goes past the client's ~20 games (`useDeepHistory`): once the client's pages end, the player's games on Blitz (about their latest 100, no Riot key) are read into the client's shape with their timeline marks (`gameOf`, `withMarks`), and every game read is kept on the machine per account (IndexedDB, `utils/history-store.ts`, newest 300), so the history grows across sessions; the hero says how many came from the client, Blitz and the saved store.
+- **Dashboard Insights** (`/`, own profile only, `components/dashboard/DashboardInsights.vue`) — a queue filter, coaching suggestions, game duration, streaks and play times. The charts keep their tooltips and expandable details. The sample combines client, Blitz and locally saved games. The standalone statistics page was retired in #26.
 - **Draft** (`/draft`) — bans and phase clock, both teams as tall pick cards with their tier on their lane, enemy lanes
   guessed and correctable (the lane icon under an enemy is a menu of lanes, or drag one onto another), under each placed enemy its **counters** on its lane (`useEnemyCounters`, `utils/draft-counters.ts`: the enemy's own matchups from the active source read from the other side, ≥ 40 games, ranked on the enemy's Wilson ceiling, picked and banned champions left out — the top three with their win rate, games in the tooltip), the lane duel (lane win rate). The draft's item build weighs each item's games by its win rate shrunk toward the lane's (`winRateFactor` in `utils/draft-build.ts`, both the other-source build and TrueMain's step-by-step `next-item` read), opens on the core that wins most for its games, and reads a healer on the enemy team (`EnemySustain`) to take the anti-heal the source measured. While our pick is open: the ranked picks ("My pool" =
   ten most-mastered champions on the lane, or every champion on the lane), in the endpoint's order — blind safety before
@@ -516,10 +528,10 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   usual build when they have no game of the draft (#1987); one picked in the search above the list joins its top
   while the view is open (#1985) — and the site's core blocks (runes beside summoners/skills/starter/boots, no build
   path) over the site's build tree drawn smaller.
-- **Damage mix** (#1907) — under each team a thin physical / magic / true bar (locked picks, plus our pick being
-  weighed drawn hatched with a tick at the mix without it), the dominant type as its only figure (`64% AD`), the
-  pick-by-pick split on hover (unmeasured picks listed without a split, flex champions tagged AD/AP). From
-  `GET /champions/damage-profiles` (#1905), weighted by damage per game like the item-context axes. A ranked pick that
+- **Damage mix** (#1907, #26) — a bar above each team's portraits shows physical, magic and true damage.
+  Narrow headers label the colours in bar order, mirrored for the enemy team. Hover for percentages.
+  Wide headers show the percentages directly (`DraftTeamColumn.vue`). Profiles come from
+  `GET /champions/damage-profiles` (#1905). A ranked pick that
   answers a one-sided team carries a "+ Magic damage" / "+ Physical damage" chip (order unchanged). Over the draft's
   build: the boots and the first legendary this draft moves the mains toward, with the situation that does ("against
   a magic-damage team"), from `POST /champions/{id}/next-item` asked with an empty inventory — only when the draft
@@ -662,8 +674,10 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   themselves not shown. The same arrows sit between the two columns of the waiting state's loading board. A loading
   state until the game has started (`GameStart`), with the loading screen board (#1753, `loading/LoadingBoard.vue`:
   form on the champion and last ten games as bars, names and histories read by puuid through the client — #1869 —
-  and the same true-main mark after a name), a
-  waiting state outside a game. What the API reveals about enemies is documented in `desktop/README.md` and still to verify in
+  and the same true-main mark after a name), a waiting state outside a game.
+  The loading board starts with a roster snapshot. As histories arrive, `loading.rs` sends one versioned player
+  row at a time, then a final revision. `useLoadingPlayers` ignores stale rows and requests a fresh snapshot
+  on a gap, including a missing last row (#26). What the API reveals about enemies is documented in `desktop/README.md` and still to verify in
   a live game.
   Over the board, when we are a player, **the next item** (#1751, `game/GameNextItem.vue`): the legendary the mains
   complete next from where our build stands in a game like this one (`POST /champions/{id}/next-item`, #1749 — asked on
@@ -1013,10 +1027,12 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   hash of the transcript, one key per direction; every frame after it ChaCha20-Poly1305 under a counter nonce, so a
   replayed, dropped or reordered frame ends the link. A phone reaches only `phone_link::allow`: queue/lobby/invites,
   ready check, champion select (hover, lock, ban, spells, skin, trades, bench, reroll), runes (`POST /truemain/runes`
-  imports as the app imports its own page), match history, the game's Live Client Data, the app's own state and game
-  feed — never chat, the account or anything else. Events of the same list are forwarded on a client socket of the
+  imports as the app imports its own page), friends for invitations, match history, the game's Live Client Data,
+  the app's own state and game feed. Chat conversations are excluded. Events are forwarded on a client socket of the
   link's own, open only while a phone is. Paired phones listed (connected or last seen), each forgettable;
-  "forget every phone" also rotates the desktop's key. `phone-link.json` (0600) in the app's config folder.
+  "forget every phone" also rotates the desktop's key. The desktop writes `phone-link.json` in the app's config
+  folder only when the key, enabled state, paired phones or last-seen times change. After a read or decode error,
+  changes stay in memory for that session (`phone_link/store.rs`, #26).
   `crates/phone-link/vectors.json` pins the protocol's bytes, tested by both the crate and the Android app.
 - **Not present**: win probability in the draft (by design), summoner spell import of a build (a kit's spells are
   written, #2185), sharing a kit, the
@@ -1028,7 +1044,29 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
 
 ---
 
-## backend/ — .NET 10 solution
+## mobile/ — Android companion (Kotlin + Jetpack Compose, #26)
+
+- **Match found** (`ReadyCheckOverlay.kt`, `Session.kt`) — the prompt suspends other app windows and hides
+  the keyboard. Back and outside taps cannot dismiss it. Accept and Decline stay visible in
+  [landscape at 360 dp height and 1.3× font scale](../../docs/screenshots/mobile/06c-ready-check-360dp.png).
+  At zero the app rechecks the client and keeps both actions for an unanswered offer. Dismiss applies only
+  to the displayed state. If the client confirms the match is still available, the prompt returns.
+  Rotation preserves a pending answer, and a new offer discards the old answer's result.
+- **Champion select** (`ChampionGrid.kt`) — [scroll champions horizontally](../../docs/screenshots/mobile/07-draft-pick.png).
+  During a pick or ban, the action stays at the bottom of the screen and opens a confirmation dialog.
+- **Reconnection** (`PhoneLink.kt`, `LinkClient.kt`) — only an authenticated `unknown-phone` or `forgotten`
+  from the paired desktop marks the link revoked. An unverified refusal leaves the phone able to reconnect.
+- **Updates** (`AppUpdater.kt`) — the app requires a valid SHA-256 in `android-latest.json`. It checks the APK
+  after download, on cache reuse and again before handing it to the Android installer.
+
+---
+
+## Historical upstream server — .NET 10 solution
+
+The fork removed `backend/` on 2026-12-28 (#26). The following inventory documents the
+[original project](https://github.com/ilyanfraimbault/TrueMain) and the snapshot in Git at
+`25cd5564:backend/`. The desktop draft test keeps its own vectors in
+`desktop/app/tests/fixtures/team-damage-share.json`.
 
 ### Api
 Four controllers, all delegating to injected `I*QueryService` — no EF types cross the controller boundary; read models are `sealed record`s under `Api/ReadModels/`.

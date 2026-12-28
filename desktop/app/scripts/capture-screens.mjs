@@ -53,7 +53,6 @@ const SCREENS = [
   ['matchup-ahri', 'lobby', '/matchup?champion=103&position=MIDDLE&opponent=61'],
   ['analytics', 'lobby', '/analytics'],
   ['stats', 'lobby', '/stats'],
-  ['nerd-stats', 'lobby', '/nerd-stats'],
   ['classes', 'lobby', '/classes'],
   ['probuild', 'lobby', '/probuild'],
   ...['next-item', 'win-probability', 'stats', 'objectives', 'item-value', 'lane-gold', 'tips']

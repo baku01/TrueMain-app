@@ -1,5 +1,6 @@
 import type { RankHistoryEntry } from '#shared/types/rank-history'
 import type { PlayerGame, PlayerRecord } from '~/types/record'
+import { splitRiotId } from '~/utils/blitz/player'
 import { readRankHistory, recordRankSnapshot } from '~/utils/lp-history'
 
 /** A record younger than this is shown as is when the dashboard opens again. */
@@ -12,8 +13,8 @@ const HISTORY_PAGE = 20
 const HISTORY_CEILING = 100
 
 /**
- * How far back a page that reads the whole history may go (the nerd
- * statistics): past the match history's ceiling, as far as the client goes —
+ * Dashboard Insights can read past the match history's ceiling. It
+ * starts with as many games as the client provides —
  * about twenty games, after which `useDeepHistory` reads on from Blitz and
  * from what this machine saved — up to this many games in all.
  */
@@ -51,6 +52,29 @@ export function usePlayerRecord() {
   const nextBegin = useState<number>('player-record-next-begin', () => HISTORY_PAGE)
   const loadingOlder = useState<boolean>('player-record-loading-older', () => false)
 
+  // The record is shared by the dashboard, draft and deep history. A refresh from any of them
+  // supersedes both the first page and any older page still out, even for the same Riot ID.
+  const generation = useState('player-record-generation', () => 0)
+  const account = computed(() => {
+    const { connected, riotId } = state.value
+    const parts = connected && riotId ? splitRiotId(riotId) : null
+    return parts?.gameName && parts.tagLine ? riotId : null
+  })
+  watch(account, (id) => {
+    if (owner.value === id) return
+    generation.value++
+    owner.value = id
+    record.value = null
+    readAt.value = 0
+    rankHistory.value = []
+    older.value = []
+    nextBegin.value = HISTORY_PAGE
+    ended.value = true
+    hasOlder.value = false
+    loadingOlder.value = false
+    status.value = 'idle'
+  }, { immediate: true, flush: 'sync' })
+
   async function read(): Promise<PlayerRecord | null> {
     if (insideTauri()) {
       const { invoke } = await import('@tauri-apps/api/core')
@@ -62,20 +86,17 @@ export function usePlayerRecord() {
 
   /** Read again, unless a fresh record for this player is already held (`force` reads anyway). */
   async function refresh(force = false) {
-    const riotId = state.value.riotId
-    if (!state.value.connected || !riotId) return
-    const fresh = owner.value === riotId && Date.now() - readAt.value < FRESH_FOR_MS
-    if (status.value === 'pending' || (fresh && !force)) return
+    const riotId = account.value
+    if (!riotId) return
+    const fresh = record.value && Date.now() - readAt.value < FRESH_FOR_MS
+    if (!force && (status.value === 'pending' || fresh)) return
 
-    if (owner.value !== riotId) record.value = null
+    const mine = ++generation.value
     status.value = 'pending'
+    loadingOlder.value = false
     try {
       const answer = await read()
-      // The player switched accounts while this was out: read theirs instead.
-      if (state.value.riotId !== riotId) {
-        status.value = 'idle'
-        return void refresh()
-      }
+      if (mine !== generation.value || account.value !== riotId) return
       // Held raw, as the pages below: always replaced whole, never edited in place, so no proxy over every game.
       record.value = answer ? markRaw(answer) : null
       // A new game shifts every older page by one: they are read again from here.
@@ -84,12 +105,11 @@ export function usePlayerRecord() {
       ended.value = (answer?.games.length ?? 0) < HISTORY_PAGE - 1
       hasOlder.value = !ended.value
       rankHistory.value = noteStanding(riotId, answer)
-      owner.value = riotId
       readAt.value = Date.now()
       status.value = 'ready'
     }
     catch {
-      status.value = 'error'
+      if (mine === generation.value && account.value === riotId) status.value = 'error'
     }
   }
 
@@ -116,13 +136,15 @@ export function usePlayerRecord() {
    * the whole record go further (`HISTORY_DEEP_CEILING`).
    */
   async function loadOlder(ceiling = HISTORY_CEILING) {
-    const riotId = state.value.riotId
-    if (loadingOlder.value || !canReadOlder(ceiling) || !riotId) return
+    const riotId = account.value
+    if (status.value === 'pending' || loadingOlder.value || !canReadOlder(ceiling) || !riotId) return
+    const mine = generation.value
+    const stale = () => mine !== generation.value || account.value !== riotId
     loadingOlder.value = true
     try {
       const begin = nextBegin.value
       const page = await readOlder(begin)
-      if (state.value.riotId !== riotId) return
+      if (stale()) return
       const known = new Set(games.value.map(game => game.gameId))
       const fresh = page.filter(game => !known.has(game.gameId))
       older.value = markRaw([...older.value, ...fresh])
@@ -131,11 +153,12 @@ export function usePlayerRecord() {
       hasOlder.value = !ended.value && nextBegin.value < HISTORY_CEILING
     }
     catch {
+      if (stale()) return
       ended.value = true
       hasOlder.value = false
     }
     finally {
-      loadingOlder.value = false
+      if (!stale()) loadingOlder.value = false
     }
   }
 
@@ -154,5 +177,5 @@ export function usePlayerRecord() {
   const current = computed(() => (owner.value === state.value.riotId ? record.value : null))
   const history = computed(() => (owner.value === state.value.riotId ? rankHistory.value : []))
 
-  return { record: current, games, rankHistory: history, status, refresh, hasOlder, loadingOlder, loadOlder, canReadOlder }
+  return { record: current, games, rankHistory: history, status, refresh, generation, hasOlder, loadingOlder, loadOlder, canReadOlder }
 }

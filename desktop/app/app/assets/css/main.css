@@ -159,6 +159,12 @@ body {
   --ui-border: #1c2535;
   --ui-border-accented: #2d3a4f;
   --tm-pane: #101827;
+  --tm-rune-title: #ffffff;
+  --tm-rate-good: #64b5ff;
+  --tm-rate-good-dim: #88a4ca;
+  --tm-rate-mid: #abb8ce;
+  --tm-rate-bad-dim: #96a3b9;
+  --tm-rate-bad: #8592a8;
   --ui-text-dimmed: #7c8ba5;
   --color-ally: #6a88ff;
 }
@@ -267,6 +273,12 @@ main :is(.text-\[9px\], .text-\[10px\], .text-\[11px\], .text-3xs, .text-2xs, .t
   --ui-border-accented: #b9c3d3;
   /* The pane every panel sits on, and the step a panel inside a panel takes. */
   --tm-pane: #ffffff;
+  --tm-rune-title: #111827;
+  --tm-rate-good: #125ab4;
+  --tm-rate-good-dim: #416c9d;
+  --tm-rate-mid: #414e63;
+  --tm-rate-bad-dim: #536078;
+  --tm-rate-bad: #647189;
   --tm-pane-2: #f3f5f9;
   /*
    * The accent one step deeper than Nuxt UI's light default (`500`, about 3.4:1
@@ -861,6 +873,37 @@ a[href] {
  * hardware acceleration off (the `reduce-effects` rule above).
  */
 
+/* Dark materials have their own ink. A colour chosen for the page can disappear on the game
+ * or on the match timeline's dark tooltip, even when the page itself passes contrast. */
+.overlay-window,
+.tm-event-tip {
+  color-scheme: dark;
+  --ui-text-highlighted: #ffffff;
+  --ui-text: #e8eef9;
+  --ui-text-muted: #c7d2e5;
+  --ui-text-dimmed: #afbdd3;
+  --ui-text-inverted: #080c14;
+  --ui-bg-elevated: #141d2d;
+  --ui-bg-accented: #202b40;
+  --ui-primary: #8ac6ff;
+  --ui-success: #73e7bb;
+  --ui-warning: #fcd690;
+  --color-ally: #93baff;
+  --color-enemy: #ff96a3;
+  --color-stat-gold: #f5d494;
+  --color-data-good: #8ac6ff;
+  --color-data-mid: #c7d2e5;
+  --color-data-bad: #afbdd3;
+}
+
+.tm-event-tip {
+  background-color: rgb(8 12 20 / 0.95);
+}
+
+/* Secondary prices and the tied lane's dash still have to read over a bright game. */
+.overlay-window .text-primary\/80 { color: var(--ui-primary); }
+.overlay-window .text-white\/50 { color: var(--ui-text-dimmed); }
+
 /* The pane: a faint lit top over the window's fill, and a crisp hairline inside its rounded edge for contrast on both bright and dark scenes. */
 @utility overlay-pane {
   border-radius: 0.75rem;
@@ -949,7 +992,7 @@ a[href] {
   background: linear-gradient(to right, color-mix(in oklch, var(--ui-error) 14%, transparent), color-mix(in oklch, var(--ui-error) 4%, transparent) 60%);
 }
 
-/* Shared outcome tokens and dashed reference lines for DashboardInsights and Nerd Stats. */
+/* Outcome tokens and dashed reference lines for Dashboard Insights. */
 .nerd-dash {
   display: block;
   height: 0;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scrollMotion } from '~/utils/scroll-motion'
 import type { ItemSetNamedBlocks } from '~/composables/useItemSetImport'
 import { nameKey, runePageOf } from '~/utils/guide-entities'
 import { guideItemSetBlocks, guideSetTitle, unresolvedRunes } from '~/utils/guide-build'
@@ -110,7 +111,7 @@ watch(guide, () => nextTick(spy))
 onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 function go(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  document.getElementById(id)?.scrollIntoView({ behavior: scrollMotion(), block: 'start' })
 }
 </script>
 

@@ -39,7 +39,6 @@ const urgent = computed(() => !props.ago && props.tip.priority >= URGENT_PRIORIT
 <template>
   <div
     class="relative flex items-center gap-2"
-    :class="ago && 'opacity-60'"
     data-tip
     :data-key="tip.key"
     role="status"
@@ -56,7 +55,7 @@ const urgent = computed(() => !props.ago && props.tip.priority >= URGENT_PRIORIT
       <span class="block text-2xs leading-none font-semibold tracking-wider uppercase" :class="tone" data-tip-label>
         {{ label }}<span v-if="ago" class="text-dimmed"> · {{ ago }}</span>
       </span>
-      <p class="mt-1 text-xs leading-snug font-medium text-highlighted">{{ text }}</p>
+      <p class="mt-1 text-xs leading-snug font-medium" :class="ago ? 'text-muted' : 'text-highlighted'">{{ text }}</p>
     </div>
     <span
       v-if="!ago"

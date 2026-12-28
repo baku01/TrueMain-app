@@ -7,8 +7,8 @@ import type { Request } from '~/utils/jev-read'
 import { batches } from '~/utils/jev-batches'
 import { hasKit } from '~/utils/jev-read'
 import type { RankedPick } from '~/utils/jev-recommend'
-import { jevKeyStatus, jevModel, jevReady } from '~/utils/jev'
-import { answeredBy, askBatches, mergeAsked, outcomeOf, textsFailure } from '~/utils/jev-ask'
+import { askJev, jevModel, jevReady } from '~/utils/jev'
+import { answeredBy, askBatches, jevStatusForClick, mergeAsked, outcomeOf, textsFailure, useJevLifetime } from '~/utils/jev-ask'
 import { judgeable, keepPickRead, knownPickRead, pickBoardKey, pickReadKey, pickRequests, readPick } from '~/utils/jev-read-pick'
 import { rankPicks } from '~/utils/jev-recommend'
 
@@ -57,6 +57,7 @@ export const pickKey = (subject: PickSubject) =>
  * asked again, and a first pick — nothing to judge against — is not asked.
  */
 export function useJevPick(subject: Ref<PickSubject | null>) {
+  const lifetime = useJevLifetime()
   const { patch } = useChampionStatics()
   const { textOf, loadAll } = useChampionTexts()
   const reader = useJevEnemies()
@@ -73,7 +74,10 @@ export function useJevPick(subject: Ref<PickSubject | null>) {
     const candidates = current.candidates.slice(0, ASKED)
     if (!candidates.length) return { status: 'noCandidates' }
     if (!judgeable(board)) return { status: 'nothing' }
-    if (!jevReady(await jevKeyStatus().catch(() => ({ set: false, hint: null })))) return { status: 'noKey' }
+    const signal = lifetime()
+    const status = await jevStatusForClick(signal)
+    if (!status || !jevReady(status)) return { status: 'noKey' }
+    const local = status.provider === 'local' ? { signal, generation: status.local!.generation } : undefined
     const version = patch.value || 'live'
     const keyOf = (id: number) => pickReadKey(version, board, id)
     const unread = candidates.map(candidate => candidate.championId).filter(id => !knownPickRead(keyOf(id)))
@@ -92,7 +96,7 @@ export function useJevPick(subject: Ref<PickSubject | null>) {
       ? [{ answers: {}, models: [], coverage: { asked: blank.length * perCandidate, answered: 0 }, failure: textsFailure(blank.map(text => text.name).join(', ')) }]
       : []
     // The enemy kits too, the ones not read this patch: what the team throws at us is half of the screen.
-    const askAll = (parts: Request[]) => askBatches(parts, { memo })
+    const askAll = (parts: Request[]) => askBatches(parts, { memo, signal, ask: (state, questions) => askJev(state, questions, local) })
     const asked = mergeAsked(...await Promise.all([askAll(requests.flatMap(request => batches(request))), reader.read(board.enemyIds, askAll)]), ...unreadable)
     const { failure, partial } = outcomeOf(asked)
     if (failure && !partial) return { status: 'error', failure }

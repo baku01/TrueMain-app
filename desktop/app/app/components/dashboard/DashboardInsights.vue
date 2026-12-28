@@ -11,7 +11,7 @@ import { filterRows, gameRows } from '~/utils/nerd-stats/features'
  */
 const { t } = useT()
 const own = usePlayerRecord()
-const deep = useDeepHistory()
+const deep = useDeepHistory(own)
 const { items } = useStaticData()
 
 const filter = ref<NerdQueueFilter>('rift')
@@ -39,6 +39,18 @@ const report = computed(() => (rows.value.length >= MIN_GAMES ? analyse(rows.val
         <USkeleton class="h-40 rounded-lg" />
       </div>
     </div>
+
+    <template v-else-if="own.status.value === 'error'">
+      <!-- Without a record the profile header already offers the retry. -->
+      <UAlert
+        v-if="own.record.value"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
+        :title="t('dash.error.title')"
+        :actions="[{ label: t('dash.error.retry'), color: 'neutral', variant: 'outline', onClick: () => own.refresh(true) }]"
+      />
+    </template>
 
     <EmptyState
       v-else-if="!report"

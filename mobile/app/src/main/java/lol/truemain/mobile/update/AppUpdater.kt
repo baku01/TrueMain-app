@@ -27,7 +27,7 @@ data class UpdateInfo(
     val versionCode: Int,
     val versionName: String,
     val url: String,
-    val sha256: String?,
+    val sha256: String,
     val notes: String?,
 )
 
@@ -58,65 +58,71 @@ class AppUpdater(
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     private var dismissedCode: Int? = null
+    private var generation = 0L
 
     /** Checks the feed; when [silent] is true, errors and UpToDate stay hidden. */
+    @Synchronized
     fun check(silent: Boolean = true) {
         val current = _state.value
         if (current is UpdateState.Checking || current is UpdateState.Downloading) return
         if (feedUrl.isBlank()) return
+        val mine = ++generation
         if (!silent) {
             dismissedCode = null
             _state.value = UpdateState.Checking
         }
+        val expected = _state.value
         scope.launch {
             val info = fetchManifest()
-            if (info == null) {
-                if (!silent) _state.value = UpdateState.Error(null)
-                return@launch
-            }
-            if (isNewer(info.versionCode, currentVersionCode)) {
-                if (silent && dismissedCode == info.versionCode) return@launch
-                val cached = apkFile(info.versionCode)
-                if (cached.isFile && matchesSha256(cached, info.sha256)) {
-                    _state.value = UpdateState.ReadyToInstall(info, cached)
-                } else {
-                    _state.value = UpdateState.Available(info)
+            val result = when {
+                info == null -> if (!silent) UpdateState.Error(null) else return@launch
+                !isNewer(info.versionCode, currentVersionCode) -> if (!silent) UpdateState.UpToDate else return@launch
+                else -> withContext(Dispatchers.IO) {
+                    val cached = apkFile(info.versionCode)
+                    if (matchesSha256(cached, info.sha256)) UpdateState.ReadyToInstall(info, cached)
+                    else UpdateState.Available(info)
                 }
-            } else {
-                if (!silent) _state.value = UpdateState.UpToDate
+            }
+            synchronized(this@AppUpdater) {
+                if (generation != mine || _state.value !== expected) return@launch
+                if (silent && dismissedCode == info?.versionCode) return@launch
+                _state.value = result
             }
         }
     }
 
+    @Synchronized
     fun dismiss() {
         val current = _state.value
+        if (current is UpdateState.Downloading) return
+        generation++
         if (current is UpdateState.Available) dismissedCode = current.info.versionCode
         if (current is UpdateState.ReadyToInstall) dismissedCode = current.info.versionCode
         _state.value = UpdateState.Idle
     }
 
     /** Downloads the APK (if not already verified in cache) and opens the system installer. */
+    @Synchronized
     fun downloadAndInstall(activityContext: Context) {
-        when (val current = _state.value) {
-            is UpdateState.ReadyToInstall -> {
-                launchInstaller(activityContext, current.apk)
+        val current = _state.value
+        val info = when (current) {
+            is UpdateState.ReadyToInstall -> current.info
+            is UpdateState.Available -> current.info
+            else -> return
+        }
+        generation++
+        _state.value = UpdateState.Downloading(info, null)
+        scope.launch {
+            val apk = if (current is UpdateState.ReadyToInstall) current.apk else downloadApk(info)
+            // The cached file may have changed since the offer or the trip to system settings.
+            if (apk == null || !withContext(Dispatchers.IO) { matchesSha256(apk, info.sha256) }) {
+                _state.value = UpdateState.Error(null)
+                return@launch
             }
-            is UpdateState.Available -> {
-                val info = current.info
-                _state.value = UpdateState.Downloading(info, null)
-                scope.launch {
-                    val result = downloadApk(info)
-                    if (result != null) {
-                        _state.value = UpdateState.ReadyToInstall(info, result)
-                        withContext(Dispatchers.Main) {
-                            launchInstaller(activityContext, result)
-                        }
-                    } else {
-                        _state.value = UpdateState.Error(null)
-                    }
-                }
+            withContext(Dispatchers.Main) {
+                _state.value = UpdateState.ReadyToInstall(info, apk)
+                launchInstaller(activityContext, apk)
             }
-            else -> Unit
         }
     }
 
@@ -171,13 +177,10 @@ class AppUpdater(
                         }
                     }
                 }
-                val expected = info.sha256?.trim()?.lowercase()
-                if (!expected.isNullOrEmpty()) {
-                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                    if (actual != expected) {
-                        tmp.delete()
-                        return@use null
-                    }
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (actual != info.sha256) {
+                    tmp.delete()
+                    return@use null
                 }
                 if (target.exists()) target.delete()
                 if (!tmp.renameTo(target)) {
@@ -209,23 +212,23 @@ class AppUpdater(
         runCatching { context.startActivity(install) }
     }
 
-    private fun matchesSha256(file: File, expected: String?): Boolean {
-        val clean = expected?.trim()?.lowercase() ?: return true
-        if (clean.isEmpty()) return true
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(16 * 1024)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                digest.update(buf, 0, n)
-            }
-        }
-        val actual = digest.digest().joinToString("") { "%02x".format(it) }
-        return actual == clean
-    }
-
     companion object {
+        private val SHA256 = Regex("[0-9a-f]{64}")
+
+        internal fun matchesSha256(file: File, expected: String): Boolean = runCatching {
+            if (!file.isFile || !SHA256.matches(expected)) return false
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) } == expected
+        }.getOrDefault(false)
+
         fun isNewer(remoteCode: Int, currentCode: Int): Boolean = remoteCode > currentCode
 
         fun parseManifest(raw: String): UpdateInfo? = runCatching {
@@ -233,7 +236,7 @@ class AppUpdater(
             val code = obj["versionCode"]?.jsonPrimitive?.intOrNull ?: return null
             val name = obj["versionName"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return null
             val url = obj["url"]?.jsonPrimitive?.content?.takeIf { it.startsWith("https://") } ?: return null
-            val sha256 = obj["sha256"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+            val sha256 = obj["sha256"]?.jsonPrimitive?.takeIf { it.isString }?.content?.trim()?.lowercase()?.takeIf(SHA256::matches) ?: return null
             val notes = obj["notes"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
             UpdateInfo(code, name, url, sha256, notes)
         }.getOrNull()

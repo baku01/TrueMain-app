@@ -26,9 +26,11 @@
 //! The session's teams leave such a player out; they are put back from its
 //! champion selections (`GameflowGameData::teams`).
 
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use lcu::detail::GameTimeline;
 use lcu::laning::LaneGaps;
 use lcu::record::MatchHistory;
 use lcu::{
@@ -41,10 +43,10 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::Semaphore;
 
-use crate::record::SharedClient;
+use crate::record::{read_timeline, GameCache, Reading, SharedClient, Timelines};
 use crate::sync::{MutexExt, RwLockExt};
 
-/// The players changed: the payload is the new `LoadingView`.
+/// A full roster at the boundaries, one numbered player in between.
 pub const EVENT: &str = "loading://players";
 
 /// The session lists the players a moment after the phase turns; asked again
@@ -84,10 +86,46 @@ pub struct LoadingPlayer {
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadingView {
+    generation: u64,
+    revision: u64,
     pub players: Vec<LoadingPlayer>,
     /// The shard the game is played on, e.g. `EUW1`, from the first history
     /// read; empty until then. The true-main lookup is asked on it (#1910).
     pub platform_id: String,
+}
+
+/// A lost last row has no later row to reveal a gap.
+#[derive(Clone, Serialize)]
+struct Complete {
+    generation: u64,
+    revision: u64,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Row {
+    generation: u64,
+    revision: u64,
+    index: usize,
+    platform_id: String,
+    player: LoadingPlayer,
+}
+
+impl LoadingView {
+    fn update(&mut self, generation: u64, index: usize, change: impl FnOnce(&mut Self)) -> Option<Row> {
+        if generation != self.generation || index >= self.players.len() {
+            return None;
+        }
+        change(self);
+        self.revision += 1;
+        Some(Row {
+            generation,
+            revision: self.revision,
+            index,
+            platform_id: self.platform_id.clone(),
+            player: self.players[index].clone(),
+        })
+    }
 }
 
 #[derive(Default)]
@@ -104,16 +142,16 @@ pub fn follow(app: &AppHandle, state: &AppState) {
     let loading = app.state::<SharedLoading>().inner().clone();
     let mut task = loading.task.lock_or_recover();
     if state.phase != GameflowPhase::InProgress {
-        if let Some(running) = task.take() {
-            running.abort();
-        }
+        let Some(running) = task.take() else { return };
+        running.abort();
         let cleared = {
             let mut view = loading.view.lock_or_recover();
-            !std::mem::take(&mut *view).players.is_empty()
+            let generation = view.generation + 1;
+            *view = LoadingView { generation, ..LoadingView::default() };
+            view.clone()
         };
-        if cleared {
-            let _ = app.emit(EVENT, LoadingView::default());
-        }
+        let _ = app.emit(EVENT, &cleared);
+        let _ = app.emit(EVENT, Complete { generation: cleared.generation, revision: 0 });
         return;
     }
     if task.is_some() {
@@ -126,6 +164,7 @@ pub fn follow(app: &AppHandle, state: &AppState) {
     let riot_id = state.riot_id.clone();
     let handle = app.clone();
     let shared = loading.clone();
+    let generation = loading.view.lock_or_recover().generation;
     *task = Some(tauri::async_runtime::spawn(async move {
         let puuid = client
             .current_summoner()
@@ -136,22 +175,13 @@ pub fn follow(app: &AppHandle, state: &AppState) {
             puuid,
             riot_id: riot_id.unwrap_or_default(),
         };
-        read(&handle, &shared, &client, &me).await;
+        read(&handle, &shared, &client, &me, generation).await;
     }));
 }
 
 #[tauri::command]
 pub fn loading_players(loading: tauri::State<'_, SharedLoading>) -> LoadingView {
     loading.view.lock_or_recover().clone()
-}
-
-fn publish(app: &AppHandle, loading: &Loading, change: impl FnOnce(&mut LoadingView)) {
-    let view = {
-        let mut view = loading.view.lock_or_recover();
-        change(&mut view);
-        view.clone()
-    };
-    let _ = app.emit(EVENT, view);
 }
 
 /// Who we are, to find our own line: by puuid, the session's key, or by name.
@@ -169,14 +199,27 @@ impl Me {
     }
 }
 
-async fn read(app: &AppHandle, loading: &SharedLoading, client: &Arc<LcuClient>, me: &Me) {
+async fn read(app: &AppHandle, loading: &SharedLoading, client: &Arc<LcuClient>, me: &Me, generation: u64) {
     let Some((players, puuids)) = roster(client, me).await else {
         tracing::info!("the game's roster could not be read from the client");
         return;
     };
-    publish(app, loading, |view| view.players = players.clone());
+    let initial = {
+        let mut view = loading.view.lock_or_recover();
+        if view.generation != generation {
+            return;
+        }
+        view.players.clone_from(&players);
+        view.revision += 1;
+        view.clone()
+    };
+    let _ = app.emit(EVENT, initial);
 
     let gate = Arc::new(Semaphore::new(PARALLEL_READS));
+    let timelines = Arc::new(RosterTimelines {
+        shared: app.state::<GameCache>().timelines.clone(),
+        games: Mutex::default(),
+    });
     let mut reads = tokio::task::JoinSet::new();
     let readable: Vec<(usize, String)> = puuids
         .into_iter()
@@ -218,18 +261,23 @@ async fn read(app: &AppHandle, loading: &SharedLoading, client: &Arc<LcuClient>,
         });
     }
     while let Some(Ok((index, mut read))) = reads.join_next().await {
-        if let Read::Form(_, Ok((history, puuid, champion))) = &read {
+        if let Read::Form(_, Ok((history, puuid, champion))) = &mut read {
             let (gate, client) = (gate.clone(), client.clone());
+            let page_size = history.games.games.len();
+            let mut seen = HashSet::new();
+            history.games.games.retain(|game| seen.insert(game.game_id));
             let (history, puuid, champion) = (history.clone(), puuid.clone(), *champion);
+            let timelines = timelines.clone();
             reads.spawn(async move {
-                let form = laning(&gate, &client, &puuid, history, champion).await;
+                let form = laning(
+                    &gate, &client, &puuid, history, champion, &timelines, page_size, seen,
+                )
+                .await;
                 (index, Read::Laning(form))
             });
         }
-        publish(app, loading, |view| {
-            let Some(player) = view.players.get_mut(index) else {
-                return;
-            };
+        let row = loading.view.lock_or_recover().update(generation, index, |view| {
+            let player = &mut view.players[index];
             if let Read::Form(Some(name), _) = &mut read {
                 player.riot_id = std::mem::take(name);
             }
@@ -255,6 +303,14 @@ async fn read(app: &AppHandle, loading: &SharedLoading, client: &Arc<LcuClient>,
                 Read::Laning(form) => player.laning = Some(form),
             }
         });
+        let Some(row) = row else { return };
+        let _ = app.emit(EVENT, row);
+    }
+    let view = loading.view.lock_or_recover();
+    if view.generation == generation {
+        let revision = view.revision;
+        drop(view);
+        let _ = app.emit(EVENT, Complete { generation, revision });
     }
 }
 
@@ -267,6 +323,33 @@ enum Read {
     Laning(LaningForm),
 }
 
+/// Dropped with the roster, including misses. Only the first reader takes a permit.
+struct RosterTimelines {
+    shared: Arc<Timelines>,
+    games: Mutex<HashMap<i64, Arc<Reading>>>,
+}
+
+impl RosterTimelines {
+    async fn get(&self, gate: &Semaphore, client: &LcuClient, id: i64) -> Option<Arc<GameTimeline>> {
+        let slot = self.games.lock_or_recover()
+            .entry(id)
+            .or_insert_with(|| self.shared.slot(id))
+            .clone();
+        slot.get_or_init(|| async {
+            let _permit = gate.acquire().await.ok()?;
+            read_timeline(client, id).await
+        })
+        .await
+        .clone()
+    }
+}
+
+fn append_new(history: &mut MatchHistory, page: MatchHistory, seen: &mut HashSet<i64>) -> bool {
+    let before = history.games.games.len();
+    history.games.games.extend(page.games.games.into_iter().filter(|game| seen.insert(game.game_id)));
+    history.games.games.len() != before
+}
+
 /// The player's form on `champion`: their games on it in `history`, looked for
 /// deeper while fewer than `LANING_GAMES` turn up, and each one's gaps at
 /// fifteen minutes. A page or a timeline the client does not serve only
@@ -277,8 +360,10 @@ async fn laning(
     puuid: &str,
     mut history: MatchHistory,
     champion: i64,
+    timelines: &RosterTimelines,
+    mut read: usize,
+    mut seen: HashSet<i64>,
 ) -> LaningForm {
-    let mut read = history.games.games.len();
     while laning_games(&history, champion).len() < LANING_GAMES
         && (FORM_GAMES..LANING_DEPTH).contains(&read)
     {
@@ -288,9 +373,8 @@ async fn laning(
         };
         let Ok(page) = page else { break };
         let more = page.games.games.len();
-        history.games.games.extend(page.games.games);
         read += more;
-        if more < FORM_GAMES {
+        if !append_new(&mut history, page, &mut seen) || more < FORM_GAMES {
             break;
         }
     }
@@ -301,15 +385,8 @@ async fn laning(
             gaps.push(None);
             continue;
         };
-        let timeline = {
-            let _permit = gate.acquire().await;
-            client.game_timeline(game.game_id).await
-        };
-        gaps.push(
-            timeline
-                .ok()
-                .and_then(|timeline| gaps_at_fifteen(&timeline, me, opponent)),
-        );
+        let timeline = timelines.get(gate, client, game.game_id).await;
+        gaps.push(timeline.and_then(|timeline| gaps_at_fifteen(&timeline, me, opponent)));
     }
     LaningForm::new(&games, &gaps)
 }
@@ -402,6 +479,29 @@ mod tests {
             selected_position: position.into(),
             ..GameflowPlayer::default()
         }
+    }
+
+    #[test]
+    fn repeated_pages_stop_and_overlapping_games_count_once() {
+        let page = || serde_json::from_str::<MatchHistory>(
+            r#"{"games":{"games":[{"gameId":1},{"gameId":1},{"gameId":2}]}}"#,
+        ).unwrap();
+        let mut history = MatchHistory::default();
+        let mut seen = HashSet::new();
+        assert!(append_new(&mut history, page(), &mut seen));
+        assert!(!append_new(&mut history, page(), &mut seen));
+        assert_eq!(history.games.games.len(), 2);
+    }
+
+    #[test]
+    fn a_late_row_cannot_change_another_roster() {
+        let (players, _) = ordered(&[player("one", "TOP")], &[], &me());
+        let mut view = LoadingView { generation: 2, players, ..LoadingView::default() };
+        assert!(view.update(1, 0, |_| panic!("old roster")).is_none());
+        let row = view.update(2, 0, |v| v.players[0].failed = true).unwrap();
+        assert_eq!(row.revision, 1);
+        assert!(row.player.failed);
+        assert!(serde_json::to_value(row).unwrap().get("players").is_none());
     }
 
     #[test]

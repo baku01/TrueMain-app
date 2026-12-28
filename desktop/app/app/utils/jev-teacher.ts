@@ -3,6 +3,7 @@ import type { JevSlot, Names } from '~/utils/jev-build'
 import type { RankedSlot } from '~/utils/jev-recommend'
 import type { BuildOptions } from '~/utils/sources/model'
 import { fitsWith } from '~/utils/item-groups'
+import { localInvoke, type LocalCall } from '~/utils/jev'
 import { DEVIATE } from '~/utils/jev-recommend'
 import { edgesOf } from '~/utils/jev-stats'
 import { CORE_ITEMS, WORLD_ATLAS, closestCore, coreSlot, firstSlots, laidBuild, laterSlot, laterSlotNumbers, roomFor, standardCore } from '~/utils/jev-build'
@@ -23,8 +24,7 @@ function teacherBoard(championId: number, request: CompositionBuildRequest) {
  * option for non-purchases and slots outside Teacher's item vocabulary. Never take
  * an option that wins credibly less than the most played (`DEVIATE.worse`), the rule
  * Jev's own picks follow: Teacher orders purchases, it does not see their results. */
-export async function teacherBuild(championId: number, request: CompositionBuildRequest, options: BuildOptions, names: Names, consumable: (id: number) => boolean) {
-  const { invoke } = await import('@tauri-apps/api/core')
+export async function teacherBuild(championId: number, request: CompositionBuildRequest, options: BuildOptions, names: Names, consumable: (id: number) => boolean, call: LocalCall) {
   const board = teacherBoard(championId, request)
   const rank = (slot: JevSlot): RankedSlot => {
     const standard = slot.options[0]!
@@ -38,7 +38,7 @@ export async function teacherBuild(championId: number, request: CompositionBuild
   const choose = async (entry: RankedSlot, items: number[], slot: number) => {
     const candidates = entry.slot.options.map(option => option.itemIds[0]!)
     if (candidates.length < 2) return
-    const order = await invoke<number[]>('jev_teacher_rank', { ...board, items, runes, slot, candidates })
+    const order = await localInvoke<number[]>('jev_teacher_rank', { ...board, items, runes, slot, candidates }, call)
     const recognized = order.filter(value => candidates.includes(value))
     entry.teacherRanks = Object.fromEntries(entry.slot.options.flatMap((option) => {
       const index = recognized.indexOf(option.itemIds[0]!)

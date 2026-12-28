@@ -38,7 +38,7 @@ const percent = (value: number) => `${Math.round(value * 100)}%`
 const damageSummary = computed(() => {
   if (!split.value) return ''
   const parts = [`${percent(split.value.physicalShare)} ${t('draft.damage.unitAd')}`, `${percent(split.value.magicShare)} ${t('draft.damage.unitAp')}`]
-  if (split.value.trueShare >= 0.05) parts.push(`${percent(split.value.trueShare)} ${t('draft.damage.unitTrue')}`)
+  if (split.value.trueShare > 0) parts.push(`${percent(split.value.trueShare)} ${t('draft.damage.unitTrue')}`)
   return `${props.team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs')}: ${parts.join(' · ')}`
 })
 </script>
@@ -56,11 +56,17 @@ const damageSummary = computed(() => {
       <div class="flex min-h-6 w-full items-center justify-between gap-2" :class="team === 'enemy' && 'flex-row-reverse'">
         <div class="flex min-w-0 items-center gap-1.5 overflow-hidden" :class="team === 'enemy' && 'flex-row-reverse'">
           <span class="shrink-0 whitespace-nowrap font-display text-mini font-bold uppercase tracking-[0.14em]" :class="team === 'ally' ? 'text-ally' : 'text-enemy'">{{ team === 'ally' ? t('draft.team.ours') : t('draft.team.theirs') }}</span>
+          <!-- Keep the key beside the team name when the figures won't fit. Mirror the bar's order. -->
+          <span v-if="split" class="flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs font-semibold text-muted xl:hidden" :class="team === 'enemy' && 'flex-row-reverse'" :title="damageSummary">
+            <span class="flex items-center gap-0.5"><span class="size-1.5 rounded-full bg-(--dmg-ad)" />{{ t('draft.damage.unitAd') }}</span>
+            <span class="flex items-center gap-0.5"><span class="size-1.5 rounded-full bg-(--dmg-ap)" />{{ t('draft.damage.unitAp') }}</span>
+            <span v-if="split.trueShare > 0" class="flex items-center gap-0.5"><span class="size-1.5 rounded-full bg-(--dmg-true)" />{{ t('draft.damage.unitTrue') }}</span>
+          </span>
           <span v-if="split" class="hidden items-center gap-x-1 truncate whitespace-nowrap text-2xs font-semibold tabular-nums text-muted xl:flex" :title="damageSummary">
             <span class="text-(--dmg-ad)">{{ percent(split.physicalShare) }} {{ t('draft.damage.unitAd') }}</span>
             <span aria-hidden="true">·</span>
             <span class="text-(--dmg-ap)">{{ percent(split.magicShare) }} {{ t('draft.damage.unitAp') }}</span>
-            <template v-if="split.trueShare >= 0.08">
+            <template v-if="split.trueShare > 0">
               <span aria-hidden="true">·</span>
               <span class="text-(--dmg-true)">{{ percent(split.trueShare) }} {{ t('draft.damage.unitTrue') }}</span>
             </template>

@@ -163,18 +163,22 @@ describe('the analysis of a made-up history', () => {
   })
 })
 
-describe('the page\'s words', () => {
-  it('name every metric, timing, family and method in both languages', async () => {
+describe('Dashboard Insights translations', () => {
+  it('names the dynamic filters, coach advice and chart readings in both languages', async () => {
     const { default: dictionary } = await import('~/i18n/nerd-stats')
-    const { METRIC_DEFINITIONS } = await import('~/utils/nerd-stats/features')
+    const { PILLAR_KEYS } = await import('~/utils/nerd-stats/coach')
+    const { DAY_PARTS } = await import('~/utils/nerd-stats/insights')
     const keys = [
-      ...METRIC_DEFINITIONS.flatMap(({ key, timing, group }) => [`nerd.metric.${key}`, `nerd.short.${key}`, `nerd.timing.${timing}`, `nerd.group.${group}`]),
-      ...['wilson', 'pointBiserial', 'cohen', 'fdr', 'logistic', 'odds', 'cv', 'shrinkage', 'kernel', 'runs', 'spearman', 'bins'].flatMap(key => [`nerd.methods.${key}.title`, `nerd.methods.${key}.body`]),
-      ...['solo', 'flex', 'normal', 'aram', 'arena', 'other'].map(key => `nerd.queueGroup.${key}`),
+      ...Object.entries(PILLAR_KEYS).flatMap(([pillar, metrics]) => [
+        `nerd.coach.pillar.${pillar}`, `nerd.coach.tip.${pillar}`,
+        ...metrics.map(key => `nerd.metric.${key}`),
+      ]),
+      ...['early', 'mid', 'late', 'balanced'].flatMap(key => [`nerd.coach.pace.${key}.title`, `nerd.coach.pace.${key}.body`]),
       ...['rift', 'ranked', 'solo', 'flex', 'normal', 'aram', 'all'].map(key => `nerd.queue.${key}`),
-      ...['champions', 'positions', 'queues', 'keystones', 'spells', 'items', 'sides'].map(key => `nerd.groups.${key}`),
+      ...DAY_PARTS.map(({ key }) => `nerd.dayPart.${key}`),
+      ...['strong', 'moderate', 'weak', 'uncertain'].flatMap(key => [`nerd.confidence.${key}`, `nerd.confidence.${key}Hint`]),
       ...['afterWin', 'afterLoss', 'afterTwoWins', 'afterTwoLosses'].map(key => `nerd.streaks.${key}`),
-      ...['none', 'random', 'streaky', 'alternating'].map(key => `nerd.streaks.verdict.${key}`),
+      ...['none', 'random', 'streaky', 'alternating'].map(key => `nerd.streaks.say.${key}`),
     ]
     for (const language of ['en', 'pt-BR'] as const) {
       expect(keys.filter(key => !(key in dictionary[language]))).toEqual([])

@@ -1,6 +1,6 @@
 /**
  * The hover card of the nerd page's charts: one per chart, placed at the
- * pointer within the chart's box (`NerdTip`), on the side with more room so it
+ * pointer in viewport coordinates (`NerdTip`), on the side with more room so it
  * never covers the mark it reads. A mark opens it on pointer and on keyboard
  * focus alike; what it shows is also in the page's tables, so it enhances and
  * never gates.
@@ -13,10 +13,7 @@ export interface TipLine {
 }
 
 export interface ChartTip {
-  x: number
-  y: number
-  /** Whether the card opens left of the pointer (pointer in the box's right half). */
-  flip: boolean
+  anchor: () => { x: number, y: number } | null
   title: string
   lines: TipLine[]
 }
@@ -26,20 +23,29 @@ export function useChartTip() {
   const tip = ref<ChartTip | null>(null)
 
   function show(event: MouseEvent | FocusEvent, title: string, lines: TipLine[]) {
-    const frame = box.value?.getBoundingClientRect()
-    if (!frame) return
-    let x: number
-    let y: number
-    if ('clientX' in event && event.type !== 'focus') {
-      x = event.clientX - frame.left
-      y = event.clientY - frame.top
+    const frame = box.value
+    const mark = event.currentTarget
+    if (!frame || !(mark instanceof Element)) return
+    // In the forest plots the focusable strip is much wider than the estimate.
+    const dot = mark.querySelector('[data-chart-mark]')
+    const rect = mark.getBoundingClientRect()
+    const pointer = 'clientX' in event && event.type !== 'focus'
+    const dx = pointer ? event.clientX - rect.left : rect.width / 2
+    const dy = pointer ? event.clientY - rect.top : rect.height / 2
+
+    // A scrolled mark already includes the scroll offset in its viewport rect.
+    // Keep the original point on the mark as the table or the page moves.
+    const anchor = () => {
+      if (!mark.isConnected || mark.closest('[inert]')) return null
+      const bounds = frame.getBoundingClientRect()
+      const current = mark.getBoundingClientRect()
+      const point = dot?.getBoundingClientRect()
+      const x = point ? point.left + point.width / 2 : current.left + dx
+      const y = point ? point.top + point.height / 2 : current.top + dy
+      if (current.right <= bounds.left || current.left >= bounds.right || y < bounds.top || y > bounds.bottom) return null
+      return { x: Math.max(bounds.left, Math.min(bounds.right, x)), y }
     }
-    else {
-      const mark = (event.target as Element).getBoundingClientRect()
-      x = mark.left + mark.width / 2 - frame.left
-      y = mark.top - frame.top
-    }
-    tip.value = { x, y, flip: x > frame.width / 2, title, lines }
+    tip.value = { anchor, title, lines }
   }
 
   const hide = () => {

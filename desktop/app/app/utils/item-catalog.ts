@@ -2,6 +2,7 @@ import type { StaticItemData } from '#shared/types/static-data'
 import { tr } from '#common/utils/i18n'
 import type { KitItemGroup } from '~/utils/kit-items'
 import { kitItemGroups } from '~/utils/kit-items'
+import { hasPrice } from '~/utils/item-value'
 
 /**
  * The items page's catalogue: every item Data Dragon lists, the Rift shop's by
@@ -25,7 +26,7 @@ export interface CatalogEntry {
   from: number[]
   /** The items that list this one in their recipe. */
   into: number[]
-  /** Gold paid for the combining itself, past its components; null for an item with no recipe. */
+  /** Gold paid beyond the components, null without a recipe or all its prices. */
   combineCost: number | null
 }
 
@@ -63,7 +64,7 @@ export function buildCatalog(items: Record<number, StaticItemData>, allModes = f
       named.add(item.name)
     }
     const from = item.from ?? []
-    const known = from.every(id => items[id])
+    const known = hasPrice(item) && from.every(id => hasPrice(items[id]))
     entries.push({
       item,
       group: shopGroups.get(item.id) ?? 'other',
@@ -102,7 +103,9 @@ export function searchCatalog(entries: CatalogEntry[], query: string, group: Cat
       label: tr(section.label),
       entries: entries
         .filter(entry => entry.group === section.group && matches(entry))
-        .sort((a, b) => a.item.totalGold - b.item.totalGold || a.item.name.localeCompare(b.item.name)),
+        .sort((a, b) => priceOf(a.item) - priceOf(b.item) || a.item.name.localeCompare(b.item.name)),
     }))
     .filter(section => section.entries.length > 0)
 }
+
+const priceOf = (item: StaticItemData) => hasPrice(item) ? item.totalGold : Infinity

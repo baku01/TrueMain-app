@@ -3,6 +3,7 @@ import type { MessageDictionary } from '#common/utils/i18n'
 /** The Game page: the running game's board, the next item and each player's intel. */
 export default {
   'en': {
+    'game.history.staticError': 'Could not load the game data needed to show your matches.',
     'game.overlay.unsupported': 'The in-game overlay works on macOS and Windows.',
     'game.overlay.off': 'The in-game overlay is off.',
     'game.overlay.chordShows': '{chord} shows {panel}',
@@ -109,6 +110,7 @@ export default {
     'game.intel.championGames': '{games} of their last {total} games on {champion} · {line}',
   },
   'pt-BR': {
+    'game.history.staticError': 'Não foi possível carregar os dados do jogo para exibir as partidas.',
     'game.overlay.unsupported': 'O overlay da partida funciona no macOS e no Windows.',
     'game.overlay.off': 'O overlay da partida está desativado.',
     'game.overlay.chordShows': '{chord} mostra {panel}',

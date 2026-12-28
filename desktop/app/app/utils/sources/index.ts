@@ -267,7 +267,7 @@ export function answerFromSource(path: string, query: Record<string, unknown>): 
  * (`utils/sources/composition.ts`); `undefined` for every other POST, which
  * then fails — TrueMain is never asked.
  */
-export function answerPostFromSource(path: string, body: unknown, query: Record<string, unknown>): Promise<unknown> | undefined {
+export function answerPostFromSource(path: string, body: unknown, query: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> | undefined {
   // These builds are chosen from the options as measured, not as a view draws them.
   const active = activeProvider()
   const provider: Provider = { ...active, options: active.measured }
@@ -275,7 +275,7 @@ export function answerPostFromSource(path: string, body: unknown, query: Record<
   const games = /^\/champions\/(\d+)\/composition-build\/games$/.exec(path)
   if (games) return compositionGamesFromBlitz(Number(games[1]), request, Math.max(1, Number(query.page) || 1), Math.max(1, Number(query.pageSize) || 13))
   const next = /^\/champions\/(\d+)\/next-item$/.exec(path)
-  if (next) return nextItemFromSource(provider, Number(next[1]), request as unknown as NextItemRequest)
+  if (next) return nextItemFromSource(provider, Number(next[1]), request as unknown as NextItemRequest, signal)
   const build = /^\/champions\/(\d+)\/composition-build$/.exec(path)
   if (build) return compositionFromSource(provider, Number(build[1]), request, true)
   return undefined

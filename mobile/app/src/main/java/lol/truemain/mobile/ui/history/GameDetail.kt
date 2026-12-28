@@ -46,11 +46,13 @@ import lol.truemain.mobile.lcu.int
 import lol.truemain.mobile.lcu.list
 import lol.truemain.mobile.lcu.str
 import lol.truemain.mobile.link.LinkUnavailable
+import lol.truemain.mobile.ui.AppWindow
 import lol.truemain.mobile.ui.components.ChampionIcon
 import lol.truemain.mobile.ui.components.EmptyState
 import lol.truemain.mobile.ui.components.Eyebrow
 import lol.truemain.mobile.ui.components.Loading
 import lol.truemain.mobile.ui.components.Panel
+import lol.truemain.mobile.ui.components.championLabel
 import lol.truemain.mobile.ui.components.rememberGameData
 import lol.truemain.mobile.ui.game.ItemStrip
 import lol.truemain.mobile.ui.game.LevelBadge
@@ -80,34 +82,36 @@ internal fun GameDetailDialog(summary: MatchSummary, onDismiss: () -> Unit) {
         if (response?.ok == true) game = response.body else failed = true
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = Tm.Ink950) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            resultLabel(summary.me) + " · " + queueLabel(summary.queueId, summary.gameMode),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = resultColor(summary.me),
-                        )
-                        Text(
-                            durationText(summary.durationSeconds) + " · " + relativeDate(summary.creation),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Tm.Ink400,
-                        )
+    AppWindow {
+        Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            Surface(Modifier.fillMaxSize(), color = Tm.Ink950) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                resultLabel(summary.me) + " · " + queueLabel(summary.queueId, summary.gameMode),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = resultColor(summary.me),
+                            )
+                            Text(
+                                durationText(summary.durationSeconds) + " · " + relativeDate(summary.creation),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Tm.Ink400,
+                            )
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.history_close), tint = Tm.Ink300)
+                        }
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.history_close), tint = Tm.Ink300)
+                    val loaded = game
+                    when {
+                        loaded != null -> Scoreboard(loaded, summary.me.participantId, data)
+                        failed -> EmptyState(
+                            stringResource(R.string.history_detail_error),
+                            action = stringResource(R.string.history_retry) to { attempt++ },
+                        )
+                        else -> Loading()
                     }
-                }
-                val loaded = game
-                when {
-                    loaded != null -> Scoreboard(loaded, summary.me.participantId, data)
-                    failed -> EmptyState(
-                        stringResource(R.string.history_detail_error),
-                        action = stringResource(R.string.history_retry) to { attempt++ },
-                    )
-                    else -> Loading()
                 }
             }
         }
@@ -165,14 +169,14 @@ private fun TeamCard(sheet: TeamSheet, myParticipantId: Int, data: GameData?) {
                 color = Tm.Ink300,
             )
         }
-        sheet.record?.let { TeamRecord(it) }
+        sheet.record?.let { TeamRecord(it, data) }
         sheet.players.forEach { (line, name) -> DetailRow(line, name, line.participantId == myParticipantId, data) }
     }
 }
 
 /** Towers, drakes, Barons, Heralds and grubs, then the bans — each only when the client recorded it. */
 @Composable
-private fun TeamRecord(team: JsonElement) {
+private fun TeamRecord(team: JsonElement, data: GameData?) {
     val counts = listOfNotNull(
         team.int("towerKills")?.let { R.string.history_towers to it },
         team.int("dragonKills")?.let { R.string.history_dragons to it },
@@ -191,13 +195,15 @@ private fun TeamRecord(team: JsonElement) {
     if (bans.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.history_bans), style = MaterialTheme.typography.labelMedium, color = Tm.Ink500)
-            bans.forEach { ChampionIcon(it, 22.dp, grayscale = true) }
+            bans.forEach { ChampionIcon(it, 22.dp, grayscale = true, contentDescription = data.championLabel(it)) }
         }
     }
 }
 
 @Composable
 private fun DetailRow(line: PlayerLine, name: String, isMe: Boolean, data: GameData?) {
+    val champion = data.championLabel(line.championId)
+    val displayName = name.ifBlank { champion }
     Row(
         Modifier
             .fillMaxWidth()
@@ -208,13 +214,13 @@ private fun DetailRow(line: PlayerLine, name: String, isMe: Boolean, data: GameD
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
-            ChampionIcon(line.championId, 38.dp)
+            ChampionIcon(line.championId, 38.dp, contentDescription = champion.takeUnless { it.equals(displayName, ignoreCase = true) })
             LevelBadge(line.level)
         }
         SpellStack(line.spellIds, 17.dp, data)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                name.ifEmpty { data?.championName(line.championId).orEmpty() },
+                displayName,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (isMe) Tm.Rose300 else Tm.Ink100,
                 fontWeight = if (isMe) FontWeight.SemiBold else FontWeight.Normal,

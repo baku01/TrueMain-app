@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, isLocale, registerMessages, setActiveLocale } from '#common/utils/i18n'
+import { setRankChartLocale } from '#common/utils/rank-chart'
 
 const LOCALE_STORAGE_KEY = 'truemain-locale'
 
@@ -18,6 +19,7 @@ export default defineNuxtPlugin({
     }
     const language = isLocale(stored) ? stored : DEFAULT_LOCALE
     setActiveLocale(language)
+    setRankChartLocale(language)
     // The native menu and tray are the shell's: it learns the language here,
     // and the window reloads on a change, so this runs again then. The overlay
     // panels have no say in it.

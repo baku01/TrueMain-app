@@ -2,7 +2,7 @@ import type { MetricDefinition, MetricFormat } from '~/utils/nerd-stats/features
 import { getActiveLocale } from '#common/utils/i18n'
 
 /**
- * The nerd page's numbers in the player's language — `52,3%` and `0,87` in
+ * Dashboard Insights in the player's language — `52,3%` and `0,87` in
  * Portuguese, `52.3%` and `0.87` in English — and each metric in its own unit
  * (a lead signed, a share as a percentage, a length as minutes:seconds). A
  * minus sign is the typographic `−`, not a hyphen.
@@ -58,11 +58,5 @@ export function useNerdFormat() {
     }
   }
 
-  /** A round figure with only the decimals it has: `1`, `2,5`, `0,25`. */
-  const nice = (value: number) => number(value, Number.isInteger(value) ? 0 : Number.isInteger(Math.round(value * 1e6) / 1e5) ? 1 : 2)
-
-  /** The gap between two win rates, in rate points: `+23`, `−8`. */
-  const points = (difference: number) => signed(difference * 100, 0)
-
-  return { number, percent, signed, pValue, minutes, compact, metric, unit, points, nice }
+  return { number, percent, signed, pValue, minutes, metric }
 }

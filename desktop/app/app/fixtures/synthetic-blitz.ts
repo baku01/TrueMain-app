@@ -4,8 +4,8 @@ import type { MatchAnswer, Participant, RiotTimeline } from '~/utils/blitz/playe
 /**
  * The made-up history (`synthetic-history`) as Blitz would answer it, for
  * `npm run dev`: each game written back into Riot's match-v5 shape and its
- * timeline, so the nerd page reads them through the very converter it reads
- * Blitz with (`gameOf`, `withMarks`) rather than being handed `PlayerGame`s.
+ * timeline, so Dashboard Insights uses the same conversion as real Blitz
+ * matches (`gameOf`, `withMarks`).
  *
  * Dev-only, like every fixture: nothing here is a measurement. Only what the
  * converter reads is written; the other nine players' items, spells and runes

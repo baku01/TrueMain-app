@@ -1,8 +1,7 @@
-import type { MessageDictionary } from '#common/utils/i18n'
-
 /** Champion select: the draft screen, its suggestions, controls and the sentences built for them. */
 export default {
   'en': {
+    'draft.screen.noPosition': 'Champion locked in. A lane is needed to show a build.',
     'draft.page.title': 'Not in champion select',
     'draft.page.connected': 'This page opens on its own when your next champion select starts.',
     'draft.page.disconnected': 'Start League of Legends: this page follows you into champion select on its own.',
@@ -226,6 +225,7 @@ export default {
     'draft.matchups.empty': 'No reliable matchups recorded yet',
   },
   'pt-BR': {
+    'draft.screen.noPosition': 'Campeão confirmado. É preciso ter uma rota para ver a build.',
     'draft.page.title': 'Fora da seleção de campeões',
     'draft.page.connected': 'Esta página abre sozinha quando sua próxima seleção de campeões começar.',
     'draft.page.disconnected': 'Abra o League of Legends: esta página acompanha você até a seleção de campeões sozinha.',
@@ -448,4 +448,4 @@ export default {
     'draft.matchups.inDraft': 'No draft',
     'draft.matchups.empty': 'Sem confrontos suficientes ainda',
   },
-} satisfies MessageDictionary
+} satisfies import('#common/utils/i18n').MessageDictionary

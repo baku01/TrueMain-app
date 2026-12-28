@@ -55,13 +55,20 @@ export function useNextItem(game: Ref<GameState | null>) {
     if (orderOf.value?.owner !== owner || current.gameTime < orderOf.value.gameTime) order.value = []
     orderOf.value = { owner, gameTime: current.gameTime }
     order.value = noteNewItems(order.value, me.items.map(item => item.itemId))
-  }, { immediate: true })
+  }, { immediate: true, flush: 'sync' })
 
   let generation = 0
   let settle: ReturnType<typeof setTimeout> | undefined
   let controller: AbortController | undefined
 
   let retries = 0
+
+  function invalidate() {
+    generation++
+    clearTimeout(settle)
+    controller?.abort()
+    pending.value = false
+  }
 
   async function ask() {
     const current = game.value
@@ -106,18 +113,23 @@ export function useNextItem(game: Ref<GameState | null>) {
   watch(
     () => (game.value ? `${nextItemSignature(game.value)}#${idByAlias.value.size}` : ''),
     (signature, previous) => {
-      if (!signature || signature === previous) return
-      clearTimeout(settle)
+      // Retire the old read before the settling delay. Even an error can otherwise
+      // cancel the new timer by scheduling a retry of the old inventory.
+      const warm = !!answer.value
+      invalidate()
+      answer.value = null
+      failure.value = null
+      failed.value = false
       retries = 0
-      settle = setTimeout(ask, previous ? SETTLE_MS : 0)
+      if (!signature) return
+      // Once the board is cached, recalculate immediately without flashing a skeleton.
+      if (warm || !previous) void ask()
+      else settle = setTimeout(ask, SETTLE_MS)
     },
-    { immediate: true },
+    { immediate: true, flush: 'sync' },
   )
 
-  onScopeDispose(() => {
-    clearTimeout(settle)
-    controller?.abort()
-  })
+  onScopeDispose(invalidate)
 
   return { answer, pending, failed, failure, order }
 }

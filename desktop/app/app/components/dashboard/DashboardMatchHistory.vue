@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scrollMotion } from '~/utils/scroll-motion'
 import type { RankHistoryEntry } from '#shared/types/rank-history'
 import type { ChampionStaticListItem, RuneTreeResponse, StaticItemData, StaticSummonerSpellData } from '#shared/types/static-data'
 import type { PlayerGame } from '~/types/record'
@@ -89,7 +90,7 @@ watchEffect(() => {
 })
 
 const section = ref<HTMLElement | null>(null)
-watch(page, () => section.value?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+watch(page, () => section.value?.scrollIntoView({ block: 'start', behavior: scrollMotion() }))
 
 const loadingPage = computed(() => props.pending || (!pageMatches.value.length && props.loadingOlder))
 </script>

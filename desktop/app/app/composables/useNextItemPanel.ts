@@ -38,19 +38,27 @@ export function useNextItemPanel(game: Ref<GameState>) {
 
   const build = computed(() => (fromKit.value ? null : answer.value?.build ?? null))
   /** The build as one row (#2101), the boots at the step the mains complete them at — or the kit's own. */
-  const order = computed(() => (fromKit.value ? kitRow.value : answer.value?.order ?? []))
+  const order = computed(() => (fromKit.value ? kitRow.value : answer.value?.order ?? []).map(step =>
+    step.state === 'Next' && held.value.includes(step.itemId) ? { ...step, state: 'Completed' as const } : step))
   /** The boots are the step to complete now: they take the panel's main slot. */
   const bootsDue = computed(() => order.value.find(step => step.state === 'Next')?.isBoots ?? false)
   const decision = computed(() => (bootsDue.value ? answer.value?.boots ?? null : answer.value?.build ?? null))
+  const unowned = (candidate: NextItemCandidate) => !held.value.includes(candidate.itemId)
+  const candidates = computed(() => decision.value?.candidates.filter(unowned) ?? [])
   const top = computed<NextItemCandidate | null>(() => {
     const step = kitStep.value
-    if (step) return { itemId: step.itemId, share: 0, baseShare: 0, games: 0, wins: 0, reasons: [] }
-    return decision.value?.candidates[0] ?? null
+    const candidate = step ? { itemId: step.itemId, share: 0, baseShare: 0, games: 0, wins: 0, reasons: [] } : candidates.value[0]
+    return candidate && !held.value.includes(candidate.itemId) ? candidate : null
   })
-  const runnersUp = computed(() => (fromKit.value ? [] : decision.value?.candidates.slice(1, 3) ?? []))
+  const runnersUp = computed(() => (fromKit.value ? [] : candidates.value.slice(1, 3)))
   // Once the row places them, the boots need no column of their own.
-  const boots = computed(() => (order.value.some(step => step.isBoots) ? [] : answer.value?.boots?.candidates.slice(0, 3) ?? []))
-  const starter = computed(() => (kit.value ? kitStarter.value : mainsStarter.value))
+  const boots = computed(() => (order.value.some(step => step.isBoots) ? [] : answer.value?.boots?.candidates.filter(unowned).slice(0, 3) ?? []))
+  const starter = computed(() => {
+    const basket = kit.value ? kitStarter.value : mainsStarter.value
+    // While tags are loading, never offer a held starter again. Potions can repeat.
+    if (basket?.itemIds.some(id => held.value.includes(id) && !statics.value[id]?.tags?.includes('Consumable'))) return null
+    return basket
+  })
 
   const name = (itemId: number) => statics.value[itemId]?.name ?? tr('kit.slots.item', { id: itemId })
   const percent = (share: number) => formatPercentage(share, 0)
@@ -68,17 +76,18 @@ export function useNextItemPanel(game: Ref<GameState>) {
   }
   const why = computed(() => reason(top.value))
 
-  const remaining = computed(() => (top.value ? goldToComplete(top.value.itemId, held.value, statics.value) : 0))
-  const path = computed(() => (top.value ? buildPath(top.value.itemId, top.value.route, held.value, game.value.gold, statics.value) : null))
+  const price = (gold: number) => Number.isFinite(gold) ? gold : null
+  const remaining = computed(() => (top.value ? price(goldToComplete(top.value.itemId, held.value, statics.value)) : null))
+  const path = computed(() => (top.value && remaining.value !== null ? buildPath(top.value.itemId, top.value.route, held.value, game.value.gold, statics.value) : null))
   const affordable = (cost: number) => cost <= game.value.gold
-  const starterGold = computed(() => (starter.value ? starterCost(starter.value.itemIds, statics.value) : 0))
+  const starterGold = computed(() => (starter.value ? price(starterCost(starter.value.itemIds, statics.value)) : null))
 
   const state = computed(() => {
     if (top.value) return 'ready'
     if (pending.value && !answer.value) return 'loading'
     if (failed.value && !answer.value) return 'offline'
     if (answer.value && !answer.value.patch) return 'unmeasured'
-    if (answer.value && !answer.value.build) return 'complete'
+    if (answer.value) return 'complete'
     return 'loading'
   })
 

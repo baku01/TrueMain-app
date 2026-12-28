@@ -60,13 +60,20 @@ function fromGames(player: ProfilePlayer, context: PlayedWithContext, source = c
 }
 
 const reads = new Map<string, Promise<PlayedWith | null>>()
+const playedKey = (source: string, player: ProfilePlayer) => `${source}:${platformOf(player.region)}:${player.riotId}`.toLowerCase()
+
+export function forgetPlayedWith(player: ProfilePlayer) {
+  for (const source of Object.keys(PLAYED_WITH_CARRIERS)) reads.delete(playedKey(source, player))
+}
 
 function kept(source: string, player: ProfilePlayer, read: () => Promise<PlayedWith | null>) {
-  const key = `${source}:${platformOf(player.region)}:${player.riotId}`.toLowerCase()
+  const key = playedKey(source, player)
   let answer = reads.get(key)
   if (!answer) {
     answer = read()
-    answer.catch(() => reads.delete(key))
+    answer.catch(() => {
+      if (reads.get(key) === answer) reads.delete(key)
+    })
     keepBounded(reads, key, answer, 20)
   }
   return answer

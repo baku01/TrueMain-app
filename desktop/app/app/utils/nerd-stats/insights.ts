@@ -1,6 +1,6 @@
-import type { CellRate, DurationReport, GroupReport, GroupRate, MetricAssociation, Overview, SequenceReport } from './analysis'
+import type { CellRate, DurationReport, MetricAssociation, SequenceReport } from './analysis'
 import type { RateBin } from './stats'
-import { twoProportion, wilson } from './stats'
+import { twoProportion } from './stats'
 
 /**
  * The analysis read out for a player who is not a statistician: each figure's
@@ -92,14 +92,6 @@ export function metricSplit(entry: MetricAssociation): MetricSplit | null {
   return { kind: 'bins', high: asSide(top), low: asSide(bottom), difference: top.rate - bottom.rate, confidence }
 }
 
-/** The headline: is the player's win rate above, below or not yet told apart from a coin flip? */
-export function overviewVerdict(overview: Overview): { verdict: 'above' | 'below' | 'even', confidence: Confidence } {
-  return {
-    verdict: overview.low > 0.5 ? 'above' : overview.high < 0.5 ? 'below' : 'even',
-    confidence: confidenceOf(overview.pVersusHalf),
-  }
-}
-
 /** The best and the worst of a set of cells (game lengths, times of day, places in a sitting) and how sure the gap is. */
 export interface Contrast<T> {
   best: T & { games: number, wins: number, rate: number }
@@ -166,19 +158,4 @@ export function streakReading(sequence: SequenceReport) {
     afterLoss: after.afterLoss.games ? after.afterLoss.wins / after.afterLoss.games : Number.NaN,
     momentumConfidence: confidenceOf(sequence.momentum?.p),
   }
-}
-
-/** A choice read against the player's overall rate: whether its adjusted rate is told apart from it. */
-export function groupConfidence(group: GroupRate, prior: GroupReport['prior']): Confidence {
-  if (group.shrunk.low > prior.mean || group.shrunk.high < prior.mean) return group.games >= FEW_GAMES ? 'strong' : 'moderate'
-  const raw = wilson(group.wins, group.games)
-  return raw.low > prior.mean || raw.high < prior.mean ? 'weak' : 'uncertain'
-}
-
-/** The best and the worst choice of a kind, by adjusted rate, among those played a few times. */
-export function groupContrast(report: GroupReport, minGames = 3): { best: GroupRate, worst: GroupRate } | null {
-  const read = report.groups.filter(group => group.games >= minGames)
-  if (read.length < 2) return null
-  const sorted = [...read].sort((a, b) => b.shrunk.rate - a.shrunk.rate)
-  return { best: sorted[0]!, worst: sorted.at(-1)! }
 }

@@ -1,12 +1,4 @@
-bin/
-obj/
-/packages/
-riderModule.iml
-/_ReSharper.Caches/
-
 .idea/
-*.DotSettings.user
-*.sln.iml
 
 .env
 .env.prod
@@ -20,15 +12,11 @@ riderModule.iml
 **/.output/
 **/coverage/
 
-# Local crash sentinels/logs written by the Development MongoLogging config
-backend/*/crashes/
-
 .codex/
 _bmad*
 .agents/
 
 AGENTS.md
-AUDIT_DOTNET.md
 ROADMAP.md
 .claude/*
 !.claude/skills/

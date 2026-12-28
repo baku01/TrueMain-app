@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { scrollMotion } from '~/utils/scroll-motion'
+
 /**
  * Settings, in sections: General (the language, the theme, the app at login
  * and in the tray, the window's drawing), Data (where the numbers come from
@@ -19,7 +21,7 @@ const SECTIONS = [
 
 /** The router owns the URL's hash, so a section is scrolled to rather than linked. */
 function goTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: scrollMotion() })
 }
 </script>
 

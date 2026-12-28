@@ -1,7 +1,5 @@
 package lol.truemain.mobile.ui.draft
 
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,17 +43,15 @@ fun DraftScreen(onOpenFullBuild: ((championId: Int, position: String?) -> Unit)?
     val graph = LocalContext.current.graph
     val session = graph.session
     val link by graph.link.state.collectAsState()
-    val json by session.state(Session.CHAMP_SELECT).collectAsState()
+    val draft = session.draft.collectAsState().value
     val data = rememberGameData()
     val snackbar = remember { SnackbarHostState() }
     val actions = rememberDraftActions(snackbar)
-    val draft = remember(json) { json?.let(Draft::of) }
 
     Box(Modifier.fillMaxSize()) {
         if (draft == null) {
             EmptyState(stringResource(R.string.draft_empty_title), stringResource(R.string.draft_empty_body))
         } else {
-            YourTurnBuzz(draft)
             DraftContent(draft, data, actions, online = link is LinkState.Open, onOpenFullBuild = onOpenFullBuild)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(12.dp))
@@ -78,7 +73,9 @@ private fun DraftContent(
     val target = draft.target
     var query by rememberSaveable { mutableStateOf("") }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
-    val picker = target?.let { rememberChampionPickerState(draft, it, data, query, tag, actions) }
+    val preview by LocalContext.current.graph.staticData.preview.collectAsState()
+    val roster = data ?: preview
+    val picker = target?.let { rememberChampionPickerState(draft, it, roster, query, tag, actions) }
 
     Column(Modifier.fillMaxSize()) {
         Column(
@@ -97,7 +94,7 @@ private fun DraftContent(
                     draft = draft,
                     target = target,
                     picker = picker,
-                    data = data,
+                    data = roster,
                     query = query,
                     onQueryChange = { query = it },
                     tag = tag,
@@ -113,17 +110,7 @@ private fun DraftContent(
             SwapOffers(draft, data, actions)
         }
         if (target != null && draft.current != null && picker != null) {
-            DraftTurnBar(draft, target, picker, data, actions)
+            DraftTurnBar(draft, target, picker, roster, actions)
         }
-    }
-}
-
-/** A short buzz when a turn of the player's opens: the phone may well be in a pocket. */
-@Composable
-private fun YourTurnBuzz(draft: Draft) {
-    val context = LocalContext.current
-    val turn = draft.current?.id
-    LaunchedEffect(turn) {
-        if (turn != null) context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 200, 120, 200), -1))
     }
 }

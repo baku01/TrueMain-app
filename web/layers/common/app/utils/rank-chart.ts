@@ -23,8 +23,15 @@ export function rankChartPoints(history: readonly RankHistoryEntry[]): RankChart
   }))
 }
 
+// The desktop sets the chart's language once, including its axis and tooltips.
+// The site keeps the browser's date format.
+let chartLocale: string | undefined
+export function setRankChartLocale(locale: string | undefined) {
+  chartLocale = locale
+}
+
 export function rankChartDateLabel(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
+  return new Date(iso).toLocaleDateString(chartLocale, {
     month: 'short',
     day: 'numeric',
   })

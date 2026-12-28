@@ -61,7 +61,6 @@ export function navMatches(path: string, prefix: string): boolean {
 /** The pages reached from another one, not from the rail, each filed with the rail's page it belongs to. */
 const FILED_WITH: Record<string, string> = {
   '/lobby': '/draft',
-  '/nerd-stats': '/',
   '/analytics': '/champions',
   '/classes': '/champions',
   '/matchup': '/champions',
@@ -69,11 +68,16 @@ const FILED_WITH: Record<string, string> = {
   '/stats': '/champions',
 }
 
+/** The rail destination that owns a page, including pages opened from another one. */
+export function railDestination(path: string): string {
+  return Object.entries(FILED_WITH).find(([route]) => navMatches(path, route))?.[1] ?? path
+}
+
 /**
  * The message key of the section `path` sits in, as the rail files it; null
  * for a page outside the rail's sections (Settings, a player).
  */
 export function navSection(path: string): string | null {
-  const page = Object.entries(FILED_WITH).find(([route]) => navMatches(path, route))?.[1] ?? path
+  const page = railDestination(path)
   return NAV_GROUPS.find(group => group.entries.some(entry => navMatches(page, entry.to)))?.label ?? null
 }

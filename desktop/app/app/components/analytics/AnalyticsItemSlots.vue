@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { winRateTone } from '#common/utils/rate-tone'
 import { numberLocale } from '#shared/utils/number-locale'
 import type { StaticItemData } from '#shared/types/static-data'
 import type { ItemSlot } from '~/utils/sources/analytics'
@@ -15,7 +16,6 @@ const props = defineProps<{ slots: ItemSlot[], items: Record<number, StaticItemD
 const shown = computed(() => props.slots.map(slot => ({ ...slot, options: slot.options.filter(option => props.items[option.itemIds[0]!]) })).filter(slot => slot.options.length))
 const { t } = useT()
 const compact = new Intl.NumberFormat(numberLocale(), { notation: 'compact', maximumFractionDigits: 1 })
-const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ? 'text-muted' : 'text-highlighted')
 </script>
 
 <template>
@@ -25,7 +25,7 @@ const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ?
       <ul class="flex gap-1.5 overflow-x-auto pb-1">
         <li v-for="(option, index) in slot.options" :key="index" class="flex w-[5.5rem] shrink-0 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-center leading-tight" :class="index === 0 ? 'bg-accented/60' : 'bg-accented/25'">
           <GameTooltipItemIcon :item="items[option.itemIds[0]!] ?? null" :width="36" :height="36" class="size-9 rounded-md" />
-          <span class="text-compact font-semibold tabular-nums" :class="tone(option.winRate)">{{ formatPercentage(option.winRate, 1) }}</span>
+          <span class="text-compact font-semibold tabular-nums" :class="winRateTone(option.winRate)">{{ formatPercentage(option.winRate, 1) }}</span>
           <span class="whitespace-nowrap text-2xs tabular-nums text-dimmed">{{ formatPercentage(option.pickRate, 1) }} · {{ compact.format(option.games) }}</span>
           <span v-if="option.minute !== undefined" class="whitespace-nowrap text-2xs tabular-nums text-muted">{{ t('analytics.minute', { minute: option.minute }) }}</span>
         </li>
