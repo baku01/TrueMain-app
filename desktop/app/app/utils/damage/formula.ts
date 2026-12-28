@@ -79,6 +79,11 @@ function looseSpell({ bin, changes }: ChampionNumbers, script: string) {
   return spellOf(bin, script)
 }
 
+/** The spell's own fields, such as its cooldown and cost. */
+export function spellRecord(numbers: ChampionNumbers, script: string): Readonly<Node> {
+  return looseSpell(numbers, script)
+}
+
 export function spellField(numbers: ChampionNumbers, script: string, name: 'cooldownTime', rank: number) {
   return numeric(array(looseSpell(numbers, script)[name])[rank])
 }

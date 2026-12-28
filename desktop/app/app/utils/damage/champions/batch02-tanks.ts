@@ -2,7 +2,7 @@ import type { Kit, Rule } from './rule'
 import { after, before, compareTime } from '../clock'
 import { refuse } from '../errors'
 import { isolated, premise } from './impacts'
-import { attack, hit, magic, needsControl, utility } from './rule'
+import { attack, hit, magic, needsControl, timed, utility } from './rule'
 
 // 201. Basic attacks and Winter's Bite apply one stack each.
 function concuss(rule: Rule): Rule {
@@ -85,7 +85,7 @@ function shatter(rule: Rule): Rule {
   return (c) => {
     const hits = rule(c)
     if (before(c.time, c.counters.iceUntil ?? 0)) {
-      needsControl(c, c.counters.iceFrom)
+      needsControl(c, 'ice')
       hits.push(hit('magic', c.target.health * c.spell('SejuaniPassive', 'PercentHPDamage', 1), 'P'))
       c.counters.iceUntil = 0
     }
@@ -105,10 +105,7 @@ export const sejuani: Kit = {
     if (!c.isolated || c.counters.freeze != null) {
       if (c.counters.freeze !== c.value('SejuaniE', 'MaxStacks') || !before(c.time, c.counters.freezeUntil ?? 0)) refuse('stacks')
       c.counters.freeze = 0
-      if (!c.conditions.ccImmune) {
-        c.counters.iceFrom = c.time
-        c.counters.iceUntil = after(c.time, c.value('SejuaniE', 'CCDuration'))
-      }
+      if (!c.conditions.ccImmune) timed(c, 'ice', 'stun', c.value('SejuaniE', 'CCDuration'))
     }
     premise(c, 'E on an enemy with four Frost stacks', 'E contra alvo com quatro cargas de Congelamento')
     return [hit('magic', c.spell('SejuaniE', 'TotalDamage'))]

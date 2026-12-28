@@ -12,6 +12,11 @@ export function baseMana(numbers: ChampionNumbers, level: number) {
   return start + perLevel * growth(level)
 }
 
+/** Per second, from the champion alone. */
+export function baseRegen(numbers: ChampionNumbers, level: number) {
+  return positive(championStat(numbers, 'mpregen'), 'stats') + championStat(numbers, 'mpregenperlevel') * growth(level)
+}
+
 export function bonusMana(input: Prepared) {
   const { own, numbers, base, scenario } = input
   const { items, runes, level } = scenario.attacker

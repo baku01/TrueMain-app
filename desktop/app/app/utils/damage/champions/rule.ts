@@ -1,8 +1,11 @@
-import type { AbilityKey, BuildEffects, CritMode, DamageEvent, DamageHit, DamageType, EffectContext, Ranks } from '../types'
+import type { AbilityKey, BuildEffects, CooldownRefund, ControlKind, CritMode, DamageEvent, DamageHit, DamageType, EffectContext, Ranks } from '../types'
 import type { FormulaInput } from '../formula'
-import { compareTime } from '../clock'
+import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { critMultiplier } from '../stats'
+
+/** `hasted`: the seconds shrink with haste as cooldowns do. */
+export type Refund = CooldownRefund & { hasted?: true }
 
 export interface Cast extends EffectContext, FormulaInput {
   rank: number
@@ -12,6 +15,10 @@ export interface Cast extends EffectContext, FormulaInput {
   equipped: boolean
   speed: Pick<BuildEffects, 'itemAttackSpeed' | 'moveSpeedFlat' | 'moveSpeedPercent'>
   note: (code: string) => void
+  /** Only in a rotation, where cooldowns and attack speed decide what comes next. */
+  refund?: (refund: Refund) => void
+  /** End of a slow or disable cast now, after the target's tenacity. */
+  controlEnd: (kind: ControlKind, seconds: number) => number
   spell: (script: string, calculation: string, rank?: number, stacks?: number) => number
   value: (script: string, name: string, rank?: number) => number
 }
@@ -34,10 +41,17 @@ export function count(value: unknown, min: number, max: number) {
   return value
 }
 
-/** The bonus relies on a slow or stun outlasting 'start'. The target hook in
- * build/index.ts refuses the cast when tenacity could have shortened it. */
-export function needsControl(c: Cast, start?: number) {
-  if (start != null && compareTime(c.time, start) !== 0) c.counters.runeNeedsControl = 1
+/** Record a mark that lives as long as a slow or disable. The files do not say
+ * whether the mark itself is shortened with it, so both ends are kept. */
+export function timed(c: Cast, mark: string, kind: ControlKind, seconds: number) {
+  c.counters[mark + 'Until'] = after(c.time, seconds)
+  c.counters[mark + 'Safe'] = c.controlEnd(kind, seconds)
+}
+
+/** Refuse between the end the target's tenacity gives and the full duration. A preset states its real time left. */
+export function needsControl(c: Cast, mark: string) {
+  const safe = c.counters[mark + 'Safe']
+  if (safe != null && !before(c.time, safe)) refuse('tenacity')
 }
 
 /** Show an explicitly labelled direct impact in isolation. Never total an incomplete sequence. */

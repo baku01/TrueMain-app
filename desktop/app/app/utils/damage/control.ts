@@ -1,7 +1,50 @@
 import type { Prepared } from './prepare'
-import type { ControlEffect, DamageEvent, EffectContext } from './types'
+import type { Conditions, ControlEffect, ControlKind, ControlRequest, DamageBuild, DamageEvent, EffectContext } from './types'
+import { itemTenacity } from './build/item-tenacity'
+import { runeTenacity } from './build/runes'
 import { after, before } from './clock'
+import { numeric, refuse } from './errors'
 import { optionalValue } from './formula'
+
+// https://wiki.leagueoflegends.com/en-us/Tenacity: none of these is shortened,
+// and nothing is shortened below 0.3 s. The length is fixed on application.
+const fixed = new Set<ControlKind>(['airborne', 'suppress', 'drowsy', 'nearsight', 'stasis'])
+const floor = 0.3
+const locks = new Set<ControlKind>(['root', 'stun', 'charm', 'fear', 'taunt', 'sleep', 'airborne', 'suppress', 'stasis'])
+
+/** Items and the rune shard share a group, which stacks multiplicatively. The target uses no actives. */
+export function tenacity({ items = [], runes = [] }: Partial<DamageBuild>) {
+  return 1 - (1 - itemTenacity(items)) * (1 - runeTenacity(runes))
+}
+
+/** The only place that decides when a slow or disable ends. */
+export function controlEnd(kind: ControlKind, start: number, seconds: number, resisted: number) {
+  if (numeric(seconds, 'timing') <= 0) refuse('timing')
+  return after(start, fixed.has(kind) || !resisted ? seconds : Math.min(seconds, Math.max(floor, seconds * (1 - resisted))))
+}
+
+const kinds: readonly ControlKind[] = [...fixed, ...locks].filter((kind, i, all) => all.indexOf(kind) === i)
+  .concat('slow', 'polymorph', 'silence', 'disarm', 'ground', 'blind', 'cripple', 'berserk')
+const slot = (kind: ControlKind) => 'cc:' + kind
+
+/** Called once the impact that carries it has landed. */
+export function startControl(counters: Record<string, number>, { kind, end }: ControlEffect) {
+  const timer = kind === 'slow' || kind === 'drowsy' ? 'slowEnd' : locks.has(kind) ? 'lockEnd' : undefined
+  for (const name of timer ? [slot(kind), timer] : [slot(kind)]) counters[name] = Math.max(counters[name] ?? 0, end)
+}
+
+/** https://wiki.leagueoflegends.com/en-us/Sleep: damage above 10 ends it unless it is
+ * periodic or indirect. Undefined: this hit cannot be classified. */
+export function wake(counters: Record<string, number>, time: number, damage: number, wakes?: boolean) {
+  if (wakes === false || damage <= 10 || !before(time, counters[slot('sleep')] ?? 0)) return
+  counters[slot('sleep')] = time
+  counters.lockEnd = Math.max(time, ...[...locks].map(kind => counters[slot(kind)] ?? 0))
+  if (!wakes) counters.otherControl = 1
+}
+
+export function requested(input: Prepared, { kind, seconds }: ControlRequest, start: number): ControlEffect {
+  return { kind, start, end: controlEnd(kind, start, seconds, input.tenacity) }
+}
 
 /** 16.24 first-contact effects. Each starts AFTER its triggering hit. */
 const effects: Record<string, [ControlEffect['kind'], string, string]> = {
@@ -13,14 +56,19 @@ const effects: Record<string, [ControlEffect['kind'], string, string]> = {
   '113E': ['stun', 'SejuaniE', 'CCDuration'],
   '51E': ['slow', 'CaitlynE', 'SlowDuration'],
   '54Q': ['slow', 'SeismicShard', 'SlowDuration'],
+  '17Q': ['blind', 'TeemoQ', 'BlindDuration'],
+  '86Q': ['silence', 'GarenQ', 'SilenceDuration'],
 }
 
 // The other buttons of the kits above that neither slow nor immobilize
 // (16.24 client descriptions). Any button in neither list is unknown.
 const harmless = new Set([
   '99W', '99R', '25W', '25E', '103Q', '103W', '103R', '89W', '51Q', '51R', '54W', '54E',
+  '86W', '86E', '86R',
 ])
-const reviewed = new Set([99, 25, 103, 89, 113, 51, 54])
+const reviewed = new Set([99, 25, 103, 89, 113, 51, 54, 86])
+/** Whether any control of a known length has started in this line. */
+const dated = (counters: Readonly<Record<string, number>>) => Object.keys(counters).some(key => key.startsWith('cc:'))
 
 // 16.24.1 item.json, items whose own effect slows the target.
 const slowing = new Set([1101, 1107, 3050, 3116, 3143, 3146, 3153, 3869, 6631, 6662, 6694])
@@ -37,7 +85,7 @@ export function controlOnHit(input: Prepared, context: EffectContext, event: Dam
     counters.otherControl = 1
     return
   }
-  event.control = { kind, start: event.time, end: after(event.time, duration) }
+  event.control = { kind, start: event.time, end: controlEnd(kind, event.time, duration, input.tenacity) }
 }
 
 /** Absence is only a fact for a reviewed kit with every earlier source timed.
@@ -46,6 +94,7 @@ export function controlOnHit(input: Prepared, context: EffectContext, event: Dam
 export function beforeCast(input: Prepared, context: EffectContext, first?: DamageEvent['type']) {
   const { counters, conditions, key, time } = context
   const { championId, items, runes } = input.scenario.attacker
+  const timed = input.own.effects.timedControls
   if (conditions.ccImmune === true) {
     conditions.impaired = false
     context.immobilized = false
@@ -59,12 +108,29 @@ export function beforeCast(input: Prepared, context: EffectContext, first?: Dama
     conditions.impaired = true
   }
   else if (first && reviewed.has(championId) && !counters.otherControl && !input.initial.marked
-    && (known || (key === 'AA' && (counters.slowEnd != null || counters.lockEnd != null)))
+    && (known || (key === 'AA' && dated(counters)))
     && !runes.some(r => r.id === 8126 && r.active)) {
     conditions.impaired ??= false
     context.immobilized = false
   }
   const skill = key === 'Q' || key === 'W' || key === 'E' || key === 'R'
-  if ((skill && !known && !harmless.has(button)) || items.some(item => slowing.has(item.id)))
+  if ((skill && !known && !harmless.has(button)) || items.some(item => slowing.has(item.id) && !timed?.includes(item.id)))
     counters.otherControl = 1
+}
+
+/** Slows and disables at an instant. Undefined when a source without a known duration may be active. */
+export function controlled(input: Prepared, counters: Readonly<Record<string, number>>, conditions: Conditions, time: number, immediate: boolean) {
+  const controls = kinds.filter(kind => before(time, counters[slot(kind)] ?? 0))
+  if (conditions.ccImmune) return { slowed: false, immobilized: false, impaired: false, controls, controlsKnown: true }
+  const { championId, runes } = input.scenario.attacker
+  const free = reviewed.has(championId) && !counters.otherControl
+    && (conditions.impaired === false || (dated(counters) && !input.initial.marked && !runes.some(r => r.id === 8126 && r.active)))
+  const state = (timer: string) => before(time, counters[timer] ?? 0) || (free ? false : undefined)
+  const slowed = state('slowEnd')
+  const immobilized = state('lockEnd')
+  const stated = immediate && typeof conditions.impaired === 'boolean' ? conditions.impaired : undefined
+  return {
+    slowed, immobilized, controls, controlsKnown: free,
+    impaired: slowed || immobilized || (stated ?? (free ? false : undefined)),
+  }
 }

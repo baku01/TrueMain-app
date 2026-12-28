@@ -3,6 +3,7 @@ import { failure, refuse } from './errors'
 import { fight, noFight } from './fight'
 import { manaState } from './mana'
 import { prepare } from './prepare'
+import { noRotation, rotate } from './rotation'
 import { simulate, unavailable } from './timeline'
 
 export type * from './types'
@@ -10,6 +11,7 @@ export { loadDamageData } from './data'
 export { chooseDamagePatch, supportedPatch } from './patch'
 export { headshotWindow, initialOptions } from './initial'
 export { damageReason } from './errors'
+export { rotationOptions, suggestedRotation } from './buttons'
 
 function evaluate(scenario: DamageScenario, target: DamageTarget, data: DamageData): TargetResult {
   const keys: ActionKey[] = ['P', 'Q', 'W', 'E', 'R', 'AA']
@@ -30,6 +32,7 @@ function evaluate(scenario: DamageScenario, target: DamageTarget, data: DamageDa
       lines: keys.map(key => simulate(input, key, [{ key }])),
       combo: simulate(input, 'combo', scenario.combo),
       fight: fight(input),
+      rotation: rotate(input),
     }
   }
   catch (error) {
@@ -37,6 +40,7 @@ function evaluate(scenario: DamageScenario, target: DamageTarget, data: DamageDa
     return {
       target, lines: keys.map(key => unavailable(key, reason)), combo: unavailable('combo', reason),
       fight: noFight(scenario.duration ?? 6, reason),
+      rotation: noRotation(scenario.duration ?? 6, reason, scenario.rotation),
     }
   }
 }
@@ -64,13 +68,16 @@ export const compareDamage: CompareDamage = (first, second, data) => {
   const differences = a.targets.map((left, i) => {
     const right = b.targets[i]
     if (!right || a.patch !== b.patch || identity(left.target) !== identity(right.target)) {
-      return { combo: null, dps: null, timeToKill: null }
+      return { combo: null, dps: null, timeToKill: null, rotationDps: null, rotationTimeToKill: null }
     }
     const equalWindow = left.fight.duration === right.fight.duration
+    const paced = (field: 'dps' | 'timeToKill') =>
+      equalWindow ? delta(left.rotation?.[field] ?? null, right.rotation?.[field] ?? null) : null
     return {
       combo: delta(left.combo.total, right.combo.total),
       dps: equalWindow ? delta(left.fight.dps, right.fight.dps) : null,
       timeToKill: equalWindow ? delta(left.fight.timeToKill, right.fight.timeToKill) : null,
+      rotationDps: paced('dps'), rotationTimeToKill: paced('timeToKill'),
     }
   })
   return { a, b, differences }
