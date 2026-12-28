@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
@@ -65,6 +67,7 @@ import lol.truemain.mobile.link.LinkResponse
 import lol.truemain.mobile.link.LinkState
 import lol.truemain.mobile.link.PcInfo
 import lol.truemain.mobile.session.Session
+import lol.truemain.mobile.ui.Tab
 import lol.truemain.mobile.ui.TrueMainRoot
 import lol.truemain.mobile.ui.draft.BenchPanel
 import lol.truemain.mobile.ui.draft.Draft
@@ -73,6 +76,7 @@ import lol.truemain.mobile.ui.draft.spellsFor
 import lol.truemain.mobile.ui.theme.Tm
 import lol.truemain.mobile.ui.theme.TrueMainTheme
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -238,6 +242,7 @@ class ScreenshotTest {
         )
         show()
         settle()
+        if (app.resources.configuration.fontScale > 1f) assertTabLabelsFit()
         showReadyCheck()
         captureScreen(name)
         assertReadyActions()
@@ -308,10 +313,12 @@ class ScreenshotTest {
         compose.setContent {
             TrueMainTheme { BenchPanel(draft, catalogue.value, rememberDraftActions(snackbar)) }
         }
-        compose.mainClock.advanceTimeByFrame()
+        settle { (hasText(fallback) and hasClickAction()).exists() }
         compose.onNode(hasText(fallback) and hasClickAction()).assertIsDisplayed()
-        compose.runOnIdle { catalogue.value = checkNotNull(graph.staticData.data.value) }
-        compose.mainClock.advanceTimeByFrame()
+        val loaded = checkNotNull(graph.staticData.data.value)
+        check(loaded.championName(103) == "Ahri") { "Missing Ahri in the loaded catalogue" }
+        compose.runOnIdle { catalogue.value = loaded }
+        settle { (hasText("Ahri") and hasClickAction()).exists() && !hasText(fallback).exists() }
         compose.onNode(hasText("Ahri") and hasClickAction()).assertIsDisplayed()
         compose.onNode(hasText(fallback)).assertDoesNotExist()
     }
@@ -347,10 +354,11 @@ class ScreenshotTest {
         openSpells()
         captureScreen("10b-spells-landscape")
         val d = compose.onNode(hasContentDescription("Key D, Flash") and hasClickAction())
-        val f = compose.onNode(hasContentDescription("Key F, Ignite") and hasClickAction())
+        val keyF = hasContentDescription("Key F, Ignite") and hasClickAction()
+        val f = compose.onNode(keyF)
         d.assertIsSelected()
         f.assertIsNotSelected().performClick()
-        compose.mainClock.advanceTimeByFrame()
+        settle { (keyF and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).exists() }
         f.assertIsSelected()
         d.assertIsNotSelected()
     }
@@ -411,8 +419,18 @@ class ScreenshotTest {
         compose.onNode(hasText("Builds")).performClick()
         settle(timeout = 60_000) { hasText("Patch", substring = true).exists() }
         capture("13b-builds-320dp-font-1.3")
+        assertTabLabelsFit()
         val row = hasClickAction() and hasText("Win") and hasText("Pick") and hasText("Ban")
         compose.onAllNodes(row).onFirst().assertIsDisplayed()
+    }
+
+    private fun assertTabLabelsFit() {
+        val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        for (item in Tab.entries) {
+            val label = app.getString(item.label)
+            val node = compose.onNode(hasText(label) and hasAnyAncestor(tab), useUnmergedTree = true)
+            assertFalse("Clipped navigation label: $label", node.labelClipped(label))
+        }
     }
 
     @Test

@@ -5,15 +5,21 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import lol.truemain.mobile.R
@@ -24,7 +30,9 @@ import lol.truemain.mobile.ui.builds.TierRow
 import lol.truemain.mobile.ui.builds.stackTierRates
 import lol.truemain.mobile.ui.components.percent
 import lol.truemain.mobile.ui.theme.TrueMainTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +53,18 @@ class TierRowTest {
     @Config(qualifiers = "pt-rBR-w320dp-h640dp-port-xxhdpi", fontScale = 1.3f)
     fun delayedCataloguePortuguese() = checkRow("Campeão 20")
 
+    @Test
+    fun aVisibleNodeWithAnEllipsizedNameStillFailsTheFitCheck() {
+        val name = "Nunu & Willump"
+        compose.setContent {
+            TrueMainTheme {
+                Text(name, Modifier.width(48.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val node = compose.onNode(hasText(name), useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(node.labelClipped(name))
+    }
+
     private fun checkRow(fallback: String) {
         val champion = Champion(20, "Nunu", "Nunu & Willump", "", emptyList())
         val data = mutableStateOf<GameData?>(null)
@@ -61,23 +81,49 @@ class TierRowTest {
                 }
             }
         }
-        assertFits(fallback)
-        assertFits("—")
+        // Separate assertion sites identify the field even in Gradle's short CI output.
+        assertFalse(fallback, clipped(fallback))
+        assertFalse("Missing games", clipped("—"))
         compose.runOnIdle {
             data.value = GameData("test", mapOf(champion.id to champion), emptyMap(), emptyMap(), emptyList(), emptyMap())
         }
-        assertFits(champion.name)
-        for (rate in listOf(entry.winRate, entry.pickRate, entry.banRate)) assertFits(percent(rate))
-        for (id in listOf(R.string.builds_win, R.string.builds_pick, R.string.builds_ban)) {
-            assertFits(compose.activity.getString(id))
-        }
+        assertFalse(champion.name, clipped(champion.name))
+        compose.onNode(hasText(fallback), useUnmergedTree = true).assertDoesNotExist()
+        assertFalse("Win rate", clipped(percent(entry.winRate)))
+        assertFalse("Pick rate", clipped(percent(entry.pickRate)))
+        assertFalse("Ban rate", clipped(percent(entry.banRate)))
+        assertFalse("Win label", clipped(compose.activity.getString(R.string.builds_win)))
+        assertFalse("Pick label", clipped(compose.activity.getString(R.string.builds_pick)))
+        assertFalse("Ban label", clipped(compose.activity.getString(R.string.builds_ban)))
     }
 
-    private fun assertFits(label: String) {
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNode(hasText(label), useUnmergedTree = true)
-            .assertIsDisplayed()
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertFalse("Clipped text: $label", layouts.single().hasVisualOverflow)
+    private fun clipped(label: String) = compose.onNode(hasText(label), useUnmergedTree = true).labelClipped(label)
+}
+
+/** Semantics can rebuild a paragraph at the parent's width. Check the actual lines
+ * and measure the same text against the visible bounds of this particular label. */
+internal fun SemanticsNodeInteraction.labelClipped(label: String): Boolean {
+    val bounds = assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+    val layouts = mutableListOf<TextLayoutResult>()
+    performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+    val layout = layouts.single()
+    val input = layout.layoutInput
+    assertEquals(label, input.text.text)
+    val width = minOf(layout.size.width, bounds.width.toInt())
+    val height = minOf(layout.size.height, bounds.height.toInt())
+    if (layout.lineCount == 0 || layout.getLineEnd(layout.lineCount - 1, visibleEnd = true) != label.length) return true
+    for (line in 0 until layout.lineCount) {
+        if (layout.isLineEllipsized(line)) return true
+        if (layout.getLineLeft(line) < 0f || layout.getLineRight(line) > width) return true
+        if (layout.getLineTop(line) < 0f || layout.getLineBottom(line) > height) return true
     }
+    val measured = TextMeasurer(input.fontFamilyResolver, input.density, input.layoutDirection).measure(
+        text = input.text,
+        style = input.style,
+        overflow = input.overflow,
+        softWrap = input.softWrap,
+        maxLines = input.maxLines,
+        constraints = Constraints.fixed(width, height),
+    )
+    return measured.hasVisualOverflow
 }

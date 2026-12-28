@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -238,10 +240,12 @@ private fun LinkStatusPill(state: LinkState) {
  */
 @Composable
 private fun TmBottomBar(current: Tab, live: Tab?, onSelect: (Tab) -> Unit) {
+    // Keep the standard bar unchanged. Enlarged labels need their full measured line height.
+    val tabHeight = if (LocalDensity.current.fontScale > 1f) Modifier.heightIn(min = 62.dp) else Modifier.height(62.dp)
     Column(Modifier.fillMaxWidth().background(Tm.colors.bgElevated).navigationBarsPadding()) {
         HorizontalDivider(thickness = 1.dp, color = Tm.colors.border)
         Row(
-            Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (item in Tab.entries) {
@@ -250,7 +254,7 @@ private fun TmBottomBar(current: Tab, live: Tab?, onSelect: (Tab) -> Unit) {
                 Column(
                     Modifier
                         .weight(1f)
-                        .height(62.dp)
+                        .then(tabHeight)
                         .selectable(
                             selected = selected,
                             role = Role.Tab,
