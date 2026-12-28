@@ -15,6 +15,7 @@
 //! the game readings it recorded. Either way the readings go through the same
 //! `live_client::GameFeed`.
 
+use std::collections::VecDeque;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -22,7 +23,7 @@ use std::time::Duration;
 use lcu::tape::{Played, Reading, Recorder, Tape};
 use lcu::{ChampSelectSession, ChampionMastery, CurrentSummoner, GameflowPhase, LcuClient, Lobby};
 use tauri::{AppHandle, Emitter};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 use shell_state::{AppState, Screen};
 
@@ -87,7 +88,7 @@ fn in_game(state: &AppState) -> bool {
 fn builds_expired(before: GameflowPhase, after: GameflowPhase) -> bool {
     use GameflowPhase::*;
     match before {
-        InProgress => matches!(after, WaitingForStats | PreEndOfGame | EndOfGame),
+        InProgress => after != InProgress,
         ChampSelect => matches!(after, None | Lobby | Matchmaking | ReadyCheck),
         _ => false,
     }
@@ -167,8 +168,7 @@ pub async fn run(app: AppHandle, shared: SharedState, client: SharedClient) {
     }
 }
 
-/// One client session: connect, take a first full reading, then follow events
-/// until the socket closes.
+/// Start the socket and REST together, then drain events in arrival order.
 async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> lcu::Result<()> {
     let client = Arc::new(LcuClient::connect().await?);
     // Lent to the commands that read the client on demand (the dashboard's
@@ -176,21 +176,56 @@ async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> l
     let _lent = Lent::new(lent, client.clone());
     let mut recorder = open_recorder();
 
-    // Take a full reading before subscribing. Events only carry *changes*, so
-    // an app started mid-champ-select would otherwise show nothing until the
-    // next pick.
-    let phase = client.gameflow_phase().await.unwrap_or(GameflowPhase::None);
+    // Keep the REST session alive across failed handshakes. Once subscribed,
+    // a disconnect ends the session as usual and rediscovery takes over.
+    let (sender, mut receiver) = mpsc::channel(64);
+    let credentials = client.credentials().clone();
+    let (ready, subscribed) = oneshot::channel();
+    let stream = tokio::spawn(async move {
+        let mut ready = Some(ready);
+        let mut misses = 0u32;
+        loop {
+            let result = lcu::events::stream_subscribed(
+                credentials.clone(), &lcu::uri::FOLLOWED, sender.clone(), &mut ready,
+            ).await;
+            if ready.is_none() || sender.is_closed() {
+                break result;
+            }
+            misses = misses.saturating_add(1);
+            let delay = if misses > QUICK_LOOKS { IDLE_RECONNECT_DELAY } else { RECONNECT_DELAY };
+            tokio::select! {
+                _ = sender.closed() => break result,
+                _ = tokio::time::sleep(delay) => {}
+            }
+        }
+    });
+    let mut buffered = VecDeque::new();
+    let (phase, summoner, session, lobby) = tokio::join!(
+        first_phase(
+            &mut receiver, &mut buffered, subscribed, client.gameflow_phase(),
+            || {
+                tokio::spawn(crate::ready_check::follow(app.clone(), client.clone()));
+            },
+        ),
+        client.current_summoner(),
+        client.champ_select_session(),
+        client.lobby(),
+    );
+    let (initial, subscription) = phase;
+    // If the socket won after a session update, reduce the whole prefix
+    // through its first phase before exposing the initial snapshot.
+    let mut draining = subscription.is_none() && !buffered.is_empty();
+    let phase = if draining { GameflowPhase::None } else { initial.unwrap_or(GameflowPhase::None) };
+    let mut echo = if subscription.is_some() { initial } else { None };
     // Empty whenever the app attached before the player logged in — the usual
     // order. Not an error: the login pushes `CURRENT_SUMMONER`, which fills it.
-    let summoner = client
-        .current_summoner()
-        .await
+    let summoner = summoner
         .inspect_err(|error| tracing::debug!(%error, "no summoner yet"))
         .ok();
-    let session = client.champ_select_session().await.ok().flatten();
+    let session = session.ok().flatten();
     // A queue with no champion select (Swiftplay) picks in the lobby: an app
     // started there would otherwise show no pick until the player changed one.
-    let lobby = client.lobby().await.ok().flatten();
+    let lobby = lobby.ok().flatten();
 
     if let Some(recorder) = &mut recorder {
         // Recorded from the parsed models rather than the raw bodies: the app
@@ -230,15 +265,19 @@ async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> l
         };
         record_reading(recorder, wrap, lobby);
     }
-    publish(app, shared, state.clone());
-    // Attached while a match waits for its answer: it is as found now.
-    if state.phase == GameflowPhase::ReadyCheck {
-        tokio::spawn(crate::ready_check::follow(app.clone(), client.clone()));
+    if !draining {
+        publish(app, shared, state.clone());
     }
 
-    let (sender, mut receiver) = mpsc::channel(64);
-    let credentials = client.credentials().clone();
-    let stream = tokio::spawn(async move { lcu::stream_events(credentials, sender).await });
+    // A push already proves that the subscription opened. Otherwise bridge
+    // just the handshake gap, then read once more on a quiet socket.
+    let rest = client.as_ref();
+    let sample = move |signal, delay| {
+        Box::pin(startup_phase(signal, move || rest.gameflow_phase(), delay))
+    };
+    let delay = if initial.is_none() { Duration::ZERO } else { RECONNECT_DELAY };
+    let mut reconcile = subscription.map(|signal| sample(signal, delay));
+    let mut failed = initial.is_none();
 
     // The game's readings come back here rather than being applied by the
     // poll, so this loop stays the one place a session's readings are
@@ -248,8 +287,34 @@ async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> l
     poller.follow(in_game(&state), &game_sender);
 
     loop {
-        let event = tokio::select! {
-            event = receiver.recv() => event,
+        let (event, synthetic) = tokio::select! {
+            biased;
+            event = async {
+                match buffered.pop_front() {
+                    Some(event) => Some(event),
+                    None => receiver.recv().await,
+                }
+            } => (event, false),
+            (signal, phase) = async { reconcile.as_mut().unwrap().await }, if reconcile.is_some() => {
+                reconcile = signal.map(|signal| sample(signal, RECONNECT_DELAY));
+                let next = match phase {
+                    Ok(phase) => phase,
+                    Err(error) if failed => {
+                        stream.abort();
+                        poller.stop();
+                        return Err(error);
+                    }
+                    Err(_) => {
+                        failed = true;
+                        continue;
+                    }
+                };
+                failed = false;
+                let Some(event) = phase_change(state.phase, next) else {
+                    continue;
+                };
+                (Some(event), true)
+            },
             Some(payload) = game_readings.recv() => {
                 if let Some(recorder) = &mut recorder {
                     recorder.write(Reading::Game { data: payload.clone() });
@@ -259,13 +324,16 @@ async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> l
             }
         };
         let Some(event) = event else { break };
-        let before = state.phase;
-        let mut changed = state.apply(&event);
-        if builds_expired(before, state.phase) {
+        if !synthetic && event.uri == lcu::uri::GAMEFLOW_PHASE {
+            reconcile = None;
+        }
+        let effects = apply_event(&mut state, &event, synthetic, &mut echo);
+        let mut changed = effects.changed;
+        if effects.clear {
             tokio::spawn(crate::itemsets::clear_after_game(client.clone()));
         }
         // A match found: accepted for the player if they asked for it (`ready_check`).
-        if before != GameflowPhase::ReadyCheck && state.phase == GameflowPhase::ReadyCheck {
+        if effects.ready && !draining {
             tokio::spawn(crate::ready_check::follow(app.clone(), client.clone()));
         }
 
@@ -275,7 +343,7 @@ async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> l
         // endpoints the app acts on are kept — the client's socket also carries
         // the player's friends, chat and notifications.
         if let Some(recorder) = &mut recorder {
-            if lcu::uri::FOLLOWED.contains(&event.uri.as_str()) {
+            if effects.record {
                 recorder.write(Reading::Event {
                     uri: event.uri.clone(),
                     event_type: event.event_type.clone(),
@@ -288,6 +356,13 @@ async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> l
         // read it triggered — the order a replay hands readings out in.
         changed |= refresh_pool(&client, &mut state, &mut mastery_read_for, &mut recorder).await;
 
+        if draining {
+            if !buffered.is_empty() {
+                continue;
+            }
+            draining = false;
+            changed = true;
+        }
         if changed {
             publish(app, shared, state.clone());
             poller.follow(in_game(&state), &game_sender);
@@ -295,15 +370,124 @@ async fn attach(app: &AppHandle, shared: &SharedState, lent: &SharedClient) -> l
     }
 
     poller.stop();
-    // The channel closes only once the stream's task has ended, so this does
-    // not wait. A socket that never opened is no session: answered as an
-    // error, it counts as a look without a client and the reconnect slows
-    // down, where an `Ok` would re-read the client every two seconds for as
-    // long as its socket refuses.
+    // The sender belongs to the stream, so a closed channel means it ended.
     match stream.await {
         Ok(Err(error)) => Err(error),
         _ => Ok(()),
     }
+}
+
+/// A push beating the GET is the first phase, even if the GET would
+/// already see the last of several queued transitions.
+async fn first_phase(
+    receiver: &mut mpsc::Receiver<lcu::LcuEvent>,
+    buffered: &mut VecDeque<lcu::LcuEvent>,
+    subscribed: oneshot::Receiver<()>,
+    read: impl std::future::Future<Output = lcu::Result<GameflowPhase>>,
+    on_ready: impl FnOnce(),
+) -> (Option<GameflowPhase>, Option<oneshot::Receiver<()>>) {
+    tokio::pin!(read);
+    let (phase, signal) = loop {
+        tokio::select! {
+            biased;
+            Some(event) = receiver.recv(), if buffered.len() < 64 => {
+                if event.uri == lcu::uri::GAMEFLOW_PHASE {
+                    let phase = GameflowPhase::from_client_value(&event.data.to_string());
+                    if !buffered.is_empty() {
+                        buffered.push_back(event);
+                    }
+                    break (Some(phase), None);
+                }
+                buffered.push_back(event);
+            },
+            phase = &mut read => break (phase.ok(), Some(subscribed)),
+        }
+    };
+    // Neither mastery nor the WebSocket may consume the player's answer window.
+    if phase == Some(GameflowPhase::ReadyCheck) {
+        on_ready();
+    }
+    (phase, signal)
+}
+
+struct Effects {
+    changed: bool,
+    ready: bool,
+    clear: bool,
+    record: bool,
+}
+
+fn apply_event(
+    state: &mut AppState,
+    event: &lcu::LcuEvent,
+    synthetic: bool,
+    echo: &mut Option<GameflowPhase>,
+) -> Effects {
+    let before = state.phase;
+    let changed = state.apply(event);
+    // Suppress only the first matching push after a GET. Keep all other
+    // raw readings, including a later repeat from the client itself.
+    let mut record = lcu::uri::FOLLOWED.contains(&event.uri.as_str());
+    if synthetic {
+        *echo = Some(state.phase);
+    } else if event.uri == lcu::uri::GAMEFLOW_PHASE {
+        record &= echo.take() != Some(state.phase);
+    }
+    Effects {
+        changed,
+        ready: before != state.phase && state.phase == GameflowPhase::ReadyCheck,
+        clear: builds_expired(before, state.phase),
+        record,
+    }
+}
+
+/// Sample only while REST is the sole source of phase changes. A push
+/// cancels this future, including a GET still waiting for its response.
+async fn startup_phase<F>(
+    mut subscribed: oneshot::Receiver<()>,
+    mut read: impl FnMut() -> F,
+    delay: Duration,
+) -> (Option<oneshot::Receiver<()>>, lcu::Result<GameflowPhase>)
+where
+    F: std::future::Future<Output = lcu::Result<GameflowPhase>>,
+{
+    let sample = tokio::select! {
+        biased;
+        _ = &mut subscribed => None,
+        phase = async {
+            tokio::time::sleep(delay).await;
+            read().await
+        } => Some(phase),
+    };
+    match sample {
+        Some(phase) => (Some(subscribed), phase),
+        None => (None, Ok(retry_phase(read, RECONNECT_DELAY).await)),
+    }
+}
+
+async fn retry_phase<F>(
+    mut read: impl FnMut() -> F,
+    delay: Duration,
+) -> GameflowPhase
+where
+    F: std::future::Future<Output = lcu::Result<GameflowPhase>>,
+{
+    loop {
+        match read().await {
+            Ok(phase) => return phase,
+            Err(_) => tokio::time::sleep(delay).await,
+        }
+    }
+}
+
+/// A missed transition takes the same path as a push, including recording,
+/// the ready check and cleanup. A matching GET must not repeat those effects.
+fn phase_change(before: GameflowPhase, next: GameflowPhase) -> Option<lcu::LcuEvent> {
+    (before != next).then(|| lcu::LcuEvent {
+        uri: lcu::uri::GAMEFLOW_PHASE.into(),
+        event_type: "Update".into(),
+        data: serde_json::json!(next),
+    })
 }
 
 /// The attached client, lent to the on-demand commands until dropped.
@@ -467,11 +651,204 @@ fn replay_speed() -> f64 {
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    async fn ready_check_precedes_a_slow_handshake_and_its_echo_is_not_a_second_offer() {
+        use GameflowPhase::*;
+        let (ready, subscribed) = oneshot::channel();
+        let (sender, mut receiver) = mpsc::channel(4);
+        let mut buffered = VecDeque::new();
+        let mut accepts = 0;
+        let (initial, pending) = tokio::time::timeout(
+            Duration::from_secs(2),
+            first_phase(
+                &mut receiver, &mut buffered, subscribed,
+                std::future::ready(Ok(ReadyCheck)), || accepts += 1,
+            ),
+        ).await.unwrap();
+        let mut state = AppState { connected: true, phase: initial.unwrap(), ..AppState::default() };
+        let mut echo = initial;
+        assert_eq!(state.phase, ReadyCheck);
+        assert_eq!(accepts, 1);
+        // The first handshake hasn't succeeded. REST still sees the same offer.
+        let (pending, same) = startup_phase(
+            pending.unwrap(), || std::future::ready(Ok(ReadyCheck)), Duration::ZERO,
+        ).await;
+        assert!(phase_change(state.phase, same.unwrap()).is_none());
+        ready.send(()).unwrap();
+        let (done, phase) = startup_phase(
+            pending.unwrap(), || std::future::ready(Ok(Lobby)), Duration::ZERO,
+        ).await;
+        assert!(done.is_none());
+        let exit = phase_change(state.phase, phase.unwrap()).unwrap();
+        let effects = apply_event(&mut state, &exit, true, &mut echo);
+        assert!(effects.record && effects.changed && !effects.ready);
+        sender.send(exit).await.unwrap();
+        let push = receiver.recv().await.unwrap();
+        let repeated = apply_event(&mut state, &push, false, &mut echo);
+        assert!(!repeated.record && !repeated.changed && !repeated.ready);
+        assert_eq!(state.phase, Lobby);
+    }
+
+    #[tokio::test]
+    async fn a_match_found_during_handshake_is_followed_once() {
+        use GameflowPhase::*;
+        let (ready, subscribed) = oneshot::channel();
+        let mut state = AppState { phase: Matchmaking, ..AppState::default() };
+        let mut echo = Some(Matchmaking);
+        let (pending, phase) = startup_phase(
+            subscribed, || std::future::ready(Ok(ReadyCheck)), Duration::ZERO,
+        ).await;
+        let found = phase_change(state.phase, phase.unwrap()).unwrap();
+        let effects = apply_event(&mut state, &found, true, &mut echo);
+        assert!(effects.ready && effects.record);
+        ready.send(()).unwrap();
+        let (done, phase) = startup_phase(
+            pending.unwrap(), || std::future::ready(Ok(ReadyCheck)), Duration::ZERO,
+        ).await;
+        assert!(done.is_none());
+        assert!(phase_change(state.phase, phase.unwrap()).is_none());
+        let repeated = apply_event(&mut state, &found, false, &mut echo);
+        assert!(!repeated.ready && !repeated.record && !repeated.changed);
+    }
+
+    #[tokio::test]
+    async fn a_first_phase_push_follows_the_draft_update_that_preceded_it() {
+        use GameflowPhase::*;
+        let (sender, mut receiver) = mpsc::channel(4);
+        let mut buffered = VecDeque::new();
+        sender.send(lcu::LcuEvent {
+            uri: lcu::uri::CHAMP_SELECT_SESSION.into(),
+            event_type: "Update".into(),
+            data: serde_json::json!({ "localPlayerCellId": 1 }),
+        }).await.unwrap();
+        sender.send(phase_change(ChampSelect, InProgress).unwrap()).await.unwrap();
+        let (initial, pending) = first_phase(
+            &mut receiver, &mut buffered, oneshot::channel().1,
+            std::future::ready(Ok(InProgress)), || {},
+        ).await;
+        assert_eq!(initial, Some(InProgress));
+        assert!(pending.is_none());
+        let mut state = AppState::default();
+        assert!(state.apply(&buffered.pop_front().unwrap()));
+        assert!(state.draft.is_some());
+        assert!(state.apply(&buffered.pop_front().unwrap()));
+        assert_eq!(state.phase, InProgress);
+        assert!(state.draft.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_quiet_socket_recovers_from_a_failed_phase_read() {
+        let mut replies = [
+            Err(lcu::Error::Transport("transient".into())),
+            Ok(GameflowPhase::InProgress),
+        ].into_iter();
+        let phase = retry_phase(
+            || std::future::ready(replies.next().unwrap()),
+            Duration::ZERO,
+        ).await;
+        assert_eq!(phase, GameflowPhase::InProgress);
+    }
+
+    #[test]
+    fn a_phase_read_and_its_echo_have_one_set_of_effects_in_either_order() {
+        use GameflowPhase::*;
+        for get_first in [true, false] {
+            let mut state = AppState { phase: Matchmaking, ..AppState::default() };
+            let mut echo = Option::None;
+            let mut counts = (0, 0, 0);
+            for next in [ReadyCheck, InProgress, Lobby] {
+                let push = phase_change(state.phase, next).unwrap();
+                for synthetic in [get_first, !get_first] {
+                    if synthetic && phase_change(state.phase, next).is_none() {
+                        continue;
+                    }
+                    let effects = apply_event(&mut state, &push, synthetic, &mut echo);
+                    counts.0 += effects.record as usize;
+                    counts.1 += effects.ready as usize;
+                    counts.2 += effects.clear as usize;
+                }
+            }
+            assert_eq!(counts, (3, 1, 1));
+            let repeat = phase_change(InProgress, Lobby).unwrap();
+            assert!(apply_event(&mut state, &repeat, false, &mut echo).record);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_game_read_before_mastery_is_cleared_once_even_if_stats_are_skipped() {
+        use GameflowPhase::*;
+        let (sender, mut receiver) = mpsc::channel(4);
+        let mut buffered = VecDeque::new();
+        let (initial, subscription) = first_phase(
+            &mut receiver, &mut buffered, oneshot::channel().1, std::future::ready(Ok(InProgress)), || {},
+        ).await;
+        assert!(subscription.is_some());
+        let mut state = AppState { phase: initial.unwrap(), ..AppState::default() };
+        let mut echo = initial;
+        // While the other GETs are running, the client goes straight to the lobby.
+        let event = phase_change(InProgress, Lobby).unwrap();
+        sender.send(event.clone()).await.unwrap();
+        sender.send(event).await.unwrap();
+        let first = receiver.recv().await.unwrap();
+        let second = receiver.recv().await.unwrap();
+        assert!(apply_event(&mut state, &first, false, &mut echo).clear);
+        assert!(!apply_event(&mut state, &second, false, &mut echo).clear);
+        assert_eq!(state.phase, Lobby);
+    }
+
+    #[tokio::test]
+    async fn the_initial_read_keeps_a_round_trip_through_ready_check() {
+        use GameflowPhase::*;
+        let (sender, mut receiver) = mpsc::channel(4);
+        let mut buffered = VecDeque::new();
+        let mut unrelated = phase_change(Lobby, Matchmaking).unwrap();
+        unrelated.uri = lcu::uri::LOBBY.into();
+        sender.send(unrelated).await.unwrap();
+        for next in [Matchmaking, ReadyCheck, Matchmaking] {
+            sender.send(phase_change(Lobby, next).unwrap()).await.unwrap();
+        }
+        let (initial, subscription) = first_phase(
+            &mut receiver, &mut buffered, oneshot::channel().1, std::future::ready(Ok(Matchmaking)), || {},
+        ).await;
+        assert_eq!(initial, Some(Matchmaking));
+        assert!(subscription.is_none());
+        let mut state = AppState::default();
+        let mut echo = Option::None;
+        let lobby = buffered.pop_front().unwrap();
+        assert_eq!(lobby.uri, lcu::uri::LOBBY);
+        apply_event(&mut state, &lobby, false, &mut echo);
+        let first = buffered.pop_front().unwrap();
+        assert!(apply_event(&mut state, &first, false, &mut echo).changed);
+        assert_eq!(state.phase, Matchmaking);
+        for next in [ReadyCheck, Matchmaking] {
+            let event = receiver.recv().await.unwrap();
+            let effects = apply_event(&mut state, &event, false, &mut echo);
+            assert!(effects.record && effects.changed);
+            assert_eq!(effects.ready, next == ReadyCheck);
+            assert_eq!(state.phase, next);
+        }
+    }
+
+    #[test]
+    fn reconciliation_enters_and_leaves_once_even_if_the_push_follows() {
+        use GameflowPhase::*;
+        let mut state = AppState { connected: true, ..AppState::default() };
+        for phase in [ReadyCheck, ChampSelect, InProgress, EndOfGame] {
+            let event = phase_change(state.phase, phase).unwrap();
+            assert!(state.apply(&event));
+            assert_eq!(in_game(&state), phase == InProgress);
+            assert!(phase_change(state.phase, phase).is_none());
+            assert!(!state.apply(&event));
+        }
+    }
+
     #[test]
     fn the_item_sets_go_when_their_game_ends_or_the_draft_leaves_without_one() {
         use GameflowPhase::*;
         assert!(builds_expired(InProgress, WaitingForStats));
         assert!(builds_expired(InProgress, EndOfGame));
+        assert!(builds_expired(InProgress, Lobby));
+        assert!(builds_expired(InProgress, Reconnect));
         assert!(builds_expired(ChampSelect, Lobby));
         assert!(builds_expired(ChampSelect, Matchmaking));
         assert!(!builds_expired(ChampSelect, InProgress));

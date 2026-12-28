@@ -472,6 +472,16 @@ impl OverlaySettings {
         self.panel(panel).enabled && (inputs.preview || (self.enabled && inputs.game_running))
     }
 
+    /// Hiding by shortcut still needs the keyboard to bring the panels back.
+    pub fn needs_watch(&self, running: bool, preview: bool) -> bool {
+        let inputs = OverlayInputs {
+            game_running: running,
+            preview,
+            ..OverlayInputs::default()
+        };
+        OverlayPanel::ALL.iter().any(|&panel| self.needs_window(panel, &inputs))
+    }
+
     /// The panel `panel` sits under while it has no place of its own: the
     /// tips, under the objectives' panel when that one is on — where League
     /// prints its announcements, by the timers most tips count down to —,
@@ -818,6 +828,21 @@ mod tests {
         };
         assert!(settings.needs_window(NextItem, &preview));
         assert!(!settings.needs_window(Stats, &preview));
+    }
+
+    #[test]
+    fn watch_only_while_some_panel_can_have_a_window() {
+        let mut settings = OverlaySettings::default();
+        assert!(!settings.needs_watch(false, false));
+        assert!(settings.needs_watch(true, false));
+        settings.enabled = false;
+        assert!(!settings.needs_watch(true, false));
+        assert!(settings.needs_watch(false, true));
+        for panel in OverlayPanel::ALL {
+            settings.panel_mut(panel).enabled = false;
+        }
+        settings.enabled = true;
+        assert!(!settings.needs_watch(true, true));
     }
 
     #[test]

@@ -39,6 +39,36 @@ struct File {
     phones: Vec<Phone>,
 }
 
+impl File {
+    /// A bad phone or setting must not erase the desktop key or the other
+    /// phones. Leave the original bytes alone until the next actual change.
+    fn read(bytes: &[u8]) -> Option<Self> {
+        if let Ok(file) = serde_json::from_slice::<Self>(bytes) {
+            return Some(file);
+        }
+        // Keep duplicate or ambiguous keys a hard error even during recovery.
+        #[derive(Deserialize)]
+        struct Recoverable {
+            secret: String,
+            #[serde(default)]
+            enabled: serde_json::Value,
+            #[serde(default)]
+            phones: serde_json::Value,
+        }
+        let value: Recoverable = serde_json::from_slice(bytes).ok()?;
+        let phones = value.phones.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|phone| serde_json::from_value(phone.clone()).ok())
+            .collect();
+        Some(Self {
+            enabled: value.enabled.as_bool().unwrap_or(false),
+            secret: Some(value.secret),
+            phones,
+        })
+    }
+}
+
 pub struct Store {
     /// `None` when the app has no config folder: the link then works for the
     /// session, its key and phones kept in memory only.
@@ -57,13 +87,23 @@ pub fn now() -> u64 {
 
 impl Store {
     pub fn load(dir: Option<&Path>) -> Self {
-        let path = dir.map(|dir| dir.join(FILE));
-        let mut file: File = path
-            .as_ref()
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
-        let keys = match file.secret.as_deref().and_then(|s| unb64::<32>(s).ok()) {
+        let mut path = dir.map(|dir| dir.join(FILE));
+        let mut file: File = match path.as_ref().map(std::fs::read) {
+            Some(Ok(bytes)) => File::read(&bytes).unwrap_or_else(|| {
+                tracing::warn!("could not decode the phone link, preserving the original file");
+                path = None;
+                File::default()
+            }),
+            Some(Err(error)) if error.kind() != std::io::ErrorKind::NotFound => {
+                // An unreadable file may still contain a valid identity.
+                tracing::warn!(%error, "could not read the phone link");
+                path = None;
+                File::default()
+            }
+            _ => File::default(),
+        };
+        let saved = file.secret.as_deref().and_then(|s| unb64::<32>(s).ok());
+        let keys = match saved {
             Some(secret) => KeyPair::from_secret(secret),
             None => {
                 let keys = KeyPair::generate();
@@ -79,7 +119,9 @@ impl Store {
             keys,
             tokens: Vec::new(),
         };
-        store.save();
+        if saved.is_none() {
+            store.save();
+        }
         store
     }
 
@@ -99,6 +141,9 @@ impl Store {
     }
 
     pub fn set_enabled(&mut self, enabled: bool) {
+        if self.file.enabled == enabled {
+            return;
+        }
         self.file.enabled = enabled;
         self.save();
     }
@@ -129,8 +174,11 @@ impl Store {
 
     pub fn touch(&mut self, phone_id: &str) {
         if let Some(phone) = self.file.phones.iter_mut().find(|p| p.phone_id == phone_id) {
-            phone.last_seen_at = now();
-            self.save();
+            let seen = now();
+            if phone.last_seen_at != seen {
+                phone.last_seen_at = seen;
+                self.save();
+            }
         }
     }
 
@@ -205,6 +253,71 @@ mod tests {
             phone_link::crypto::b64(&phone_link::crypto::random::<8>())
         ));
         (Store::load(Some(&dir)), dir)
+    }
+
+    #[test]
+    fn loading_and_reapplying_the_same_settings_leave_the_file_alone() {
+        let (_, dir) = store();
+        let path = dir.join(FILE);
+        // Whitespace survives a read, but not a rewrite.
+        let kept = format!("{}\n", std::fs::read_to_string(&path).unwrap());
+        std::fs::write(&path, &kept).unwrap();
+        let mut again = Store::load(Some(&dir));
+        again.set_enabled(false);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), kept);
+        again.set_enabled(true);
+        assert!(Store::load(Some(&dir)).enabled());
+        std::fs::write(&path, r#"{"secret":"broken"}"#).unwrap();
+        let repaired = Store::load(Some(&dir));
+        assert_eq!(repaired.keys().public(), Store::load(Some(&dir)).keys().public());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_bad_phone_does_not_rotate_the_key_or_forget_a_good_phone() {
+        let (mut store, dir) = store();
+        let path = dir.join(FILE);
+        store.pair(PairedPhone {
+            phone_id: "p".repeat(22),
+            key: [5; 32],
+            name: "Pixel".into(),
+            platform: "android".into(),
+        });
+        let mut value = serde_json::to_value(&store.file).unwrap();
+        let mut damaged = value["phones"][0].clone();
+        damaged["phoneId"] = "other".into();
+        damaged.as_object_mut().unwrap().remove("lastSeenAt");
+        value["phones"].as_array_mut().unwrap().push(damaged);
+        let original = serde_json::to_vec(&value).unwrap();
+        std::fs::write(&path, &original).unwrap();
+        let mut recovered = Store::load(Some(&dir));
+        assert_eq!(recovered.keys().public(), store.keys().public());
+        assert_eq!(recovered.phone_key(&"p".repeat(22)), Some([5; 32]));
+        assert_eq!(std::fs::read(&path).unwrap(), original);
+        recovered.set_enabled(true);
+        let again = Store::load(Some(&dir));
+        assert_eq!(again.keys().public(), store.keys().public());
+        assert_eq!(again.phone_key(&"p".repeat(22)), Some([5; 32]));
+        let ambiguous = format!(r#"{{"secret":"{}","secret":"broken"}}"#, b64(&store.keys().secret_bytes()));
+        std::fs::write(&path, &ambiguous).unwrap();
+        Store::load(Some(&dir)).set_enabled(true);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), ambiguous);
+        std::fs::write(&path, b"{").unwrap();
+        Store::load(Some(&dir)).set_enabled(true);
+        assert_eq!(std::fs::read(&path).unwrap().as_slice(), b"{");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_failed_read_does_not_replace_the_stored_identity() {
+        let (_, dir) = store();
+        let path = dir.join(FILE);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::create_dir(&path).unwrap();
+        let store = Store::load(Some(&dir));
+        assert!(store.path.is_none());
+        assert!(path.is_dir());
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

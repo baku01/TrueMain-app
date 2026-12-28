@@ -35,9 +35,8 @@ const FRONTMOST_EVERY: u32 = 8;
 /// (~2 s): listing every window on screen is the costly part, and the game's
 /// window rarely moves.
 const LOCATE_EVERY: u32 = 8;
-/// With no game running and no preview open there is nothing to follow: the
-/// watch only looks, this often, whether that changed.
-const IDLE_EVERY: Duration = Duration::from_millis(500);
+/// Rebuild wakes a parked watcher even if it hasn't reached park yet.
+static WATCHER: std::sync::OnceLock<std::thread::Thread> = std::sync::OnceLock::new();
 
 /// One of the overlay's windows: a panel's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -90,7 +89,10 @@ static REBUILDING: Mutex<()> = Mutex::new(());
 
 pub fn setup(app: &AppHandle) {
     let watcher = app.clone();
-    std::thread::spawn(move || watch(&watcher));
+    std::thread::spawn(move || {
+        let _ = WATCHER.set(std::thread::current());
+        watch(&watcher);
+    });
 }
 
 /// Build the windows the panels now need and destroy the others
@@ -100,6 +102,9 @@ pub fn setup(app: &AppHandle) {
 /// Off the main thread: on Windows a webview built inside a command's
 /// handler deadlocks (wry#583), and the settings arrive through commands.
 pub fn rebuild(app: &AppHandle) {
+    if let Some(watcher) = WATCHER.get() {
+        watcher.unpark();
+    }
     let handle = app.clone();
     std::thread::spawn(move || {
         let _rebuilding = REBUILDING.lock_or_recover();
@@ -419,8 +424,7 @@ fn dragged(app: &AppHandle, which: OverlayPanel, position: tauri::PhysicalPositi
     apply(app);
 }
 
-/// Follows the frontmost app and the keys while a game runs or the preview is
-/// open; otherwise idles, looking twice a second whether one started.
+/// Follow the frontmost app and keys only while a panel can have a window.
 fn watch(app: &AppHandle) {
     let mut held = false;
     let mut tick: u32 = 0;
@@ -428,8 +432,10 @@ fn watch(app: &AppHandle) {
     let mut active = false;
     loop {
         let overlay = app.state::<SharedOverlay>().inner().clone();
-        let now_active =
-            overlay.game_running.load(Ordering::SeqCst) || overlay.preview.load(Ordering::SeqCst);
+        let now_active = overlay.settings().needs_watch(
+            overlay.game_running.load(Ordering::SeqCst),
+            overlay.preview.load(Ordering::SeqCst),
+        );
         if !now_active {
             if active {
                 // Just went idle: nothing is in front any more, and no key is held.
@@ -439,7 +445,7 @@ fn watch(app: &AppHandle) {
                 apply(app);
             }
             active = false;
-            std::thread::sleep(IDLE_EVERY);
+            std::thread::park();
             continue;
         }
         if !active {
@@ -486,6 +492,6 @@ fn watch(app: &AppHandle) {
         if overlay.read_keys(&keys) {
             apply(app);
         }
-        std::thread::sleep(KEYS_EVERY);
+        std::thread::park_timeout(KEYS_EVERY);
     }
 }

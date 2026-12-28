@@ -1,6 +1,6 @@
 import type { PickSubject } from '~/composables/useJevPick'
 import type { JevQuestion } from '~/utils/jev'
-import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { computed, effectScope, nextTick, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { answerMemory } from '~/utils/jev-answers'
 import { judgeable, pickBoardKey } from '~/utils/jev-read-pick'
@@ -12,8 +12,9 @@ const jevMock = vi.hoisted(() => ({
     usage: null,
     dropped: [],
   })),
-  jevKeyStatus: vi.fn(async () => ({ set: true, hint: '1234' })),
-  JEV_MODEL: 'jev-test', jevModel: () => 'jev-test', LOCAL_MODEL: 'openjev-local', LOCAL_BATCH: 24, jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set,
+  jevProvider: { value: 'typesafe' },
+  jevKeyStatus: vi.fn(async () => ({ set: true, hint: '1234', provider: 'typesafe' })),
+  JEV_MODEL: 'jev-test', jevModel: vi.fn(() => 'jev-test'), LOCAL_MODEL: 'openjev-local', LOCAL_BATCH: 24, jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set,
 }))
 vi.mock('~/utils/jev', () => jevMock)
 /** The champions whose English kit did not come in. */
@@ -116,6 +117,27 @@ describe('the pick\'s board', () => {
 })
 
 describe('useJevPick', () => {
+  it('does not send a paid request when a local click outlives its page and provider', async () => {
+    const { useJevPick } = await import('~/composables/useJevPick')
+    const scope = effectScope()
+    const pick = scope.run(() => useJevPick(ref(pickOn())))!
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    jevMock.jevModel.mockReturnValue('openjev-local')
+    jevMock.jevProvider.value = 'local'
+    jevMock.jevKeyStatus.mockReturnValueOnce(pending.then(() => ({ set: true, hint: '1234', provider: 'typesafe' })))
+    const click = pick.ask()
+    scope.stop()
+    jevMock.jevModel.mockReturnValue('jev-test')
+    jevMock.jevProvider.value = 'typesafe'
+    release()
+    await click
+    expect(jevMock.jevKeyStatus).toHaveBeenCalledTimes(1)
+    expect(jevMock.askJev).not.toHaveBeenCalled()
+    expect(pick.status.value).toBe('error')
+    expect(pick.failure.value).toMatchObject({ kind: 'other', message: '', retryable: true })
+  })
+
   it('does not ask, nor say Jev ordered anything, on a first pick', async () => {
     const { useJevPick } = await import('~/composables/useJevPick')
     const pick = useJevPick(ref(pickOn({ opponentId: null, enemies: [] })))

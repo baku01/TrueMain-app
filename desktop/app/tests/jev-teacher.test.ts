@@ -15,11 +15,12 @@ const options: BuildOptions = {
   ],
   followUps: () => [],
 }
+const call = { generation: 2, signal: new AbortController().signal }
 const build = () => teacherBuild(103, {
   position: 'MIDDLE',
   allies: [{ championId: 103, position: 'MIDDLE' }, { championId: 64, position: 'JUNGLE' }],
   enemies: [{ championId: 61, position: 'MIDDLE' }],
-}, options, names, () => false)
+}, options, names, () => false, call)
 
 describe('Teacher builds', () => {
   it('pads teams, reuses the selected purchase and ignores output outside the source pool', async () => {
@@ -28,6 +29,7 @@ describe('Teacher builds', () => {
     const first = result.ranked.find(entry => entry.slot.kind === 'item')!
     expect(first.teacherRanks?.[first.pick.key]).toBe(1)
     expect(invoke).toHaveBeenNthCalledWith(1, 'jev_teacher_rank', {
+      generation: 2, requestId: expect.any(String),
       champions: [103, 64, 0, 0, 0, 61, 0, 0, 0, 0],
       roles: ['MIDDLE', 'JUNGLE', '', '', '', 'MIDDLE', '', '', '', ''],
       items: [], runes: [], slot: 1, candidates: [6655, 3118],
@@ -45,7 +47,7 @@ describe('Teacher builds', () => {
   it('never takes a purchase that wins credibly less than the most played', async () => {
     invoke.mockReset().mockResolvedValue([3118])
     const cores = [{ games: 30_000, itemIds: [6655, 3089], pickRate: 0.6, winRate: 0.53 }, { games: 20_000, itemIds: [3118, 3089], pickRate: 0.4, winRate: 0.47 }]
-    const result = await teacherBuild(103, { position: 'MIDDLE', allies: [], enemies: [] }, { ...options, games: 50_000, cores }, names, () => false)
+    const result = await teacherBuild(103, { position: 'MIDDLE', allies: [], enemies: [] }, { ...options, games: 50_000, cores }, names, () => false, call)
     const first = result.ranked.find(entry => entry.slot.kind === 'item')!
     expect(first.teacherRanks?.[first.slot.options.find(option => option.itemIds[0] === 3118)!.key]).toBe(1)
     expect(first.pick.itemIds).toEqual([6655])

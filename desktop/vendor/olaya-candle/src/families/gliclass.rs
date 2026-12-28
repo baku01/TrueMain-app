@@ -634,6 +634,43 @@ const BATCH_TOKEN_BUDGET: usize = 4_096;
 /// The pause between two passes on a GPU: the window server draws in it.
 const GPU_BREATHER: std::time::Duration = std::time::Duration::from_millis(4);
 
+// TrueMain: the synchronous engine calls into this family on the asking
+// thread. Keep cancellation scoped to that call, including on unwind.
+thread_local! {
+    static STOP: std::cell::RefCell<Option<Arc<dyn Fn() -> bool + Send + Sync>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+pub fn with_stop_check<T>(
+    stop: Arc<dyn Fn() -> bool + Send + Sync>,
+    run: impl FnOnce() -> T,
+) -> T {
+    struct Reset(Option<Arc<dyn Fn() -> bool + Send + Sync>>);
+    impl Drop for Reset {
+        fn drop(&mut self) {
+            STOP.replace(self.0.take());
+        }
+    }
+    let _reset = Reset(STOP.replace(Some(stop)));
+    run()
+}
+
+fn check_running() -> Result<(), ModelError> {
+    if STOP.with(|slot| slot.borrow().as_ref().is_some_and(|stop| stop())) {
+        return Err(ModelError::config("local Jev ask cancelled"));
+    }
+    Ok(())
+}
+
+/// Check the request lazily, just before each padded group is prepared.
+pub fn checked_groups(
+    lengths: &[usize],
+) -> impl Iterator<Item = Result<std::ops::Range<usize>, ModelError>> {
+    groups(lengths, BATCH_TOKEN_BUDGET)
+        .into_iter()
+        .map(|range| check_running().map(|()| range))
+}
+
 impl GliclassFamily {
     fn predict_rows(&self, rows: &[GliclassRow]) -> Result<Vec<(Vec<f32>, usize)>, ModelError> {
         if rows.is_empty() {
@@ -641,7 +678,8 @@ impl GliclassFamily {
         }
         let lengths = rows.iter().map(|row| row.ids.len()).collect::<Vec<_>>();
         let mut out = vec![(Vec::new(), 0usize); rows.len()];
-        for range in groups(&lengths, BATCH_TOKEN_BUDGET) {
+        for range in checked_groups(&lengths) {
+            let range = range?;
             let batch = &rows[range.clone()];
             let width = batch
                 .iter()
@@ -658,6 +696,7 @@ impl GliclassFamily {
             }
             let ids = Tensor::from_vec(ids, (batch.len(), width), &self.device)?;
             let mask = Tensor::from_vec(mask, (batch.len(), width), &self.device)?;
+            check_running()?;
             let hidden = self.encoder.forward(&ids, &mask)?.to_dtype(DType::F32)?;
             for (offset, row) in batch.iter().enumerate() {
                 let length = row.ids.len();
@@ -720,6 +759,7 @@ impl Family for GliclassFamily {
         let mut input_tokens = 0u64;
         let mut rows = Vec::with_capacity(questions.len());
         for (qid, question) in questions.iter() {
+            check_running()?;
             let row = self
                 .layout
                 .encode(&state_text, qid, question, self.tokenizer.as_ref())?;
@@ -890,6 +930,7 @@ impl FamilyFactory for Factory {
     }
 
     fn load(&self, ctx: &LoadContext<'_>) -> Result<Arc<dyn Family>, ModelError> {
+        check_running()?;
         if !matches!(
             ctx.manifest.arch.as_str(),
             "deberta-v3" | "deberta-v2" | "modernbert"
@@ -920,9 +961,11 @@ impl FamilyFactory for Factory {
             .file(FileRole::Weights)
             .ok_or_else(|| ModelError::config("gliclass manifest has no weights file"))?;
         let weights_path = ctx.dir.join(&weights.path);
+        check_running()?;
         let mut tensors: HashMap<String, Tensor> =
             candle_core::safetensors::load(&weights_path, ctx.device)?;
         for tensor in tensors.values_mut() {
+            check_running()?;
             if tensor.dtype() != DType::F32 {
                 *tensor = tensor.to_dtype(DType::F32)?;
             }
@@ -1046,6 +1089,19 @@ impl FamilyFactory for Factory {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_stop_check_lasts_only_for_its_own_call() {
+        let stopped = std::sync::atomic::AtomicBool::new(false);
+        let stopped = Arc::new(stopped);
+        let flag = stopped.clone();
+        with_stop_check(Arc::new(move || flag.load(std::sync::atomic::Ordering::Relaxed)), || {
+            assert!(check_running().is_ok());
+            stopped.store(true, std::sync::atomic::Ordering::Relaxed);
+            assert!(check_running().is_err());
+        });
+        assert!(check_running().is_ok());
+    }
 
     fn question(value: Value) -> Question {
         serde_json::from_value(value).expect("question")

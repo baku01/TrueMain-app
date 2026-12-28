@@ -19,8 +19,9 @@ pub mod teacher;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use olaya::candle_core::Device;
 use olaya::{BuiltinFamilies, Engine, HubConfig, Questions, RepoManifest, RuntimeError, SystemOneRequest};
@@ -62,6 +63,27 @@ pub fn manifest() -> RepoManifest {
 /// What the download weighs, every file together.
 pub fn total_bytes() -> u64 {
     manifest().files.iter().filter_map(|file| file.size).sum()
+}
+
+/// Settings can inspect a download without ever selecting a device.
+pub fn inventory(root: &Path, leftovers: bool) -> (bool, u64) {
+    let dir = root.join("models").join(MODEL);
+    let installed = manifest().files.iter().all(|file| {
+        std::fs::metadata(dir.join(&file.path))
+            .map(|meta| meta.is_file() && Some(meta.len()) == file.size)
+            .unwrap_or(false)
+    });
+    let spare = if leftovers && !installed { bytes_under(root) } else { 0 };
+    (installed, spare)
+}
+
+/// Removing a cold installation needs no device or reader.
+pub fn remove_files(root: &Path) -> Result<(), LocalError> {
+    match std::fs::remove_dir_all(root) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(LocalError::Runtime(error.to_string())),
+    }
 }
 
 fn hub_config(root: &Path) -> HubConfig {
@@ -169,6 +191,45 @@ fn open_reader(root: &Path, device: Device) -> Result<Reader, LocalError> {
     Ok(Reader { engine, gpu })
 }
 
+/// Each batch has its own deadline, including time spent waiting for the reader.
+#[derive(Clone)]
+pub struct Ticket {
+    deadline: Instant,
+    cancelled: Arc<AtomicBool>,
+}
+
+impl Ticket {
+    pub fn new(timeout: Duration) -> Self {
+        Self { deadline: Instant::now() + timeout, cancelled: Arc::default() }
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    pub fn expired(&self) -> bool {
+        Instant::now() >= self.deadline
+    }
+
+    pub fn remaining(&self) -> Duration {
+        self.deadline.saturating_duration_since(Instant::now())
+    }
+
+    pub fn stopped(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst) || self.expired()
+    }
+
+    pub fn check(&self) -> Result<(), LocalError> {
+        if self.expired() {
+            return Err(LocalError::Runtime("local Jev timed out".into()));
+        }
+        if self.stopped() {
+            return Err(LocalError::Cancelled);
+        }
+        Ok(())
+    }
+}
+
 pub struct LocalJev {
     root: PathBuf,
     /// Behind a lock, so one ask reads at a time: the page sends its batches
@@ -176,10 +237,6 @@ pub struct LocalJev {
     /// launch would each load the ~600 MB weights, then share the device. One
     /// after the other they finish no later, in a fraction of the memory.
     reader: Mutex<Reader>,
-    /// Asks numbered as they come (`ticket`); those at or under `cancelled`
-    /// are dropped when their turn comes (`cancel`).
-    issued: AtomicU64,
-    cancelled: AtomicU64,
 }
 
 impl LocalJev {
@@ -201,8 +258,6 @@ impl LocalJev {
         Ok(Self {
             root,
             reader: Mutex::new(reader),
-            issued: AtomicU64::new(0),
-            cancelled: AtomicU64::new(0),
         })
     }
 
@@ -227,12 +282,7 @@ impl LocalJev {
     /// Whether every file is in place at its expected size; their SHA-256 is
     /// checked once, before the first read (`verify`).
     pub fn installed(&self) -> bool {
-        let dir = self.model_dir();
-        manifest().files.iter().all(|file| {
-            std::fs::metadata(dir.join(&file.path))
-                .map(|meta| meta.is_file() && Some(meta.len()) == file.size)
-                .unwrap_or(false)
-        })
+        inventory(&self.root, false).0
     }
 
     /// Bytes on disk so far while a download runs, at most `total_bytes`: the
@@ -313,11 +363,7 @@ impl LocalJev {
     /// Unload the model and delete everything downloaded, a cut-short download included.
     pub fn remove(&self) -> Result<(), LocalError> {
         self.reader().engine.unload(MODEL);
-        match std::fs::remove_dir_all(&self.root) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(LocalError::Runtime(error.to_string())),
-        }
+        remove_files(&self.root)
     }
 
     /// Free the loaded weights (~600 MB); the next ask loads them again.
@@ -325,22 +371,24 @@ impl LocalJev {
         self.reader().engine.unload(MODEL);
     }
 
-    /// A number for an ask about to queue (`answer`), so `cancel` can drop it.
-    pub fn ticket(&self) -> u64 {
-        self.issued.fetch_add(1, Ordering::SeqCst) + 1
-    }
-
-    /// Drop every ask queued so far when its turn comes; the one reading
-    /// finishes (a forward pass cannot be stopped halfway).
-    pub fn cancel(&self) {
-        self.cancelled.store(self.issued.load(Ordering::SeqCst), Ordering::SeqCst);
+    pub fn ticket(&self) -> Ticket {
+        Ticket::new(Duration::from_secs(120))
     }
 
     /// One System One request answered here (blocking: run it off the async
     /// runtime), the reply's `model` set to `model` — the name the page keeps
     /// its reads under. `ticket` from `ticket`, taken before it queued. When
     /// the GPU fails to read, the engine moves to the CPU and reads again.
-    pub fn answer(&self, body: &serde_json::Value, model: &str, ticket: u64) -> Result<serde_json::Value, LocalError> {
+    pub fn answer(&self, body: &serde_json::Value, model: &str, ticket: Ticket) -> Result<serde_json::Value, LocalError> {
+        ticket.check()?;
+        let stop = ticket.clone();
+        olaya::olaya_candle::families::gliclass::with_stop_check(
+            Arc::new(move || stop.stopped()),
+            || self.read(body, model, &ticket),
+        )
+    }
+
+    fn read(&self, body: &serde_json::Value, model: &str, ticket: &Ticket) -> Result<serde_json::Value, LocalError> {
         let request: SystemOneRequest = serde_json::from_value(body.clone())
             .map_err(|error| LocalError::Invalid(error.to_string()))?;
         if !self.installed() {
@@ -348,15 +396,19 @@ impl LocalJev {
         }
         let questions = Questions::from(request.questions);
         let mut reader = self.reader();
-        if ticket <= self.cancelled.load(Ordering::SeqCst) {
-            return Err(LocalError::Cancelled);
-        }
+        ticket.check()?;
         self.verify()?;
+        ticket.check()?;
         let mut asked = reader.engine.ask(MODEL, &request.state, &questions).map_err(local_error);
+        ticket.check()?;
         if reader.gpu && matches!(asked, Err(LocalError::Runtime(_))) {
             reader.engine.unload(MODEL);
-            *reader = open_reader(&self.root, Device::Cpu)?;
+            ticket.check()?;
+            let cpu = open_reader(&self.root, Device::Cpu)?;
+            ticket.check()?;
+            *reader = cpu;
             asked = reader.engine.ask(MODEL, &request.state, &questions).map_err(local_error);
+            ticket.check()?;
         }
         let response = asked?;
         let mut reply = serde_json::to_value(&response).map_err(|error| LocalError::Runtime(error.to_string()))?;
@@ -374,6 +426,38 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("jev-local-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
+    }
+
+    #[test]
+    fn cancelling_after_the_first_group_stops_the_next_pass() {
+        use olaya::olaya_candle::families::gliclass::{checked_groups, with_stop_check};
+
+        let ticket = Ticket::new(Duration::from_secs(120));
+        let stop = ticket.clone();
+        let mut passes = 0;
+        let result = with_stop_check(Arc::new(move || stop.stopped()), || {
+            checked_groups(&[1024; 5]).try_for_each(|range| {
+                let range = range?;
+                passes += 1;
+                assert_eq!(range, 0..4);
+                ticket.cancel();
+                Ok::<_, olaya::olaya_candle::ModelError>(())
+            })
+        });
+        assert!(result.is_err());
+        assert_eq!(passes, 1);
+        assert!(checked_groups(&[1024; 5]).all(|group| group.is_ok()));
+    }
+
+    #[test]
+    fn cancellation_is_per_batch_and_a_queue_timeout_precedes_any_read() {
+        let local = LocalJev::on_cpu(scratch("tickets")).unwrap();
+        let first = local.ticket();
+        let other = local.ticket();
+        first.clone().cancel();
+        assert_eq!(local.answer(&json!({}), "m", first), Err(LocalError::Cancelled));
+        assert!(other.check().is_ok());
+        assert!(Ticket::new(Duration::ZERO).check().is_err());
     }
 
     #[test]

@@ -4,12 +4,14 @@
 //! key; the model, ~610 MB, in its data folder, downloaded only on the
 //! player's click in Settings.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use jev_local::{LocalError, LocalJev};
+use crate::sync::MutexExt;
+use jev_local::{LocalError, LocalJev, Ticket};
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager};
 
@@ -39,12 +41,19 @@ fn provider_path(identifier: &str) -> Option<PathBuf> {
     dirs::config_dir().map(|dir| dir.join(identifier).join(PROVIDER_FILE))
 }
 
-/// The saved choice; TypeSafe when none is saved or the file does not read back.
-pub fn read_provider(identifier: &str) -> Provider {
-    provider_path(identifier)
-        .and_then(|path| std::fs::read(path).ok())
-        .and_then(|bytes| serde_json::from_slice::<Provider>(&bytes).ok())
-        .unwrap_or_default()
+/// Only installations with no saved choice use the original TypeSafe setting.
+/// A damaged or unreadable choice might be Local, so never infer consent.
+pub fn read_provider(identifier: &str) -> Result<Provider, String> {
+    let path = provider_path(identifier).ok_or("no config folder to read the Jev choice from")?;
+    provider_from(std::fs::read(path))
+}
+
+fn provider_from(file: std::io::Result<Vec<u8>>) -> Result<Provider, String> {
+    match file {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| error.to_string()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Provider::default()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 pub fn write_provider(identifier: &str, provider: &Provider) -> Result<(), String> {
@@ -59,16 +68,50 @@ pub fn write_provider(identifier: &str, provider: &Provider) -> Result<(), Strin
 pub struct LocalState {
     engine: OnceLock<Result<Arc<LocalJev>, String>>,
     downloading: AtomicBool,
+    jobs: Mutex<Jobs>,
+    pub queue: Arc<tokio::sync::Mutex<()>>,
+}
+
+#[derive(Default)]
+struct Jobs {
+    generation: u64,
+    tickets: HashMap<String, Ticket>,
+}
+
+fn model_root(identifier: &str) -> Result<PathBuf, String> {
+    Ok(dirs::data_local_dir()
+        .ok_or("no data folder to keep the local Jev model in")?
+        .join(identifier)
+        .join("jev-local"))
 }
 
 impl LocalState {
+    // A cancel can arrive before its async command starts. Keep that ticket
+    // through its deadline, never a watermark that could cancel a newer ask.
+    pub fn ticket(&self, id: String, generation: u64) -> Result<Ticket, String> {
+        let mut jobs = self.jobs.lock_or_recover();
+        if jobs.generation != generation {
+            return Err(LocalError::Cancelled.to_string());
+        }
+        jobs.tickets.retain(|_, ticket| !ticket.expired());
+        Ok(jobs.tickets
+            .entry(id)
+            .or_insert_with(|| Ticket::new(Duration::from_secs(120)))
+            .clone())
+    }
+
+    pub fn invalidate(&self) {
+        let mut jobs = self.jobs.lock_or_recover();
+        jobs.generation += 1;
+        for (_, ticket) in jobs.tickets.drain() {
+            ticket.cancel();
+        }
+    }
+
     pub fn engine(&self, identifier: &str) -> Result<Arc<LocalJev>, String> {
         self.engine
             .get_or_init(|| {
-                let root = dirs::data_local_dir()
-                    .ok_or("no data folder to keep the local Jev model in")?
-                    .join(identifier)
-                    .join("jev-local");
+                let root = model_root(identifier)?;
                 LocalJev::new(root).map(Arc::new).map_err(|error| error.to_string())
             })
             .clone()
@@ -88,6 +131,7 @@ impl LocalState {
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalStatus {
+    pub generation: u64,
     pub installed: bool,
     pub teacher_installed: bool,
     pub downloading: bool,
@@ -98,17 +142,18 @@ pub struct LocalStatus {
 }
 
 pub fn local_status(state: &LocalState, identifier: &str) -> LocalStatus {
-    let engine = state.engine(identifier).ok();
+    let generation = state.jobs.lock_or_recover().generation;
     let downloading = state.downloading();
+    let (installed, leftover_bytes) = model_root(identifier)
+        .map(|root| jev_local::inventory(&root, !downloading))
+        .unwrap_or_default();
     LocalStatus {
-        installed: engine.as_ref().is_some_and(|engine| engine.installed()),
+        generation,
+        installed,
         teacher_installed: crate::jev_teacher::installed(identifier),
         downloading,
         total_bytes: jev_local::total_bytes(),
-        leftover_bytes: match &engine {
-            Some(engine) if !downloading => engine.leftover_bytes(),
-            _ => 0,
-        },
+        leftover_bytes,
         model: "OpenJev Verdict 1.4 (heman10x/rlcd-modernbert-151m)",
     }
 }
@@ -120,8 +165,12 @@ struct Progress {
 }
 
 #[tauri::command]
-pub fn jev_local_status(app: tauri::AppHandle) -> LocalStatus {
-    local_status(&app.state::<LocalState>(), &app.config().identifier)
+pub async fn jev_local_status(app: tauri::AppHandle) -> Result<LocalStatus, String> {
+    tokio::task::spawn_blocking(move || {
+        local_status(&app.state::<LocalState>(), &app.config().identifier)
+    })
+    .await
+    .map_err(|error| error.to_string())
 }
 
 /// Download the model, its progress sent as `PROGRESS_EVENT`; refused while
@@ -154,12 +203,12 @@ pub async fn jev_local_download(app: tauri::AppHandle) -> Result<LocalStatus, St
     Ok(local_status(&state, &identifier))
 }
 
-/// Drop every local ask still queued: the page gave up on them (its time
-/// limit), so the model does not read on for nobody. The one reading ends.
+/// Retire only the batch the page stopped waiting for.
 #[tauri::command]
-pub fn jev_local_cancel(app: tauri::AppHandle) {
-    if let Some(engine) = app.state::<LocalState>().built() {
-        engine.cancel();
+pub fn jev_local_cancel(app: tauri::AppHandle, request_id: String, generation: u64) {
+    if let Ok(ticket) = app.state::<LocalState>().ticket(request_id, generation) {
+        ticket.cancel();
+        app.state::<crate::jev_teacher::State>().wake_download();
     }
 }
 
@@ -178,13 +227,19 @@ pub async fn jev_local_remove(app: tauri::AppHandle) -> Result<LocalStatus, Stri
     if state.downloading() {
         return Err("the local Jev model is downloading".into());
     }
+    state.invalidate();
     crate::jev_teacher::remove(&app).await?;
-    let engine = state.engine(&identifier)?;
-    tokio::task::spawn_blocking(move || engine.remove())
-        .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())?;
-    Ok(local_status(&state, &identifier))
+    tokio::task::spawn_blocking(move || {
+        let state = app.state::<LocalState>();
+        if let Some(engine) = state.built() {
+            engine.remove().map_err(|error| error.to_string())?;
+        } else {
+            jev_local::remove_files(&model_root(&identifier)?).map_err(|error| error.to_string())?;
+        }
+        Ok(local_status(&state, &identifier))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// What a local failure reads as to the page (`failureOf` in `jev-ask.ts`):
@@ -204,6 +259,29 @@ pub fn http_of(error: LocalError) -> crate::jev::JevError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_provider_read_never_selects_the_paid_api() {
+        use std::io::ErrorKind;
+        assert!(provider_from(Ok(b"{".to_vec())).is_err());
+        assert!(provider_from(Err(ErrorKind::PermissionDenied.into())).is_err());
+        assert_eq!(provider_from(Ok(br#"{"kind":"local"}"#.to_vec())).unwrap().kind, ProviderKind::Local);
+        assert_eq!(provider_from(Err(ErrorKind::NotFound.into())).unwrap(), Provider::default());
+    }
+
+    #[test]
+    fn status_and_cancellation_never_build_the_engine() {
+        let state = LocalState::default();
+        let generation = local_status(&state, "truemain-status-test").generation;
+        state.ticket("old".into(), generation).unwrap().cancel();
+        assert!(state.ticket("old".into(), generation).unwrap().stopped());
+        let next = state.ticket("new".into(), generation).unwrap();
+        assert!(!next.stopped());
+        state.invalidate();
+        assert!(next.stopped());
+        assert!(state.ticket("late".into(), generation).is_err());
+        assert!(state.built().is_none());
+    }
 
     #[test]
     fn the_choice_round_trips_in_the_pages_spelling() {

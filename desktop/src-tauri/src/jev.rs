@@ -77,36 +77,51 @@ fn status_of(key: Option<&str>, provider: &Provider, local: jev_local::LocalStat
     }
 }
 
-fn current_status(app: &tauri::AppHandle) -> KeyStatus {
+fn current_status(app: &tauri::AppHandle) -> Result<KeyStatus, String> {
     let identifier = &app.config().identifier;
-    status_of(
+    Ok(status_of(
         read_key(identifier).as_deref(),
-        &jev_local::read_provider(identifier),
+        &jev_local::read_provider(identifier)?,
         jev_local::local_status(&app.state::<jev_local::LocalState>(), identifier),
-    )
+    ))
 }
 
 #[tauri::command]
-pub fn jev_key_status(app: tauri::AppHandle) -> KeyStatus {
-    current_status(&app)
+pub async fn jev_key_status(app: tauri::AppHandle) -> Result<KeyStatus, String> {
+    tokio::task::spawn_blocking(move || current_status(&app))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 /// Choose who answers: TypeSafe, or OpenJev Verdict in this process (which
 /// answers once downloaded, `jev_local_download`).
 #[tauri::command]
-pub fn jev_set_provider(app: tauri::AppHandle, kind: ProviderKind) -> Result<KeyStatus, String> {
+pub async fn jev_set_provider(app: tauri::AppHandle, kind: ProviderKind) -> Result<KeyStatus, String> {
+    tokio::task::spawn_blocking(move || set_provider(&app, kind))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn set_provider(app: &tauri::AppHandle, kind: ProviderKind) -> Result<KeyStatus, String> {
     jev_local::write_provider(&app.config().identifier, &Provider { kind })?;
     if kind == ProviderKind::Typesafe {
         // ~600 MB the player no longer asks: loaded again if they come back.
-        crate::jev_teacher::unload(&app);
+        app.state::<jev_local::LocalState>().invalidate();
+        crate::jev_teacher::unload(app);
         jev_local::unload_later(&app.state::<jev_local::LocalState>());
     }
-    Ok(current_status(&app))
+    current_status(app)
 }
 
 /// Save the key, or forget it with `None` or an empty one.
 #[tauri::command]
-pub fn jev_set_key(app: tauri::AppHandle, key: Option<String>) -> Result<KeyStatus, String> {
+pub async fn jev_set_key(app: tauri::AppHandle, key: Option<String>) -> Result<KeyStatus, String> {
+    tokio::task::spawn_blocking(move || set_key(&app, key))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn set_key(app: &tauri::AppHandle, key: Option<String>) -> Result<KeyStatus, String> {
     let path = key_path(&app.config().identifier)?;
     let key = key
         .map(|key| key.trim().to_string())
@@ -121,7 +136,7 @@ pub fn jev_set_key(app: tauri::AppHandle, key: Option<String>) -> Result<KeyStat
             crate::private_file::write(&path, key.as_bytes()).map_err(|error| error.to_string())?;
         }
     }
-    Ok(current_status(&app))
+    current_status(app)
 }
 
 /// The version every call asks for, pinned: `JEV_MODEL` in `app/utils/jev.ts`.
@@ -226,7 +241,15 @@ fn checked_body(body: serde_json::Value, model: &str) -> Result<serde_json::Valu
 pub async fn jev_system_one(
     app: tauri::AppHandle,
     body: serde_json::Value,
+    request_id: Option<String>,
+    generation: Option<u64>,
 ) -> Result<serde_json::Value, JevError> {
+    let local = app.state::<jev_local::LocalState>();
+    let ticket = match (request_id, generation) {
+        (Some(id), Some(version)) => Some(local.ticket(id, version)?),
+        (None, None) => None,
+        _ => return Err("incomplete local Jev request".into()),
+    };
     // Off the async runtime: a file read blocks its thread.
     let identifier = app.config().identifier.clone();
     let (provider, key) = tokio::task::spawn_blocking(move || {
@@ -234,18 +257,22 @@ pub async fn jev_system_one(
     })
     .await
     .map_err(|error| error.to_string())?;
-    if provider.kind == ProviderKind::Local {
+    if provider?.kind == ProviderKind::Local {
+        let ticket = ticket.ok_or("local Jev ask cancelled")?;
         let body = checked_body(body, jev_local::LOCAL_MODEL)?;
-        let engine = app
-            .state::<jev_local::LocalState>()
-            .engine(&app.config().identifier)?;
-        // The model reads off the async runtime, a batch at a time; numbered
-        // before it queues, so `jev_local_cancel` can drop it.
-        let ticket = engine.ticket();
-        return tokio::task::spawn_blocking(move || engine.answer(&body, jev_local::LOCAL_MODEL, ticket))
-            .await
-            .map_err(|error| error.to_string())?
-            .map_err(jev_local::http_of);
+        // Wait asynchronously. Only the one active batch occupies a blocking worker.
+        let permit = local.queue.clone().lock_owned().await;
+        return tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            ticket.check().map_err(jev_local::http_of)?;
+            let engine = app.state::<jev_local::LocalState>().engine(&app.config().identifier)?;
+            engine.answer(&body, jev_local::LOCAL_MODEL, ticket).map_err(jev_local::http_of)
+        })
+        .await
+        .map_err(|error| error.to_string())?;
+    }
+    if ticket.is_some() || body["model"] == jev_local::LOCAL_MODEL {
+        return Err("local Jev ask cancelled".into());
     }
     let body = checked_body(body, JEV_MODEL)?;
     let response = CLIENT
@@ -290,6 +317,7 @@ mod tests {
 
     fn local(installed: bool) -> jev_local::LocalStatus {
         jev_local::LocalStatus {
+            generation: 0,
             installed,
             teacher_installed: false,
             downloading: false,

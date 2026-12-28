@@ -6,11 +6,12 @@
 //! following it on every client event would be all cost and no news.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Mutex, RwLock, Weak};
 
 use lcu::detail::GameTimeline;
 use lcu::record::HistoryGame;
 use lcu::{GameDetail, LcuClient, PlayerGame, PlayerRecord, Scoreboard};
+use tokio::sync::OnceCell;
 use tokio::task::JoinSet;
 
 use crate::sync::{MutexExt, RwLockExt};
@@ -28,7 +29,44 @@ pub type SharedClient = Arc<RwLock<Option<Arc<LcuClient>>>>;
 #[derive(Default)]
 pub struct GameCache {
     games: Mutex<HashMap<i64, Arc<HistoryGame>>>,
-    timelines: Mutex<HashMap<i64, Arc<GameTimeline>>>,
+    pub timelines: Arc<Timelines>,
+}
+
+pub(crate) type Reading = OnceCell<Option<Arc<GameTimeline>>>;
+
+/// Only the player's record owns long-lived results. The loading screen
+/// holds its own cells for one roster, sharing in-flight reads with the record.
+#[derive(Default)]
+pub struct Timelines {
+    kept: Mutex<HashMap<i64, Arc<GameTimeline>>>,
+    pending: Mutex<HashMap<i64, Weak<Reading>>>,
+}
+
+impl Timelines {
+    pub fn slot(&self, id: i64) -> Arc<Reading> {
+        let mut pending = self.pending.lock_or_recover();
+        if let Some(value) = cached(&self.kept, id) {
+            let reading = OnceCell::new();
+            let _ = reading.set(Some(value));
+            return Arc::new(reading);
+        }
+        if let Some(reading) = pending.get(&id).and_then(Weak::upgrade) {
+            return reading;
+        }
+        pending.retain(|_, cell| cell.strong_count() != 0);
+        let reading = Arc::new(OnceCell::new());
+        pending.insert(id, Arc::downgrade(&reading));
+        reading
+    }
+
+    async fn for_record(&self, client: &LcuClient, id: i64) -> Option<Arc<GameTimeline>> {
+        let slot = self.slot(id);
+        let result = slot.get_or_init(|| read_timeline(client, id)).await.clone();
+        if let Some(value) = &result {
+            remember(&self.kept, id, value.clone());
+        }
+        result
+    }
 }
 
 /// How many games the dashboard reads at once — the client's own page of
@@ -154,12 +192,7 @@ pub async fn player_game(
         }
     };
 
-    let timeline = match cached(&cache.timelines, game_id) {
-        Some(timeline) => Some(timeline),
-        None => read_timeline(&client, game_id)
-            .await
-            .inspect(|timeline| remember(&cache.timelines, game_id, timeline.clone())),
-    };
+    let timeline = cache.timelines.for_record(&client, game_id).await;
 
     Ok(GameDetail::from_game(&game, timeline.as_deref()))
 }
@@ -180,7 +213,7 @@ async fn reads(
 ) -> Reads {
     let wanted: Vec<(i64, bool, bool)> = {
         let games = cache.games.lock_or_recover();
-        let timelines = cache.timelines.lock_or_recover();
+        let timelines = cache.timelines.kept.lock_or_recover();
         history
             .iter()
             .map(|game| game.game_id)
@@ -199,8 +232,9 @@ async fn reads(
             read.extend(reads.join_next().await.and_then(Result::ok));
         }
         let client = client.clone();
+        let timelines = cache.timelines.clone();
         reads.spawn(async move {
-            let (game, timeline) = tokio::join!(
+            let (game, _) = tokio::join!(
                 async {
                     if !game {
                         return None;
@@ -214,29 +248,24 @@ async fn reads(
                 },
                 async {
                     if timeline {
-                        read_timeline(&client, game_id).await
-                    } else {
-                        None
+                        timelines.for_record(&client, game_id).await;
                     }
                 },
             );
-            (game_id, game, timeline)
+            (game_id, game)
         });
     }
     while let Some(joined) = reads.join_next().await {
         read.extend(joined.ok());
     }
 
-    for (game_id, game, timeline) in read {
+    for (game_id, game) in read {
         if let Some(game) = game {
             remember(&cache.games, game_id, game);
         }
-        if let Some(timeline) = timeline {
-            remember(&cache.timelines, game_id, timeline);
-        }
     }
     let games = cache.games.lock_or_recover();
-    let timelines = cache.timelines.lock_or_recover();
+    let timelines = cache.timelines.kept.lock_or_recover();
     let ids = history.iter().map(|game| game.game_id);
     (
         ids.clone()
@@ -247,7 +276,7 @@ async fn reads(
     )
 }
 
-async fn read_timeline(client: &LcuClient, game_id: i64) -> Option<Arc<GameTimeline>> {
+pub async fn read_timeline(client: &LcuClient, game_id: i64) -> Option<Arc<GameTimeline>> {
     client
         .game_timeline(game_id)
         .await
@@ -262,4 +291,23 @@ fn cached<T>(cache: &Mutex<HashMap<i64, Arc<T>>>, game_id: i64) -> Option<Arc<T>
 
 fn remember<T>(cache: &Mutex<HashMap<i64, Arc<T>>>, game_id: i64, value: Arc<T>) {
     cache.lock_or_recover().insert(game_id, value);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roster_reads_share_work_but_only_recorded_games_stay() {
+        let timelines = Timelines::default();
+        let slot = timelines.slot(7);
+        assert!(Arc::ptr_eq(&slot, &timelines.slot(7)));
+        let weak = Arc::downgrade(&slot);
+        drop(slot);
+        assert!(weak.upgrade().is_none());
+        let game = Arc::new(GameTimeline::default());
+        remember(&timelines.kept, 7, game.clone());
+        let kept = timelines.slot(7);
+        assert!(Arc::ptr_eq(kept.get().unwrap().as_ref().unwrap(), &game));
+    }
 }
