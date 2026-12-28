@@ -51,8 +51,8 @@ describe('one timeline per line and target', () => {
     const blade = simulate({ items: ids(3153), conditions: { melee: false } }, [aa, aa])
     expect(blade.combo.total).toBeCloseTo(200 + 0.06 * (1000 + 840))
     const cleaver = simulate({ items: ids(3071) }, [aa, aa, { ...aa, delay: 6 }], { ...dummy, armor: 100 })
-    // A basic attack already counts its own stack: 1, 2, then 1 again after 6 s.
-    expect(cleaver.combo.total).toBeCloseTo(10000 / 194 + 10000 / 188 + 10000 / 194)
+    // A basic attack counts its own stack: 1, then 2, then 1 again after 6 s.
+    expect(cleaver.combo.total).toBeCloseTo(2 * 10000 / 194 + 10000 / 188)
     expect(cleaver.lines.find(line => line.key === 'AA')?.total).toBeCloseTo(10000 / 194)
   })
 
@@ -76,8 +76,7 @@ describe('one timeline per line and target', () => {
     const cleaver = { items: [{ id: 3071, stacks: 5 }] }
     const armored = { ...dummy, armor: 100 }
     expect(simulate(cleaver, first(1), armored).combo.total).toBeCloseTo(10000 / (100 + 100 * 0.7))
-    // Expired: only the stack of the attack itself, 100 * 100 / (100 + 94).
-    expect(simulate(cleaver, first(7), armored).combo.total).toBeCloseTo(10000 / 194)
+    expect(simulate(cleaver, first(7), armored).combo.total).toBeCloseTo(10000 / 194) // only its own stack
     const press = { runes: [{ id: 8005, stacks: 2 }] }
     expect(simulate(press, first(1)).combo.total).toBe(100 + 40)
     expect(simulate(press, first(5)).combo.total).toBe(100)
@@ -89,10 +88,10 @@ describe('one timeline per line and target', () => {
     expect(simulate({ items: ids(4633) }, first(2)).combo.total).toBe(100)
   })
 
-  it('keeps Plating off magic procs and rejects a mixed physical damage class', () => {
+  it('keeps Plating off whatever rides on the attack', () => {
     const target = { ...dummy, items: ids(3047) }
     expect(simulate({ items: ids(3115) }, [aa], target).combo.total).toBe(105) // 90 AA + 15 magic
-    expect(simulate({ items: ids(1043) }, [aa], target).combo.total).toBeNull()
+    expect(simulate({ items: ids(1043) }, [aa], target).combo.total).toBe(105) // 90 AA + 15 physical
   })
 
   it('stacks Riftmaker only in combat, with no extra damage on the initial attack', () => {

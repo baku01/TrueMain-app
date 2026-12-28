@@ -56,7 +56,9 @@ function cited(value: unknown, found: Set<string>) {
 }
 
 // Spells we take effects from that hold no calculation. Their value names are the only structure they have.
-const valuesOnly = new Set(['dariusaxegrabcone', 'garenr', 'karthuswallofpain', 'ryzer', 'vayneinquisition'])
+const valuesOnly = new Set([
+  'dariusaxegrabcone', 'ezrealpassive', 'garenr', 'karthuswallofpain', 'ryzer', 'tristanaq', 'vayneinquisition',
+])
 
 /** The named values of a spell, e.g. `['BaseDamage', [0, 20, 45]]`. */
 export function spellRows(spell: unknown): [string, unknown][] {

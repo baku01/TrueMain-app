@@ -67,6 +67,12 @@ export function attributes(context: BuildContext, shop: DamageShop, roster: Buil
     // Ionian Boots of Lucidity: Ionian Insight is outside the stats block.
     if (item.id === 3158 && stats.summonerHaste == null) addStats(total, { summonerHaste: 10 })
   }
+  if (owns(3083)) { // Warmog's Armor, HPAmp over the health of the items
+    // Whether health that a passive grants counts as item health is not in the file.
+    if (owns(3119) || owns(6657)) refuse('effect')
+    const itemHealth = build.items.reduce((sum, item) => sum + (shop.get(item.id)!.stats!.health ?? 0), 0)
+    addStats(total, { health: 0.12 * itemHealth })
+  }
   // Garen E reads only permanent item AS, before any shard or rune bonus.
   const itemAttackSpeed = total.speedRatio ?? 0
   const { force, conditioning, overgrowth } = runeStats(context, total, shop)
@@ -79,7 +85,7 @@ export function attributes(context: BuildContext, shop: DamageShop, roster: Buil
         addStats(total, { health: n * 10, mana: n * 30, abilityPower: n * 3 })
         break
       }
-      case 3003: case 3004: case 3070: case 3119: // Manaflow, count is earned mana
+      case 2526: case 3003: case 3004: case 3070: case 3119: // Manaflow, count is earned mana
         // Tear itself can hold 360. Its upgrades transform at that threshold.
         addStats(total, { mana: stacks(count, id === 3070 ? 360 : 359) })
         break
@@ -99,7 +105,7 @@ export function attributes(context: BuildContext, shop: DamageShop, roster: Buil
 
   // Adaptive_force#Bonus_stats_granted_by_passive_effects: Awe and
   // Riftmaker's health conversion do not choose the adaptive stat.
-  const eligibleAd = total.attackDamage ?? 0
+  const itemAd = total.attackDamage ?? 0
   const eligibleAp = total.abilityPower ?? 0
   const mana = total.mana ?? 0
   if (owns(3003)) addStats(total, { abilityPower: mana * 0.01 }) // Archangel's Staff
@@ -119,12 +125,38 @@ export function attributes(context: BuildContext, shop: DamageShop, roster: Buil
   }
   if (owns(4633)) addStats(total, { abilityPower: (total.health ?? 0) * 0.02 }) // Riftmaker
   const opus = owns(3089) ? 0.3 : 0 // Rabadon's Deathcap
+  // Overlord's Bloodmail: Tyranny and Retribution do choose it. Their health
+  // includes Riftmaker's and Winter's Approach's.
+  const overlord = side === 'attacker' && owns(2501)
+  // Feast adds its health after this snapshot.
+  if (overlord && championId === 31 && conditions.feastStacks) refuse('effect')
+  const tyranny = overlord ? (total.health ?? 0) * 0.025 : 0 // HPToADPercentage
+  // Retribution gives all of MissingHealthAD at 30% health or less and nothing
+  // at full health. The curve between them is not in the file.
+  const health = conditions.attackerHealthFraction
+  const wounded = overlord && health != null && health !== 1
+  if (wounded) {
+    if (numeric(health, 'stats') <= 0 || Number(health) > 0.3) refuse('variant')
+    // These kits add attack damage during the line, which would be left out.
+    if (championId === 40 || championId === 67) refuse('effect')
+  }
+  // Retribution reads all the attack damage, a force already in the total included.
+  const retribution = () => wounded ? (base.attackDamage + (total.attackDamage ?? 0) + tyranny) * 0.1 : 0
+  const eligibleAd = itemAd + tyranny + retribution()
+  // What picks the side of adaptive force, also for the force a fight adds later.
+  const eligible = { ad: eligibleAd, ap: eligibleAp + opus * (total.abilityPower ?? 0) }
   if (force && side === 'attacker') {
-    const ap = eligibleAp + opus * (total.abilityPower ?? 0)
-    if (adaptive(eligibleAd, ap, context) === 'physical') addStats(total, { attackDamage: force * 0.6 })
+    if (adaptive(eligible.ad, eligible.ap, context) === 'physical') addStats(total, { attackDamage: force * 0.6 })
     else addStats(total, { abilityPower: force })
   }
   if (opus) total.abilityPower = (total.abilityPower ?? 0) * (1 + opus)
+  // The force is already in the total when it went to attack damage.
+  if (overlord) addStats(total, { attackDamage: tyranny + retribution() })
+
+  if (side === 'attacker' && owns(2517)) { // Endless Hunger, HasteFromADMelee and HasteFromADRanged
+    if (typeof conditions.melee !== 'boolean') refuse('variant')
+    addStats(total, { abilityHaste: 5 + (total.attackDamage ?? 0) * (conditions.melee ? 0.13 : 0.1) })
+  }
 
   // Ryze's passive changes total mana before Manamune's AD conversion.
   if (side === 'attacker' && championId === 13 && owns(3004) && total.abilityPower) refuse('effect')
@@ -140,5 +172,5 @@ export function attributes(context: BuildContext, shop: DamageShop, roster: Buil
   }
   if (!Number.isInteger(level) || level < 1 || level > 18) refuse('level')
   const movement = movementStats(context, shop, moveSpeedFlat ?? 0, moveSpeedPercent ?? 0)
-  return { bonus, itemHaste: itemHaste ?? 0, summonerHaste: summonerHaste ?? 0, bonusMana, itemAttackSpeed, ...movement }
+  return { bonus, eligible, retribution: wounded ? 0.1 : 0, itemHaste: itemHaste ?? 0, summonerHaste: summonerHaste ?? 0, bonusMana, itemAttackSpeed, ...movement }
 }

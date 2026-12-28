@@ -1,11 +1,23 @@
 import type { RuneTreeResponse } from '#shared/types/static-data'
-import type { BuildContext, DamageRune } from '../types'
+import type { BuildContext, DamageRune, ManaRegen } from '../types'
 import type { DamageShop, ItemStats } from './shop'
 import { refuse } from '../errors'
 import { inspiration } from './rune-inspiration'
-import { enabled, graspHealth, missingRune, stacks } from './rune-state'
+import { enabled, graspHealth, stacks } from './rune-state'
 
 export { enabled, stacks } from './rune-state'
+
+// 16.24 perks.json: Manaflow Band (8226) raises the pool by 25 on an ability
+// hit, up to 250, and then restores 1% of the missing mana every 5 s. Presence
+// of Mind (8009) restores 6-50 mana when damage lands, every 8 s. Neither is an
+// amount per second, and no other rune of the patch touches mana.
+const manaRunes = [8009, 8226]
+
+/** Mana regeneration the runes add. Undefined when the rotation cannot time it. */
+export function runeManaRegen(owner: BuildContext): ManaRegen | undefined {
+  if (owner.build.runes.some(rune => manaRunes.includes(rune.id))) return
+  return { flat: 0, percent: 0 }
+}
 
 /** Group A fraction. Only control.ts may shorten an eligible disable. */
 export function runeTenacity(runes: readonly DamageRune[]) {
@@ -102,36 +114,8 @@ export function runeStats(context: BuildContext, bonus: ItemStats, shop: DamageS
       case 8128: case 8214: case 8229: case 8992: case 8224:
       case 8401: case 8439:
         break // cast effects
-      case 8008: case 9923:
-        if (side === 'attacker') missingRune(
-          'This rune needs variable attack speed and attack timing.',
-          'Esta runa exige velocidade e intervalos variáveis entre ataques.',
-        )
-        break
-      case 8010:
-        if (side === 'attacker') missingRune(
-          'Conqueror needs adaptive force updates between hits.',
-          'Conquistador exige atualizar a força adaptativa entre acertos.',
-        )
-        break
-      case 8369:
-        if (side === 'attacker') missingRune(
-          'First Strike needs each hit’s damage after mitigation.',
-          'Primeiro Ataque exige o dano de cada acerto após a mitigação.',
-        )
-        break
-      case 8473:
-        if (side === 'target') missingRune(
-          'Bone Plating needs damage reduction after mitigation and a shield check.',
-          'Osso Revestido exige redução após a mitigação e verificação do escudo.',
-        )
-        break
-      case 8242:
-        if (side === 'target') missingRune(
-          'Unflinching needs resistance updates during crowd control.',
-          'Inabalável exige atualizar as resistências durante o controle de grupo.',
-        )
-        break
+      case 8008: case 9923: case 8010: case 8369: case 8473: case 8242:
+        break // read hit by hit, in rune-impact.ts
       case 8137: case 8140: case 8141: case 8321: case 8021: case 8230:
       case 8351: case 8465: case 8360:
         break // no wards, shopping, healing, movement, allies or spell swaps

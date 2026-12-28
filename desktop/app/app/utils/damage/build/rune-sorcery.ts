@@ -1,4 +1,4 @@
-import type { BuildContext, DamageHit, EffectContext } from '../types'
+import type { BuildContext, DamageHit, EffectContext, Impact } from '../types'
 import { after, before, elapsed } from '../clock'
 import { numeric, refuse } from '../errors'
 import { adaptive } from './attributes'
@@ -12,7 +12,7 @@ const area = new Set(['1W', '1R', '22W', '25R', '31Q', '31W', '63W', '81R', '99Q
   '103Q', '115Q', '115W', '115E', '115R', '122Q'])
 const periodic = new Set(['17R', '21E', '25W', '75R'])
 
-function category(owner: BuildContext, cast: EffectContext) {
+function category(owner: BuildContext, cast: Pick<EffectContext, 'key' | 'conditions'>) {
   const supplied = cast.conditions.runeDamageKind
   if (supplied === 'single' || supplied === 'area' || supplied === 'periodic') return supplied
   const key = String(owner.championId) + cast.key
@@ -22,12 +22,10 @@ function category(owner: BuildContext, cast: EffectContext) {
   return refuse('variant')
 }
 
-// Axiom applies only to damage of the ultimate itself. The build hook
-// cannot assign a different additive amplifier to two hits of one type.
-export function axiom(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[], added: DamageHit[]) {
-  if (cast.key !== 'R' || !original.length) return 0
-  if (added.length || original.some(h => h.source && h.source !== 'R')) refuse('effect')
-  const kind = category(owner, cast)
+// Axiom applies only to damage of the ultimate itself.
+export function axiom(owner: BuildContext, hit: Pick<Impact, 'key' | 'source' | 'conditions'>) {
+  if (hit.key !== 'R' || hit.source !== 'R') return 0
+  const kind = category(owner, hit)
   if (kind === 'periodic') refuse('variant')
   return kind === 'area' ? 0.08 : 0.12
 }

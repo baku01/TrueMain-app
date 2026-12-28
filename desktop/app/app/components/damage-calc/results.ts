@@ -1,6 +1,6 @@
 import { getActiveLocale, tr } from '#common/utils/i18n'
 import type { ChampionStaticData } from '#shared/types/static-data'
-import type { ActionKey, DamageLine, DamageSplit, DamageType, FightResult, TargetResult } from '~/utils/damage/types'
+import type { ActionKey, DamageLine, DamageSplit, DamageType, FightResult, RotationResult, TargetResult } from '~/utils/damage/types'
 import { reasonText } from './reasons'
 import type { Catalogue } from './scenario'
 
@@ -91,4 +91,36 @@ export function action(key: ActionKey, { catalogue, statics, spells }: ActionSou
   }
   const ability = statics?.championSpells[key]
   return { short: key, name: ability?.name || (key === 'P' ? tr('dc.passive') : key), iconUrl: ability?.iconUrl ?? '', attack: false }
+}
+
+// Actives the engine does not read that still raise damage, item.json 16.24.1:
+// Corrupting Potion, Elixir of Sorcery, Elixir of Wrath and Actualizer.
+const unreadBoosts = new Set([2033, 2139, 2140, 2522])
+
+/**
+ * Buttons that could add damage and are in neither list of the order, whether the
+ * engine cannot play them or the player took them out.
+ */
+export function leftOut({ rows, plan }: RotationResult, spells: number[] = []) {
+  const used = [...plan.opening ?? [], ...plan.priority]
+  return rows.filter((row) => {
+    if (used.some(other => other.key === row.key && other.itemId === row.itemId)) return false
+    // Of the summoner spells only Ignite (14) damages a champion.
+    if (row.key === 'D' || row.key === 'F') return spells[row.key === 'D' ? 0 : 1] === 14
+    // Of the unread actives only those that raise damage are missed. One marked inactive is not.
+    if (row.key === 'item') return !row.reason || row.reason === 'activeMix' || row.reason === 'activeStart'
+      || (row.reason === 'effect' && unreadBoosts.has(row.itemId!))
+    return row.reason !== 'idle' && row.reason !== 'unlearned'
+  })
+}
+
+/** Read beside the damage per second: what it does not include. Empty when nothing is missing. */
+export function leftOutText(rotation: RotationResult, source: ActionSource) {
+  if (rotation.state === 'unsupported') return ''
+  const names = leftOut(rotation, source.spells).map((row) => {
+    const { short, name } = action(row.key, source, row.itemId)
+    return 'QWER'.includes(row.key) && name !== short ? short + ' (' + name + ')' : name
+  })
+  if (names.length) return tr('dc.without', { buttons: names.join(', ') })
+  return rotation.assumptions.includes('rotationPartial') ? tr('dc.usesLeftOut') : ''
 }

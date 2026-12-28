@@ -7,7 +7,7 @@ export interface Catalogue {
   runes: Record<number, StaticPerkData>
   spells: Record<number, StaticSummonerSpellData>
 }
-export type Trial = Pick<DamageScenario, 'attacker' | 'crit' | 'combo'>
+export type Trial = Pick<DamageScenario, 'attacker' | 'crit' | 'combo' | 'rotation'>
 export type Side = 'a' | 'b'
 // Targets share equipment and health. Only marks belong to the attacking side.
 export type BoardTarget = DamageTarget & { marksB?: InitialEffect[] }
@@ -67,7 +67,8 @@ export function scenario(board: Board, trial: Trial): DamageScenario {
 
 /** Manual inventory-dependent numbers cannot be carried into another shop build. */
 export function resetSpeeds(trial: Trial) {
-  for (const entry of [trial.attacker, ...trial.combo]) {
+  const rotation = [...trial.rotation?.opening ?? [], ...trial.rotation?.priority ?? []]
+  for (const entry of [trial.attacker, ...trial.combo, ...rotation]) {
     if (!entry.conditions) continue
     delete entry.conditions.itemAttackSpeed
     delete entry.conditions.bonusMoveSpeed

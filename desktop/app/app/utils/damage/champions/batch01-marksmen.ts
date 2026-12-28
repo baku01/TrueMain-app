@@ -43,7 +43,10 @@ export const varus: Kit = {
 // CDragon 16.24, champion 18. The bomb needs an event reschedule on each added stack.
 export const tristana: Kit = {
   AA: attack,
-  Q: utility,
+  Q: (c) => {
+    if (c.refund) c.counters.rapidUntil = after(c.time, c.value('TristanaQ', 'BuffDuration'))
+    return []
+  },
   W: magic('TristanaW', 'LandingDamage'),
   E: isolated((c) => {
     premise(c, 'E expires without additional stacks', 'E expira sem cargas adicionais')

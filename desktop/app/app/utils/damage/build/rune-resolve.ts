@@ -81,13 +81,11 @@ function shock(owner: BuildContext, cast: EffectContext, rune: DamageRune, added
 }
 
 export function resolveRunes(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[], added: DamageHit[]) {
-  if (cast.counters.graspHealth) missingRune(
-    'Later casts need updated maximum health after Grasp.',
-    'Após o Aperto, os próximos golpes exigem a vida máxima atualizada.',
-  )
-  if (before(cast.time, cast.counters.shockUntil ?? 0)) missingRune(
-    'This cast needs temporary Aftershock resistances.',
-    'Este golpe exige as resistências temporárias de Pós-choque.',
+  // Grasp's health and Aftershock's resistances reach the stats through `runeStatsAt`.
+  // What Riftmaker and Overlord's Bloodmail make of health does not follow.
+  if (cast.counters.graspHealth && owner.build.items.some(item => item.id === 4633 || item.id === 2501)) missingRune(
+    'Health gained from Grasp would change this item’s bonus, which is not updated.',
+    'A vida ganha com o Aperto mudaria o bônus deste item, que não é atualizado.',
   )
   const contacts = original.filter(h => h.attack || h.onHit)
   for (const rune of owner.build.runes) {

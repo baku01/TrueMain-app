@@ -5,8 +5,9 @@ import DamagePills from '~/components/damage/DamagePills.vue'
 import DamageTypes from './DamageTypes.vue'
 import ResultDetails from './ResultDetails.vue'
 import ResultLines from './ResultLines.vue'
+import { reasonText } from './reasons'
 import {
-  commonReason, explanation, lostText, maxHealth, percent, resultState, tenth, timeToKillText, whole,
+  commonReason, explanation, leftOutText, lostText, maxHealth, percent, resultState, tenth, timeToKillText, whole,
 } from './results'
 import type { Catalogue } from './scenario'
 
@@ -17,6 +18,8 @@ const props = defineProps<{
   catalogue: Catalogue
   statics?: ChampionStaticData | null
   spells?: number[]
+  /** The rotation follows the user's own order, not the suggested one. */
+  customOrder?: boolean
 }>()
 const { t } = useT()
 const combo = computed(() => props.result.combo)
@@ -28,7 +31,23 @@ const split = computed(() => {
     ? { physicalShare: byType.physical / total, magicShare: byType.magic / total, trueShare: byType.true / total }
     : null
 })
+const rotation = computed(() => props.result.rotation)
+// A refused rotation says why on one line and leaves the rest of the panel alone.
+const refused = computed(() => {
+  const line = rotation.value
+  return line?.state === 'unsupported' && line.reason ? reasonText(line.reason, props.catalogue) : ''
+})
 const source = computed(() => ({ catalogue: props.catalogue, statics: props.statics, spells: props.spells }))
+// Abilities first: it is the number the attack-only one is read against.
+const fights = computed(() => {
+  const played = refused.value ? undefined : rotation.value
+  return [
+    ...played
+      ? [{ fight: played, dps: 'dc.rotationDps', ttk: 'dc.rotationTtk', from: 'dc.fromFirstAction', note: leftOutText(played, source.value) }]
+      : [],
+    { fight: props.result.fight, dps: 'dc.dps', ttk: 'dc.ttk', from: 'dc.fromFirstHit', note: '' },
+  ]
+})
 </script>
 
 <template>
@@ -63,22 +82,46 @@ const source = computed(() => ({ catalogue: props.catalogue, statics: props.stat
       </div>
     </div>
 
-    <div class="flex flex-wrap items-start gap-x-4 gap-y-2 rounded-lg bg-elevated p-2 text-sm tabular-nums">
-      <dl class="min-w-0 flex-1">
-        <dt class="text-xs">{{ t('dc.dps') }}</dt>
-        <dd class="text-lg font-semibold">{{ tenth(result.fight.dps) }}</dd>
-        <dd v-if="result.fight.total != null" class="text-xs">
-          {{ t('dc.damageValue', { value: whole(result.fight.total) }) }}<template v-if="result.fight.healthLostPercent != null">
-            · {{ t('dc.percentLife', { percent: percent(result.fight.healthLostPercent) }) }}
-          </template>
-        </dd>
-      </dl>
-      <dl class="min-w-0 flex-1">
-        <dt class="text-xs">{{ t('dc.ttk') }}</dt>
-        <dd class="font-semibold">{{ timeToKillText(result.fight, catalogue) }}</dd>
-      </dl>
-      <slot name="window" />
-      <p v-if="result.fight.coverage === 'impact'" class="w-full font-semibold">{{ t('dc.impactOnly') }}</p>
+    <div class="space-y-2 rounded-lg bg-elevated p-2 text-sm tabular-nums">
+      <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
+        <dl v-for="side in fights" :key="side.dps" class="min-w-36 flex-1">
+          <dt class="text-xs">{{ t(side.dps) }}</dt>
+          <dd class="text-lg font-semibold">{{ tenth(side.fight.dps) }}</dd>
+          <dd v-if="side.note" role="status" class="text-xs font-semibold">{{ side.note }}</dd>
+          <dd v-if="side.fight.total != null" class="text-xs">
+            {{ t('dc.damageValue', { value: whole(side.fight.total) }) }}<template v-if="side.fight.healthLostPercent != null">
+              · {{ t('dc.percentLife', { percent: percent(side.fight.healthLostPercent) }) }}
+            </template>
+          </dd>
+          <dt class="mt-1 text-xs">{{ t(side.ttk) }}</dt>
+          <dd class="font-semibold">
+            {{ timeToKillText(side.fight, catalogue) }}
+            <span v-if="side.fight.timeToKill != null" class="text-xs font-normal">{{ t(side.from) }}</span>
+          </dd>
+          <dd v-if="side.fight.coverage === 'impact'" class="text-xs font-semibold">{{ t('dc.impactOnly') }}</dd>
+        </dl>
+        <slot name="window" />
+      </div>
+      <div v-if="refused" class="flex flex-wrap items-center gap-2">
+        <p role="status" class="font-semibold">{{ t('dc.rotationRefused', { reason: refused }) }}</p>
+        <slot name="rotation" />
+      </div>
+      <template v-else-if="rotation">
+        <!-- Without the build's regeneration the mana left is only a floor. -->
+        <p v-if="rotation.mana?.spent">
+          {{ t(rotation.assumptions.includes('regenUnknown') ? 'dc.manaFlowAtLeast' : 'dc.manaFlow', {
+            start: whole(rotation.mana.start), spent: whole(rotation.mana.spent), end: whole(rotation.mana.end),
+          }) }}
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs">
+            {{ t(customOrder ? 'dc.yourOrder' : 'dc.suggestedOrder') }}<template v-if="!customOrder">
+              · {{ reasonText('rotationOrder', catalogue) }}
+            </template>
+          </span>
+          <slot name="rotation" />
+        </div>
+      </template>
     </div>
 
     <ResultLines :result="result" :source="source" />

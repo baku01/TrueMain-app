@@ -321,12 +321,22 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   player builds by hand, outside the match. It reads static patch files only (Data Dragon, Community Dragon).
   - **Does:** attacker champion, level, ability ranks, items, runes, summoner spells, starting state and mana; up to
     six targets (practice dummy, three editable profiles, or a champion with its build); a combo of up to 32 steps,
-    reordered by drag or keyboard; damage by type and health lost per ability, attack and combo; basic-attack-only DPS
-    and time to kill over a set attack window; A against B; build search over up to ten candidate items; 25 local
-    scenarios, a `truemain://damage/v1#` link pasted into the tab, and JSON file export and import.
+    reordered by drag or keyboard; damage by type and health lost per ability, attack and combo; DPS and time to kill
+    over a set window, with attacks only and with an ability rotation; A against B; build search over up to ten
+    candidate items (ranked by combo or attacks-only figures); 25 local scenarios, a `truemain://damage/v1#` link
+    pasted into the tab, and JSON file export and import.
+  - **Rotation** (the Rotation tab, `utils/damage/rotation.ts`): the first ready button of a priority list is used,
+    waiting on cooldowns, mana and base mana regeneration, with no movement or projectile travel. The suggested order
+    is stated on screen (buffs, then longest cooldown, finishers below 40% health, attacks in between) and claims no
+    optimum. The player reorders it, adds an opening sequence, limits the uses of a button or holds it until the
+    target's health is below a percentage; the order is saved with the scenario. A button left out shows why, and the
+    figure names the buttons it lacks, saying real damage tends to be higher; A against B gives no difference when
+    only one side lacks a button the engine cannot play. Without the build's mana regeneration the mana left reads
+    "at least".
   - **Screen:** one build shows the combo total with its share of the target's health, a physical/magic/true bar, the
-    attack-only figures and one row per ability with its icon and a bar; a type appears only above zero, and health
-    lost only where it differs from the damage. A against B is one table of A, B and the difference, saying in words
+    figures with abilities above the attacks-only ones, and one row per ability with its icon and a bar; a type appears
+    only above zero, and health lost only where it differs from the damage. The hit list marks executes and stored
+    damage. A against B is one table of A, B and the difference, saying in words
     who is ahead; it gives no difference between targets with different marks or between an impact and a full cast.
     The combo, drawn with icons, opens its editor. Ranks are dots (up to 5, ultimate 3; more for Udyr, Jayce,
     Aphelios, Karma, Elise and Nidalee). Scenarios open from the header; assumptions and combo hits start collapsed.
@@ -340,12 +350,15 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     using it are not calculated. Values that have no patch file stay in use and are listed with the assumptions.
   - **Refuses** ("not calculated", with the reason): a new season or a patch older than the reviewed one; champions
     without rules (56 have them, and some of their buttons are still refused); items with an unreviewed effect, and
-    Imperial Mandate on the attacker; some runes, among them Conqueror, Lethal Tempo, Hail of Blades and First Strike
-    on the attacker and Bone Plating and Unflinching on the target; hit timings it cannot order; a result that depends
+    Imperial Mandate on the attacker; runes it does not model, or whose trigger the scenario has to state and does
+    not; hit timings it cannot order; a result that depends
     on how long control lasts on a target with tenacity; health lost and time to kill when average critical strikes
-    make them random.
+    make them random. Yun Tal Wildarrows without the critical strike chance it already earned, typed on the item.
+    A rotation is refused alone, the other figures staying, when the champion's whole kit was not read for it (20 are,
+    in `utils/damage/champions/casting.ts`) or when a button in the order cannot be timed.
   - **Partial:** a line that covers only an ability's impact says so.
-  - **Not modelled:** movement, ability cooldowns and resource use (too little mana is only a warning).
+  - **Not modelled:** movement and projectile travel; cooldowns and mana in the typed combo, which only warns about
+    too little mana (the rotation models both).
   - **Not present:** overlay, live match read, kill signal, opening a scenario link from outside the app.
 - **Confronto · Jev** (`/jev`, `pages/jev.vue`) — choose Local or TypeSafe in Settings → Integrations (#26).
   Local uses OpenJev Verdict for draft picks and Teacher for build purchases in sequence. Other slots use the most

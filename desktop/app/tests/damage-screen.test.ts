@@ -96,11 +96,15 @@ describe('manual calculator', () => {
         props: { input: scenario(board, board.a), data, catalogue: assets, items, valid: true }, global,
       })
       const picker = view.getComponent(AssetPicker)
+      // A disabled search says what it is waiting for.
+      expect(view.text()).toContain(translate('en', 'dc.pickMore', { count: 1 }))
       expect(picker.props('options')).toEqual(items)
       picker.vm.$emit('add', item.id)
       await nextTick()
       expect(picker.props('options')).toEqual({})
       expect(view.text()).toContain('Tome')
+      expect(view.find('[aria-label="' + translate('en', 'dc.removeName', { name: 'Tome' }) + '"]').exists()).toBe(true)
+      expect(view.text()).not.toContain(translate('en', 'dc.pickMore', { count: 1 }))
       view.unmount()
     }
     finally {

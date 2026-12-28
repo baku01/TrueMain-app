@@ -32,7 +32,8 @@ onUnmounted(cancel)
 
 const scoreText = (score: number) => query.objective === 'combo'
   ? whole(score)
-  : query.objective === 'dps' ? tenth(score) : seconds(score)
+  : query.objective === 'dps' ? tenth(score) : seconds(score) + ' s'
+const itemName = (id: number) => props.catalogue.items[id]?.name || '#' + id
 
 // Candidates bring their own caveats: the card above only knows the equipped build's.
 const caveats = (ids: number[]) => props.data?.patch.startsWith(unwatched.patch + '.') ? [] : unwatchedCodes('items', ids)
@@ -62,9 +63,13 @@ async function run() {
     <template v-else>
       <AssetPicker :label="t('dc.pool')" :options="options" :disabled="query.pool.length >= 10" @add="id => query.pool.push(id)" />
       <div class="flex flex-wrap gap-1">
-        <button v-for="(id, i) in query.pool" :key="id" class="dc-btn" @click="query.pool.splice(i, 1)">
+        <button
+          v-for="(id, i) in query.pool" :key="id" type="button" class="dc-btn"
+          :aria-label="t('dc.removeName', { name: itemName(id) })" @click="query.pool.splice(i, 1)"
+        >
           <img :src="catalogue.items[id]?.iconUrl" alt="" class="size-5">
-          {{ catalogue.items[id]?.name }} ×
+          {{ itemName(id) }}
+          <UIcon name="i-tabler-x" />
         </button>
       </div>
       <div class="dc-fields">
@@ -85,16 +90,24 @@ async function run() {
       >
         {{ t('dc.run') }}
       </button>
+      <p v-if="!busy && query.pool.length < query.slots" class="text-xs">{{ t('dc.pickMore', { count: query.slots }) }}</p>
     </template>
     <p v-if="error" role="alert">{{ t('dc.invalidSearch') }}</p>
     <div v-if="answer" class="grid gap-2">
-      <p role="status">{{ t('dc.evaluated', { count: answer.evaluated, skipped: answer.skipped }) }}</p>
+      <p role="status">
+        {{ t('dc.evaluated', { count: answer.evaluated }) + (answer.skipped ? ' ' + t('dc.skipped', { count: answer.skipped }) : '') }}
+      </p>
       <p v-if="!answer.best.length">{{ t('dc.noBuild') }}</p>
       <p v-for="reason in answer.reasons" :key="reason">{{ reasonText(reason, catalogue) }}</p>
       <div v-for="choice in answer.best" :key="choice.ids.join('-')" class="rounded-lg bg-elevated p-2">
-        <p>{{ choice.ids.map(id => catalogue.items[id]?.name).join(' + ') }}</p>
+        <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span v-for="id in choice.ids" :key="id" class="inline-flex items-center gap-1">
+            <img :src="catalogue.items[id]?.iconUrl" alt="" class="size-6 rounded">
+            {{ itemName(id) }}
+          </span>
+        </p>
         <p class="my-2 font-semibold tabular-nums">
-          {{ t(query.objective === 'timeToKill' ? 'dc.ttk' : 'dc.' + query.objective) }} {{ scoreText(choice.score) }} · {{ t('dc.cost', { gold: choice.cost }) }}
+          {{ t(query.objective === 'timeToKill' ? 'dc.ttk' : 'dc.' + query.objective) }} {{ scoreText(choice.score) }} · {{ t('dc.cost', { gold: whole(choice.cost) }) }}
         </p>
         <p v-for="code in caveats(choice.ids)" :key="code" class="mb-2 text-xs">{{ reasonText(code, catalogue) }}</p>
         <button class="dc-btn" @click="$emit('apply', choice.ids)">{{ t('dc.apply') }}</button>

@@ -2,7 +2,7 @@ import type { Cast, Kit, Rule } from './rule'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { hasSpell } from '../formula'
-import { attack, count, hit, magic, needsControl, utility } from './rule'
+import { attack, count, hit, magic, needsControl, timed, utility } from './rule'
 
 function detonate(rule: Rule): Rule {
   return (c) => {
@@ -15,25 +15,40 @@ function detonate(rule: Rule): Rule {
   }
 }
 
+/** Rising Spell Force. `actionStats` turns the stacks into attack speed. */
+function force(rule: Rule): Rule {
+  return (c) => {
+    const hits = rule(c)
+    if (!c.refund) return hits
+    const stacks = before(c.time, c.counters.forceUntil ?? 0) ? c.counters.force ?? 0 : 0
+    c.counters.force = Math.min(c.value('EzrealPassive', 'MaxStacks', 1), stacks + 1)
+    c.counters.forceUntil = after(c.time, c.value('EzrealPassive', 'StackDuration', 1))
+    return hits
+  }
+}
+
 export const ezreal: Kit = {
   AA: detonate(attack),
-  Q: detonate(c => [{ ...hit('physical', c.spell('EzrealQ', 'Damage')), onHit: true }]),
+  Q: force(detonate((c) => {
+    c.refund?.({ keys: ['Q', 'W', 'E', 'R'], seconds: c.value('EzrealQ', 'CDRefund') })
+    return [{ ...hit('physical', c.spell('EzrealQ', 'Damage')), onHit: true }]
+  })),
   W: (c) => {
     c.counters.ezrealUntil = after(c.time, c.value('EzrealW', 'DetonationTimeout'))
     c.note('mark')
     return []
   },
-  E: detonate(magic('EzrealE', 'Damage')),
-  R: detonate(magic('EzrealR', 'Damage')),
+  E: force(detonate(magic('EzrealE', 'Damage'))),
+  R: force(detonate(magic('EzrealR', 'Damage'))),
 }
 
-// A preset declares the time really left. Only slows cast here can be shortened.
 function frost(c: Cast, seconds: number) {
-  c.counters.frostUntil = after(c.time, seconds)
-  c.counters.frostCast = c.time
+  timed(c, 'frost', 'slow', seconds)
 }
 
-function focus(c: Cast) {
+type Focus = Pick<Cast, 'counters' | 'time' | 'ranks' | 'value'>
+
+function focus(c: Focus) {
   let stacks = c.counters.focus ?? 0
   const expires = c.counters.focusExpires ?? 0
   if (!stacks || before(c.time, expires)) return stacks
@@ -41,6 +56,8 @@ function focus(c: Cast) {
   for (let i = 0; stacks && !before(c.time, after(expires, i * interval)); i++) stacks--
   return stacks
 }
+
+export const focused = (c: Focus) => focus(c) === c.value('AsheQ', 'MaxStacks', c.ranks.Q)
 
 export const ashe: Kit = {
   AA: (c) => {
@@ -50,7 +67,7 @@ export const ashe: Kit = {
     const base = active ? c.spell('AsheQ', 'EmpoweredDamage', c.ranks.Q) : c.stats.attackDamage
     const shots = active ? count(c.value('AsheQ', 'ShotsPerStrike', c.ranks.Q), 1, 10) : 1
     const bonus = slowed || active ? c.spell('AshePassive', 'DamageBonus') : 1
-    if (slowed) needsControl(c, c.counters.frostCast)
+    if (slowed) needsControl(c, 'frost')
     frost(c, c.value('AshePassive', 'SlowDuration', 1))
     if (c.ranks.Q && !active) {
       const stacks = focus(c)
@@ -64,7 +81,7 @@ export const ashe: Kit = {
     }))
   },
   Q: (c) => {
-    if (focus(c) !== c.value('AsheQ', 'MaxStacks')) refuse('stacks')
+    if (!focused(c)) refuse('stacks')
     c.counters.focusUntil = after(c.time, c.value('AsheQ', 'BuffDuration'))
     c.counters.focus = 0
     return []
@@ -136,6 +153,10 @@ function loveTap(rule: Rule): Rule {
     if (!c.counters.loveTap && c.conditions.sameTarget !== true) {
       hits.push(hit('physical', c.spell('MissFortunePassive', 'TotalDamage', 1), 'P'))
       c.note('newTarget')
+      if (c.refund && c.ranks.W) {
+        const seconds = c.value('MissFortuneViciousStrikes', 'LoveTapBaseRefund', c.ranks.W)
+        c.refund({ keys: ['W'], seconds, hasted: true })
+      }
     }
     c.counters.loveTap = 1
     return hits
@@ -149,7 +170,10 @@ export const missFortune: Kit = {
     c.note('first')
     return [{ ...hit('physical', c.spell('MissFortuneRicochetShot', 'TotalDamageTooltip')), onHit: true }]
   }),
-  W: utility,
+  W: (c) => {
+    if (c.refund) c.counters.strutUntil = after(c.time, c.value('MissFortuneViciousStrikes', 'ActiveDuration'))
+    return []
+  },
   E: (c) => {
     const script = 'MissFortuneScattershot'
     const rate = count(c.value(script, 'TicksPerSecond'), 1, 32)

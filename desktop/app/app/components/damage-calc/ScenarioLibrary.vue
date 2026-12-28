@@ -140,7 +140,7 @@ function download() {
     </div>
     <ul v-if="library.length" class="max-h-48 space-y-1 overflow-auto">
       <li v-for="(entry, i) in library" :key="i" class="flex gap-1">
-        <button class="dc-btn min-w-0 flex-1 break-all" @click="selectPreview(entry.value)">{{ entry.name }}</button>
+        <button class="dc-btn min-w-0 flex-1 break-words" @click="selectPreview(entry.value)">{{ entry.name }}</button>
         <button class="dc-btn" :aria-label="t('dc.removeName', { name: entry.name })" @click="write(library.filter((_, j) => j !== i), 'removed')">
           <UIcon name="i-tabler-trash" />
         </button>

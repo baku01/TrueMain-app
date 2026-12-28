@@ -1,3 +1,8 @@
+// https://wiki.leagueoflegends.com/en-us/V26.09: modifiers to damage dealt add
+// up instead of multiplying. Undocumented by Riot, so every one of them is here.
+const adds = 'adds to other damage modifiers (V26.09)'
+const starts = 'start of each cooldown'
+
 /**
  * Values the engine takes from https://wiki.leagueoflegends.com/en-us/ or from
  * play because no patch file carries them. No fingerprint can watch these, so
@@ -9,19 +14,27 @@ export const unwatched = {
   items: {
     2015: 'charges per attack', 3087: 'charges per attack', 3094: 'charges per attack', 3095: 'charges per attack',
     2510: 'delay of the second on-hit (0.2 s), Spellblade window (10 s)',
+    2523: adds, 3036: adds, 3147: adds, 4628: adds, 4633: adds, 6653: adds,
     3057: 'Spellblade window (10 s)', 3078: 'Spellblade window (10 s)', 3508: 'Spellblade window (10 s)',
     3877: 'Spellblade window (10 s)', 6662: 'Spellblade window (10 s)',
+    3107: 'delay of the active (2.5 s)',
+    3144: 'cooldown spent per attack (1 s)',
     3748: 'window of the active (10 s)',
     4645: 'bonus critical damage scales the amplification',
     6655: 'interval between repeated hits (0.25 s)',
     6665: 'seconds to leave combat (5 s)',
   },
   runes: {
-    8005: 'attack window (4 s), end of combat (5 s) and cooldown (6 s)',
+    8005: `attack window (4 s), end of combat (5 s) and cooldown (6 s), ${adds}`,
+    8008: 'values of ranged champions, stacks lost one by one (0.3 s)',
+    8010: 'adaptive force between levels 1 and 18, stacks per spell',
+    8014: adds, 8017: adds, 8224: adds,
     8112: 'delay of the strike (0.25 s)',
     8128: 'flight of the soul (1.75 s)',
     8214: 'flight (0.45 s) and stay (2 s)',
     8229: 'time to land (0.825 s)',
+    8299: `bonus between 60% and 30% health, ${adds}`,
+    8369: 'travel of the bonus damage (0.4 s)',
     8437: 'end of combat (3 s) and charged window (5 s)',
     8992: 'tick interval (0.5 s)',
   },
@@ -47,10 +60,25 @@ export const unwatched = {
     142: 'missiles of W (3)',
     518: 'attacks per W proc (3)',
   },
+  /** Read by the ability rotation alone, on top of the entry above. One per champion of `casting.ts`. */
+  rotations: {
+    1: starts, 12: starts, 21: starts, 25: starts, 61: starts, 103: starts, 111: starts, 201: starts, 518: starts,
+    22: `attack reset of Q, ${starts}`,
+    31: `cast time of Q and W (0.5 s), delay of Q (0.625 s), attack reset of E, ${starts}`,
+    51: `channel of R (1 s), attack reset of Q, ${starts}`,
+    54: `attack reset of W, ${starts}`,
+    57: `cast time of Q (0.3 s, 0.075 s locked after) and R (0.5 s), ${starts}`,
+    75: `attack reset of Q, ${starts}`,
+    81: `spells that grant Rising Spell Force, ${starts}`,
+    86: `attack reset of Q, ${starts}`,
+    89: `attack reset of Q, delay of R (0.625 s), ${starts}`,
+    99: `cast time of R (1 s), ${starts}`,
+    267: `delay of Q (0.7 s), ${starts}`,
+  },
 } as const
 
-export type Unwatched = 'items' | 'runes' | 'spells' | 'champions'
-const codes = { items: 'wikiItem', runes: 'wikiRune', spells: 'wikiSpell', champions: 'wikiChampion' } as const
+export type Unwatched = 'items' | 'runes' | 'spells' | 'champions' | 'rotations'
+const codes = { items: 'wikiItem', runes: 'wikiRune', spells: 'wikiSpell', champions: 'wikiChampion', rotations: 'wikiChampion' } as const
 
 /** Assumption codes such as `wikiSpell:14`, for the ids that rely on an unwatched value. */
 export function unwatchedCodes(kind: Unwatched, ids: readonly (number | null | undefined)[]): string[] {

@@ -177,11 +177,13 @@ describe('isolated simulations', () => {
     scenario.targets[0]!.health = 250
     const b = { ...scenario, crit: 'always' as const }
     // A: 100 at 0,1,2. B: 200 at 0,1. TTK difference +1 s.
-    expect(compareDamage(scenario, b, data).differences[0]).toEqual({ combo: -100, dps: -100, timeToKill: 1 })
+    expect(compareDamage(scenario, b, data).differences[0]).toMatchObject({ combo: -100, dps: -100, timeToKill: 1 })
     expect(compareDamage(scenario, scenario, data).differences[0]?.combo).toBe(0)
     expect(compareDamage(scenario, { ...b, duration: 2 }, data).differences[0]?.dps).toBeNull()
     expect(compareDamage(scenario, { ...b, combo: [{ key: 'Q' }] }, data).differences[0]?.combo).toBeNull()
     const targets = [{ ...scenario.targets[0]!, armor: 50 }]
-    expect(compareDamage(scenario, { ...b, targets }, data).differences[0]).toEqual({ combo: null, dps: null, timeToKill: null })
+    expect(compareDamage(scenario, { ...b, targets }, data).differences[0]).toEqual({
+      combo: null, dps: null, timeToKill: null, rotationDps: null, rotationTimeToKill: null,
+    })
   })
 })

@@ -136,19 +136,21 @@ describe('snapshot boundaries', () => {
     scenario.attacker.conditions = { form: 'human', distance: 650 }
     expect(run().line('W').total).toBe(4 * 10)
     // First hit at 1 s. Neither a proc nor its cooldown may start at 0.
-    for (const id of [3145, 6655, 4628]) {
+    for (const id of [3145, 6655]) {
       scenario.attacker.items = ids(id)
       expect(run().line('W').reason).toBe('timing')
     }
+    // Horizon Focus is read by each impact: every tick from 650 units gets 10%.
+    scenario.attacker.items = ids(4628)
+    expect(run().line('W').total).toBeCloseTo(4 * 11)
     scenario.attacker.items = []
     scenario.attacker.runes = [{ id: 8143, active: true }]
     expect(run().line('W').reason).toBe('timing')
   })
 
-  it('does not treat slot-specific haste as global haste', () => {
-    // Ten Legend stacks would change a 10 s basic cooldown to 1000 / 115 s.
+  it('leaves slot-specific haste to the rotation: a combo reads no cooldown', () => {
     const build = { runes: [{ id: 9105, stacks: 10 }] }
-    expect(fixture(build, [q(), q(9)]).run().combo.reason).toContain('haste')
+    expect(fixture(build, [q(), q(9)]).run().combo.total).toBe(200)
     expect(fixture(build, [q(), aa(9)]).run().combo.total).toBe(100 + 100)
     expect(fixture({ runes: ids(8106) }, [q(), q(9)]).run().combo.total).toBe(200)
   })

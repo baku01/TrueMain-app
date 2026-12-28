@@ -19,13 +19,15 @@ const SIZES = {
 
 const button = (page, name) => page.getByRole('button', { name, exact: true }).click()
 
+const dummy = { kind: 'dummy', health: 1000, armor: 0, magicResist: 0 }
+
 /** Opens a saved damage scenario the way a player does: pasted into the library. */
-const damageScenario = (championId, attacker = {}) => async (page) => {
+const damageScenario = (championId, attacker = {}, targets = [dummy], tab = 'Atacante') => async (page) => {
   const board = {
     version: 1,
     patch: '16.24.1',
     duration: 6,
-    targets: [{ kind: 'dummy', health: 1000, armor: 0, magicResist: 0 }],
+    targets,
     b: null,
     a: {
       crit: 'never',
@@ -37,7 +39,36 @@ const damageScenario = (championId, attacker = {}) => async (page) => {
   await page.getByRole('textbox', { name: 'Cole o link ou o JSON do cenário' }).fill(JSON.stringify(board))
   await button(page, 'Prévia')
   await button(page, 'Abrir e substituir o cenário atual')
-  await button(page, 'Atacante')
+  await button(page, tab)
+}
+
+/** Three candidates picked as a player picks them, two new slots, then the search. */
+const buildSearch = async (page) => {
+  await button(page, 'Buscar build')
+  for (const item of ['Rabadon', 'Luden', 'Zhonya']) {
+    await page.getByText('Adicionar candidato', { exact: true }).click()
+    await page.getByPlaceholder('Adicionar candidato').fill(item)
+    await page.getByRole('option', { name: new RegExp(item) }).first().click()
+  }
+  await page.getByRole('spinbutton', { name: 'Novos espaços' }).fill('2')
+  await button(page, 'Buscar builds')
+  await page.getByText('Melhores entre').waitFor()
+}
+
+/** Two saved scenarios, a long name and a short one, with the short one in preview. */
+const savedScenarios = async (page) => {
+  await button(page, 'Cenários')
+  const name = page.getByRole('textbox', { name: 'Nome local do cenário' })
+  for (const value of ['Lux contra tanque com Rabadon e Companheiro de Luden', 'Lux nível 11']) {
+    await name.fill(value)
+    await page.getByRole('button', { name: /^Salvar/ }).click()
+  }
+  await button(page, 'Lux nível 11')
+}
+
+const rotationOutside = async (page) => {
+  await damageScenario(21, {}, [dummy], 'Rotação')(page)
+  await page.locator('[data-outside]').evaluate(list => list.scrollIntoView({ block: 'center' }))
 }
 
 /** name, scenario, route, and a step to take on the page before the photograph. */
@@ -77,6 +108,18 @@ const SCREENS = [
   // Corki's E is one the engine refuses: what "not calculated" looks like.
   ['damage-refused', 'no-client', '/damage', damageScenario(42)],
   ['damage-combo', 'no-client', '/damage', page => button(page, 'Combo')],
+  ['damage-target', 'no-client', '/damage', page => button(page, 'Alvo')],
+  // Ashe with Plated Steelcaps and Spirit Visage, beside a training dummy.
+  ['damage-target-champion', 'no-client', '/damage', damageScenario(99, {}, [
+    { kind: 'champion', championId: 22, level: 11, items: [{ id: 3047 }, { id: 3065 }], runes: [], spells: [] },
+    dummy,
+  ], 'Alvo')],
+  // Lux's suggested order, beside the two damage per second figures.
+  ['damage-rotation', 'no-client', '/damage', damageScenario(99, {}, [dummy], 'Rotação')],
+  // Miss Fortune's Q is not in the reviewed kit: left out of the order, with its reason in view.
+  ['damage-rotation-out', 'no-client', '/damage', rotationOutside],
+  ['damage-search', 'no-client', '/damage', buildSearch],
+  ['damage-library', 'no-client', '/damage', savedScenarios],
   ['guides', 'lobby', '/guides'],
   ['items', 'lobby', '/items'],
   ['runes', 'lobby', '/items', page => page.getByText('Runas', { exact: true }).last().click()],

@@ -18,7 +18,7 @@ export const garen: Kit = {
   },
   W: utility,
   E: (c) => {
-    if (before(c.time, c.counters.shredUntil ?? 0)) refuse('effect')
+    const shredded = c.counters.shredUntil ?? 0
     // A saved aggregate must never survive a different inventory in search.
     const legacy = c.equipped ? undefined : c.conditions.itemAttackSpeed ?? (c.stats.attackSpeed === c.base.attackSpeed ? 0 : undefined)
     const items = c.speed.itemAttackSpeed ?? legacy
@@ -35,14 +35,16 @@ export const garen: Kit = {
     const reduction = value('ShredAmount')
     const duration = positive(value('Duration'), 'timing')
     c.note('judgment')
+    if (before(c.time, shredded)) c.note('judgmentCount')
     c.counters.channelUntil = after(c.time, duration)
     const lastRefresh = spins === threshold ? threshold : 1 + threshold * Math.floor((spins - 1) / threshold)
     c.counters.shredUntil = after(c.time, duration * lastRefresh / spins + value('ShredDuration'))
     c.counters.shredAmount = reduction
-    return Array.from({ length: spins }, (_, i) => ({
-      ...hit('physical', amount), delay: duration * (i + 1) / spins,
-      canCrit: true, armorReductionPercent: i < threshold ? 0 : reduction,
-    }))
+    return Array.from({ length: spins }, (_, i) => {
+      const delay = duration * (i + 1) / spins
+      const reduced = i >= threshold || before(after(c.time, delay), shredded)
+      return { ...hit('physical', amount), delay, canCrit: true, armorReductionPercent: reduced ? reduction : 0 }
+    })
   },
   R: (c) => {
     const missing = c.target.health - c.currentHealth

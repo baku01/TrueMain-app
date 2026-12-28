@@ -1,3 +1,11 @@
+import type { ControlRequest, CooldownRefund, Impact, ImpactChange, ImpactEffect, ImpactOutcome, Moment, SlotHaste, StatChange } from './impact-types'
+import type { PatchReview } from './patch-types'
+import type { BuildCooldowns, ManaRegen, RotationPlan, RotationResult } from './rotation-types'
+
+export type * from './impact-types'
+export type * from './patch-types'
+export type * from './rotation-types'
+
 /** Public contract for the offline calculator. Times are seconds, ratios are fractions (0.3 = 30%). */
 export type AbilityKey = 'Q' | 'W' | 'E' | 'R'
 export type ActionKey = AbilityKey | 'AA' | 'P' | 'D' | 'F' | 'item'
@@ -75,6 +83,8 @@ export interface DamageScenario {
   crit: CritMode
   /** Window for sustained damage, default 6. */
   duration?: number
+  /** Omit for the suggested order. */
+  rotation?: RotationPlan
 }
 
 export interface CombatStats {
@@ -108,15 +118,25 @@ export interface DamageHit {
   fixedAttack?: boolean
   onHit?: boolean
   attack?: boolean
+  /** Tick of a burn applied `delay` seconds after the cast. A later application of the group drops the ticks still to come. */
+  renew?: { group: string, delay?: number }
+  /** Damage over time, which does not wake a sleeping target. Implied by `renew`. */
+  periodic?: true
 }
+export type ControlKind = 'slow' | 'root' | 'stun' | 'charm' | 'fear' | 'taunt' | 'sleep' | 'polymorph' | 'silence' | 'disarm'
+  | 'ground' | 'airborne' | 'suppress' | 'drowsy' | 'nearsight' | 'stasis' | 'blind' | 'cripple' | 'berserk'
 export interface ControlEffect {
-  kind: 'root' | 'stun' | 'slow' | 'charm'
+  kind: ControlKind
   start: number
   end: number
 }
 export interface DamageEvent {
   /** Applied after damage, half-open window. Omitted when unconfirmed. */
   control?: ControlEffect
+  /** A share of an earlier hit, held back by the target and landing now. */
+  stored?: true
+  /** Took the remaining health without dealing damage. */
+  execute?: true
   time: number
   step: number
   key: ActionKey
@@ -164,6 +184,8 @@ export interface TargetResult {
   lines: DamageLine[]
   combo: DamageLine
   fight: FightResult
+  /** Abilities and attacks. `fight` stays attacks alone. */
+  rotation?: RotationResult
 }
 export interface DamageResult {
   patch: string
@@ -174,7 +196,7 @@ export interface DamageComparison {
   a: DamageResult
   b: DamageResult
   /** A minus B for the same targets, null if not comparable. */
-  differences: { combo: number | null, dps: number | null, timeToKill: number | null }[]
+  differences: Record<'combo' | 'dps' | 'timeToKill' | 'rotationDps' | 'rotationTimeToKill', number | null>[]
 }
 
 /** Item/rune integration. Additions are flat except percentage fields. */
@@ -203,8 +225,12 @@ export interface EffectContext {
 export interface EffectResult {
   reason?: DamageReason
   hits?: DamageHit[]
-  /** Multipliers on post-resistance damage. */
+  /** Factors of their own on post-resistance damage. */
   multipliers?: Partial<DamageSplit>
+  /** SUM of the bonuses to damage dealt, for every hit of the cast. */
+  amplify?: Partial<DamageSplit>
+  controls?: ControlRequest[]
+  refund?: CooldownRefund
 }
 export interface BuildEffects {
   /** Permanent attack speed fraction from items alone, before runes. */
@@ -220,6 +246,18 @@ export interface BuildEffects {
   assumptions?: string[]
   /** Once per cast, including D/F and item activations. */
   onCast?: (context: EffectContext, hits: readonly DamageHit[]) => EffectResult
+  /** Attacker only. Before every action, and read-only to time the next attack. */
+  statsAt?: (moment: Moment) => StatChange | undefined
+  /** Every impact, before resistances. */
+  onImpact?: (impact: Impact) => ImpactChange | undefined
+  /** The same impact, after shield and health. */
+  afterImpact?: (outcome: ImpactOutcome) => ImpactEffect | undefined
+  /** Permanent. Only the ability rotation spends cooldowns. */
+  slotHaste?: SlotHaste
+  cooldowns?: BuildCooldowns
+  manaRegen?: ManaRegen
+  /** Items and runes whose slows and disables are declared in `controls`. */
+  timedControls?: readonly number[]
 }
 export type ResolveBuild = (context: BuildContext) => BuildEffects
 
@@ -234,30 +272,12 @@ export interface ChampionNumbers {
   /** Buttons and marks whose duration, copied into our code, no longer matches the file. */
   stale?: ReadonlySet<string>
 }
-/** Ids that match the reviewed patch. Null: the source could not be read, so nothing is vouched for. */
-export interface PatchReview {
-  /** Patch whose rules a person checked, e.g. 16.24. */
-  rules: string
-  items: ReadonlySet<number> | null
-  runes: ReadonlySet<number> | null
-  spells: ReadonlySet<number> | null
-}
 export interface DamageData {
   patch: string
   champions: Record<number, ChampionNumbers>
   resolveBuild?: ResolveBuild
   review?: PatchReview
 }
-export interface PatchChoice {
-  /** Newest usable patch, e.g. 16.24.1. Every asset of the calculator must come from it. */
-  patch: string
-  /** Newest patch Data Dragon lists. */
-  game: string
-  rules: string
-  /** Why `patch` is older than `game`. */
-  reason: 'patchSeason' | 'patchSources' | null
-}
-
 /** Implemented and exported from ~/utils/damage/index. Loading is separate from pure evaluation. */
 export type LoadDamageData = (patch: string, championIds: number[], resolveBuild?: ResolveBuild) => Promise<DamageData>
 export type CalculateDamage = (scenario: DamageScenario, data: DamageData) => DamageResult

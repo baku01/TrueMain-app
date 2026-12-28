@@ -49,7 +49,7 @@ it('uses edge-to-edge range for basic damage only', () => {
   scenario.attacker.conditions = { distance: 700 }
   expect(run('AA').combo.total).toBeCloseTo(155 * 1.1)
   scenario.attacker.items = ids(2523, 1043)
-  expect(run('AA').combo.reason).toBe('effect') // Recurve Bow is not basic damage
+  expect(run('AA').combo.total).toBeCloseTo(155 * 1.1 + 15) // Recurve Bow is not basic damage
 })
 
 it('ticks six times on a single target with the combat bonus at each tick', () => {
@@ -60,8 +60,9 @@ it('ticks six times on a single target with the combat bonus at each tick', () =
   expect(result.total).toBeCloseTo(100 + 30 * (1 + 2 * 1.02 + 2 * 1.04 + 1.06))
   scenario.combo = [{ key: 'Q' }, { key: 'AA', delay: 2 }]
   expect(run().combo.total).toBeCloseTo(285.4 + 104)
+  // A second Q renews the burn on the running cadence: ticks up to 4 s, at most 6%.
   scenario.combo = [{ key: 'Q' }, { key: 'Q', delay: 1 }]
-  expect(run().combo.reason).toBe('timing')
+  expect(run().combo.total).toBeCloseTo(100 + 102 + 30 * (1 + 2 * 1.02 + 2 * 1.04 + 3 * 1.06))
   scenario.attacker.items = ids(2508)
   expect(run('Q').combo.total).toBeCloseTo(100 + 6 * 2.5)
 })

@@ -1,24 +1,24 @@
 import type { RuneTreeResponse } from '#shared/types/static-data'
-import type { BuildContext, BuildEffects, DamageHit, EffectContext, EffectResult, ResolveBuild } from '../types'
+import type {
+  BuildContext, BuildEffects, DamageHit, EffectContext, EffectResult, Impact, ImpactOutcome, Moment, ResolveBuild,
+} from '../types'
 import type { BuildRoster } from './attributes'
 import type { BuildItems, DamageShop } from './shop'
 import { getActiveLocale } from '#common/utils/i18n'
-import { after, before } from '../clock'
 import { failure, refuse } from '../errors'
 import { supportedPatch } from '../patch'
-import { amplifiable } from './amplification'
 import { attributes } from './attributes'
-import { giantSlayer, outgoingItems } from './item-amplifiers'
+import { composeAfterImpact, composeOnImpact, composeSlotHaste, composeStatsAt } from './impact'
 import { attackModifiers } from './item-attacks'
-import { cinderbloom, itemHits, platingEffect, reviewedEffect } from './item-effects'
-import { itemTenacity } from './item-tenacity'
+import { itemControls, itemHits, reviewedEffect, timedItems } from './item-effects'
+import { itemCooldowns, itemManaRegen } from './item-rotation'
+import { itemStacksOnCast } from './item-stats'
 import { snapshotGuard } from './progression'
-import { resistanceEffects } from './resistances'
 import { runeEffects } from './rune-effects'
-import { runeTenacity, validRuneSelection } from './runes'
+import { runeAssumptions } from './rune-impact'
+import { runeManaRegen, validRuneSelection } from './runes'
 import { buildCost, createDamageShop } from './shop'
-import { castSpell, checkSpellSpeed, smiteSlow, validateSpells } from './spells'
-import { corruption, defensiveStats } from './sustained'
+import { castSpell, checkSpellSpeed, spellControls, spellCooldowns, validateSpells } from './spells'
 
 export { itemTenacity } from './item-tenacity'
 export { buildCost, createDamageShop, readItemStats } from './shop'
@@ -27,48 +27,67 @@ export { validRuneSelection } from './runes'
 export { searchBuilds } from './search'
 export type { Search, SearchResult, Suggestion } from './search'
 
-function applyCast(owner: BuildContext, cast: EffectContext, hits: readonly DamageHit[], stats: ReturnType<typeof attributes>, pt: boolean): EffectResult {
-  const { items, runes } = owner.build
-  if (owner.side === 'target') {
-    // Control still uses the full duration. Refuse what a shorter one could change.
-    if (cast.counters.runeNeedsControl && (itemTenacity(items) || runeTenacity(runes))) {
-      refuse(pt
-        ? 'O resultado depende da duração do controle e a tenacidade do alvo ainda não é aplicada.'
-        : 'This result depends on control duration and target tenacity is not applied yet.')
-    }
-    const plating = platingEffect(items, hits)
-    const multipliers = defensiveStats(owner, cast, hits)
-    for (const type of ['physical', 'magic'] as const)
-      multipliers[type] *= plating.multipliers?.[type] ?? 1
-    giantSlayer(owner, cast, hits, multipliers)
-    return { multipliers }
-  }
+type Attributes = ReturnType<typeof attributes>
+
+// What happens once per cast. Everything that reads a single impact is in the hooks.
+function applyCast(
+  owner: BuildContext, cast: EffectContext, hits: readonly DamageHit[], stats: Attributes, roster: BuildRoster, pt: boolean,
+): EffectResult {
+  const { items } = owner.build
   if (cast.key === 'item' && !items.some(item => item.id === cast.itemId)) refuse('build')
+  // Overlord's Bloodmail is read once, so a step cannot move the health it saw.
+  if (items.some(item => item.id === 2501)
+    && cast.conditions.attackerHealthFraction !== owner.build.conditions?.attackerHealthFraction) refuse('variant')
   checkSpellSpeed(owner, cast, hits, pt)
   const spell = castSpell(owner, cast, stats.summonerHaste, pt)
   const added = [...spell, ...itemHits(owner, cast, [...hits, ...spell], stats.itemHaste)]
-  const { counters, time } = cast
-  const pending = before(time, counters.pendingBonusHit ?? 0)
-  const pressed = before(time, counters.pressUntil ?? 0)
-  const focused = before(time, counters.hypershotUntil ?? 0)
-  const rune = runeEffects(owner, cast, hits, added)
-  smiteSlow(owner, cast)
-  const all = [...hits, ...added]
-  const critical = cinderbloom(items, cast, all, stats.bonus.critDamage)
-  const { scale, horizon } = resistanceEffects(items, cast, hits, all)
-  attackModifiers(owner, cast, all, scale, stats.itemHaste)
-  // The engine locks a hit's multiplier at cast time. Do not keep an old
-  // scale on outstanding echoes when the next action activates a buff.
-  if (pending && ((!pressed && before(time, counters.pressUntil ?? 0))
-    || (!focused && before(time, counters.hypershotUntil ?? 0)))) refuse('timing')
-  for (const hit of all) {
-    if (hit.delay && amplifiable(hit))
-      counters.pendingBonusHit = Math.max(counters.pendingBonusHit ?? 0, after(time, hit.delay))
+  runeEffects(owner, cast, hits, added, owner.championId == null ? undefined : roster[owner.championId])
+  const refund = itemStacksOnCast(owner, cast, stats.itemHaste)
+  const multipliers = attackModifiers(owner, cast, [...hits, ...added], stats.itemHaste)
+  const controls = [...spellControls(owner, cast), ...itemControls(cast)]
+  return {
+    hits: added,
+    ...(multipliers && { multipliers }),
+    ...(controls.length && { controls }),
+    ...(refund && { refund }),
   }
-  const rift = items.find(item => item.id === 4633)
-  const voidBonus = rift ? corruption(rift, cast, all) : 0
-  outgoingItems(items, cast, all, scale, rune + horizon + voidBonus, critical)
-  return { hits: added, multipliers: scale }
+}
+
+// What only the ability rotation reads.
+function rotationInputs(owner: BuildContext, stats: Attributes): Partial<BuildEffects> {
+  // Unknown on either side leaves the whole amount unknown.
+  const worn = itemManaRegen(owner)
+  const page = runeManaRegen(owner)
+  const manaRegen = worn && page && { flat: worn.flat + page.flat, percent: worn.percent + page.percent }
+  return {
+    cooldowns: { ...spellCooldowns(owner, stats.summonerHaste), items: itemCooldowns(owner, stats.itemHaste) },
+    ...(manaRegen && { manaRegen }),
+  }
+}
+
+// Without its stacks a haste has no value. A combo reads no cooldown.
+function slotHaste(owner: BuildContext) {
+  try {
+    return composeSlotHaste(owner)
+  }
+  catch {
+    return undefined
+  }
+}
+
+/** The hooks of a side that wears items or runes. */
+function hooks(owner: BuildContext, stats: Attributes): Partial<BuildEffects> {
+  const { items, runes } = owner.build
+  if (!items.length && !runes.length) return {}
+  const haste = slotHaste(owner)
+  const timed = timedItems.filter(id => items.some(item => item.id === id))
+  return {
+    ...(owner.side === 'attacker' && { statsAt: (moment: Moment) => composeStatsAt(owner, moment, stats) }),
+    onImpact: (impact: Impact) => composeOnImpact(owner, impact),
+    afterImpact: (outcome: ImpactOutcome) => composeAfterImpact(owner, outcome, stats.itemHaste),
+    ...(haste && { slotHaste: haste }),
+    ...(timed.length && { timedControls: timed }),
+  }
 }
 
 function resolve(owner: BuildContext, shop: DamageShop, tree: RuneTreeResponse | null | undefined, roster: BuildRoster, pt: boolean): BuildEffects {
@@ -92,16 +111,23 @@ function resolve(owner: BuildContext, shop: DamageShop, tree: RuneTreeResponse |
     if (!tree) refuse('data')
     if (!validRuneSelection(build.runes, tree)) refuse(pt ? 'Combinação de runas inválida' : 'Invalid rune combination')
   }
+  // Haunting Guise builds into Liandry's Torment and they share one passive.
+  if (side === 'attacker' && build.items.some(i => i.id === 3147) && build.items.some(i => i.id === 6653)) refuse('effect')
   const stats = attributes(owner, shop, roster)
   if (build.items.length || build.runes.length) {
     assumptions.push(pt
-      ? 'Um alvo, sem cura ou movimento. Efeitos prontos no início, salvo condição informada. Acúmulos iniciais têm duração completa em 0 s.'
-      : 'One target, no healing or movement. Effects start ready unless specified. Initial stacks have their full duration at 0 s.')
+      ? 'Um alvo, sem aliados, cura ou movimento. Efeitos prontos no início, salvo condição informada. Acúmulos iniciais têm duração completa em 0 s.'
+      : 'One target, no allies, healing or movement. Effects start ready unless specified. Initial stacks have their full duration at 0 s.')
   }
-  if (build.items.some(item => [3003, 3004, 3070, 3119].includes(item.id))) {
+  if (build.items.some(item => [2526, 3003, 3004, 3070, 3119].includes(item.id))) {
     assumptions.push(pt
       ? 'Nos itens de mana acumulável, informe em acúmulos os pontos de mana já obtidos.'
       : 'For mana-stacking items, enter the mana points already earned as stacks.')
+  }
+  if (side === 'attacker' && build.items.some(item => item.id === 3032)) {
+    assumptions.push(pt
+      ? 'Na Yun Tal, informe em acúmulos os pontos de chance de crítico já obtidos, de 0 a 25.'
+      : 'For Yun Tal, enter the critical strike chance points already earned as stacks, 0 to 25.')
   }
   if (build.items.some(item => item.id === 6657) || build.runes.some(rune => rune.id === 8236)) {
     assumptions.push(pt
@@ -117,6 +143,11 @@ function resolve(owner: BuildContext, shop: DamageShop, tree: RuneTreeResponse |
     assumptions.push(pt
       ? 'Vida informada do boneco é base. Para a C44, informe a distância entre as bordas dos campeões.'
       : 'Dummy health is base health. For C44, enter edge-to-edge champion distance.')
+  }
+  if (side === 'attacker' && build.items.some(i => i.id === 2501) && build.conditions?.attackerHealthFraction == null) {
+    assumptions.push(pt
+      ? 'Armadura Sangrenta do Suserano: vida cheia, salvo a fração informada.'
+      : 'Overlord\'s Bloodmail: full health unless a fraction is given.')
   }
   if (side === 'attacker' && build.spells.includes(14)) {
     assumptions.push(pt
@@ -139,16 +170,19 @@ function resolve(owner: BuildContext, shop: DamageShop, tree: RuneTreeResponse |
   if (side === 'target' && build.spells.length) {
     assumptions.push(pt ? 'O alvo não usa feitiços de invocador.' : 'The target does not cast summoner spells.')
   }
+  assumptions.push(...runeAssumptions(owner, pt))
   const checkSnapshot = snapshotGuard(owner, pt)
   return {
     bonus: stats.bonus, bonusMana: stats.bonusMana ?? 0, assumptions,
     ...(side === 'attacker' && {
       itemAttackSpeed: stats.itemAttackSpeed,
+      ...rotationInputs(owner, stats),
       ...('moveSpeedFlat' in stats && { moveSpeedFlat: stats.moveSpeedFlat, moveSpeedPercent: stats.moveSpeedPercent }),
     }),
+    ...hooks(owner, stats),
     onCast(cast, hits) {
       try {
-        const result = applyCast(owner, cast, hits, stats, pt)
+        const result = side === 'attacker' ? applyCast(owner, cast, hits, stats, roster, pt) : {}
         if (checkSnapshot) checkSnapshot(cast, result.hits?.length ? [...hits, ...result.hits] : hits)
         return result
       }

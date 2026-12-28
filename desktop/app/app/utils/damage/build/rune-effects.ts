@@ -1,13 +1,13 @@
-import type { BuildContext, DamageHit, EffectContext } from '../types'
+import type { BuildContext, ChampionNumbers, DamageHit, EffectContext } from '../types'
 import { after, before } from '../clock'
-import { numeric, refuse } from '../errors'
-import { amplifiable } from './amplification'
+import { refuse } from '../errors'
 import { adaptive } from './attributes'
 import { abilityDamage } from './item-effects'
-import { cheapShotGaps, unmarkedDash } from './rune-coverage'
+import { unmarkedDash } from './rune-coverage'
 import { harvest } from './rune-domination'
+import { runeOnCast } from './rune-impact'
 import { resolveRunes } from './rune-resolve'
-import { axiom, sorcery } from './rune-sorcery'
+import { sorcery } from './rune-sorcery'
 import { stacks } from './runes'
 
 // Sources: https://wiki.leagueoflegends.com/en-us/ + the named rune.
@@ -33,30 +33,17 @@ function electrocute(owner: BuildContext, cast: EffectContext): DamageHit | unde
   }
 }
 
-function threshold(cast: EffectContext, hits: DamageHit[], below: boolean) {
-  const fraction = cast.currentHealth / cast.target.health
-  // Coup de Grace and Cut Down cannot switch sides of their threshold
-  // during a cast with just one immediate, eligible damage instance.
-  const stable = below ? fraction < 0.4 : fraction <= 0.6
-  if (!stable && hits.some((h, i) => amplifiable(h) && (h.delay || i))) refuse('timing')
-  return below ? fraction < 0.4 : fraction > 0.6
-}
-
-// Press the Attack. The triggering hit and initial proc precede the buff.
+// Press the Attack. The triggering hit and initial proc precede the buff, which
+// `runeOnImpact` reads.
 function press(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[], added: DamageHit[], initial?: number) {
-  const { counters, attacker, time } = cast
-  const boosted = before(time, counters.pressUntil ?? 0)
-  // Ignite ticks keep combat active even if Press the Attack starts
-  // between ticks. An intervening attack cannot shorten that window.
+  const { counters, attacker, time, step } = cast
+  // Ignite ticks and echoes keep combat active even if Press the Attack starts
+  // between them. An intervening attack cannot shorten that window.
   for (const hit of added) {
-    if (hit.delay && !amplifiable(hit))
-      counters.pressBurnUntil = Math.max(counters.pressBurnUntil ?? 0, after(time, hit.delay))
+    if (hit.delay) counters.pressBurnUntil = Math.max(counters.pressBurnUntil ?? 0, after(time, hit.delay))
   }
   const expires = after(Math.max(time, counters.pressBurnUntil ?? 0), 5)
-  if (boosted) {
-    if ([...original, ...added].some(h => h.delay && amplifiable(h))) refuse('timing')
-    counters.pressUntil = expires
-  }
+  if (before(time, counters.pressUntil ?? 0)) counters.pressUntil = expires
   const contacts = original.filter(h => h.onHit || h.attack)
   if (contacts.length && !before(time, counters.pressReady ?? 0)) {
     if (contacts.length > 1 || contacts.some(h => h.delay)) refuse('timing')
@@ -72,12 +59,15 @@ function press(owner: BuildContext, cast: EffectContext, original: readonly Dama
       })
       counters.pressUntil = expires
       counters.pressReady = after(time, 6)
+      counters.pressStep = step + 1
+      counters.pressAt = time
     }
   }
-  return boosted ? 0.08 : 0
 }
 
-export function runeEffects(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[], added: DamageHit[]) {
+export function runeEffects(
+  owner: BuildContext, cast: EffectContext, original: readonly DamageHit[], added: DamageHit[], numbers?: ChampionNumbers,
+) {
   const { time, counters, conditions } = cast
   const runes = owner.build.runes
   const elixir = runes.some(r => r.id === 8313 && r.active)
@@ -95,14 +85,14 @@ export function runeEffects(owner: BuildContext, cast: EffectContext, original: 
     if (flash || rocketbelt || conditions.mobility === true) counters.impactUntil = after(time, 4)
   }
   resolveRunes(owner, cast, original, added)
-  if (!first) return 0
-  let bonus = 0
+  runeOnCast(owner, cast, added, numbers)
+  if (!first) return
   const keystone = runes.find(r => [8128, 8214, 8229, 8992].includes(r.id))
   if (keystone?.id === 8128) harvest(owner, cast, keystone, original, added)
   else if (keystone) sorcery(owner, cast, keystone.id, original, added)
   for (const { id, active, stacks: initial } of runes) {
-    if (first.delay && (id === 8126 || id === 8143 || id === 8237 || id === 8112)) refuse('timing')
-    if (id === 8005) bonus += press(owner, cast, original, added, initial)
+    if (first.delay && (id === 8143 || id === 8237 || id === 8112)) refuse('timing')
+    if (id === 8005) press(owner, cast, original, added, initial)
     const source = String(id)
     if (id === 8112) { // Electrocute, once per damaging cast, not per missile
       const proc = electrocute(owner, cast)
@@ -112,17 +102,6 @@ export function runeEffects(owner: BuildContext, cast: EffectContext, original: 
       // Scorch
       added.push({ source, type: 'magic', amount: 20 + 20 * progress, delay: 1 })
       counters.scorchReady = after(time, 10)
-    }
-    if (id === 8126 && !before(time, counters.cheapReady ?? 0)) { // Cheap Shot
-      const controlled = before(time, counters.slowEnd ?? 0) || before(time, counters.lockEnd ?? 0)
-      const cc = conditions.ccImmune ? false : controlled || (conditions.impaired ?? active)
-      if (typeof cc !== 'boolean') refuse('passive')
-      if (cc) {
-        // The defender sees the target inventory only after the attacking hook.
-        if (controlled) counters.runeNeedsControl = 1
-        added.push({ source, type: 'true', amount: 10 + 35 * progress })
-        counters.cheapReady = after(time, 4)
-      }
     }
     if (id === 8143 && !before(time, counters.impactReady ?? 0)) { // Sudden Impact
       // The caller marks a qualifying dash, blink or stealth exit.
@@ -134,21 +113,5 @@ export function runeEffects(owner: BuildContext, cast: EffectContext, original: 
       }
     }
   }
-  // Rune procs above are later impacts too, so Cheap Shot is checked last.
-  if (runes.some(r => r.id === 8126)) cheapShotGaps(owner, cast, original, added)
-  const hits = [...original, ...added]
-  if (elixir && hits.some(h => !before(after(time, h.delay ?? 0), 60))) refuse('timing')
-  if (runes.some(r => r.id === 8224)) bonus += axiom(owner, cast, original, added)
-  if (!hits.some(amplifiable)) return 0
-  for (const { id } of runes) {
-    if (id === 8014 && threshold(cast, hits, true)) bonus += 0.08 // Coup de Grace
-    if (id === 8017 && threshold(cast, hits, false)) bonus += 0.08 // Cut Down
-    if (id === 8299) { // Last Stand, attacker HP is not the target's HP
-      const hp = numeric(conditions.attackerHealthFraction, 'stats')
-      if (hp <= 0 || hp > 1) refuse('stats')
-      if (hp <= 0.3) bonus += 0.11
-      else if (hp < 0.6) refuse('variant') // intermediate breakpoints not certified
-    }
-  }
-  return bonus
+  if (elixir && [...original, ...added].some(h => !before(after(time, h.delay ?? 0), 60))) refuse('timing')
 }

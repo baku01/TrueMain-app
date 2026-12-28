@@ -1,7 +1,7 @@
-import type { BuildContext, DamageHit, DamageItem, DamageSplit, EffectContext } from '../types'
+import type { BuildContext, DamageHit, DamageItem, EffectContext } from '../types'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
-import { amplifiable, amplify } from './amplification'
+import { seethe } from './item-stats'
 import { enabled, stacks } from './runes'
 import { cooldown } from './spells'
 
@@ -58,24 +58,41 @@ export function attackProc(owner: BuildContext, item: DamageItem, cast: EffectCo
 export function secondContact(owner: BuildContext, original: readonly DamageHit[], added: DamageHit[]) {
   if (!added.some(hit => hit.source === '2510')) return
   if (original.length !== 1 || owner.build.runes.some(r => [8005, 8008].includes(r.id))
-    || owner.build.items.some(i => [3153, 3748, 3181, 6672, 6699].includes(i.id))
+    || owner.build.items.some(i => [3124, 3153, 3748, 3181, 6672, 6699].includes(i.id))
     || [17, 31, 67, 110, 201, 236, 267, 518].includes(owner.championId ?? 0)) refuse('timing')
   for (const hit of added.filter(h => ['1043', '3091', '3115'].includes(h.source ?? '')))
     added.push({ ...hit, delay: 0.2 })
 }
 
-export function attackModifiers(owner: BuildContext, cast: EffectContext, hits: DamageHit[], scale: DamageSplit, haste: number) {
+// Guinsoo's Rageblade: fully stacked, every third attack applies its on-hit
+// effects twice, the second 0.15 s later (wiki, V26.14). Only flat item on-hit
+// effects are known to repeat as they are.
+export function phantomHit(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[], added: DamageHit[]) {
+  const rage = owner.build.items.find(item => item.id === 3124)
+  if (!rage || cast.key !== 'AA') return
+  const { counters, time } = cast
+  if (seethe(rage, counters, time) < 4) {
+    // Whether the count survives the stacks falling off is not known.
+    if (counters.phantom) refuse('stacks')
+    return
+  }
+  counters.phantom = ((counters.phantom ?? 0) + 1) % 3
+  if (counters.phantom) return
+  if (original.length !== 1 || [17, 31, 67, 110, 201, 236, 267, 518].includes(owner.championId ?? 0)
+    || owner.build.items.some(i => [2015, 2510, 3087, 3094, 3095, 3153, 3181, 3748, 6672, 6699].includes(i.id))
+    || owner.build.runes.some(r => [8005, 8008, 8437, 9923].includes(r.id))) refuse('effect')
+  for (const hit of added.filter(h => ['3124', '1043', '3091', '3115'].includes(h.source ?? '')))
+    added.push({ ...hit, delay: 0.15 })
+}
+
+/** Bloodsong marks the target; Sundered Sky turns an attack into its critical. */
+export function attackModifiers(owner: BuildContext, cast: EffectContext, hits: DamageHit[], haste: number) {
   const { counters, time, attacker } = cast
   if (hits.some(h => h.source === '3877')) {
     if (typeof cast.conditions.melee !== 'boolean') refuse('form')
-    if (before(time, counters.pendingBonusHit ?? 0)) refuse('timing')
+    // Read by each impact from the triggering attack on (item-impact.ts).
     counters.exposeUntil = after(time, 4)
     counters.exposeBonus = cast.conditions.melee ? 0.08 : 0.05
-  }
-  if (before(time, counters.exposeUntil ?? 0)) {
-    if (hits.some(h => amplifiable(h) && h.delay && !before(after(time, h.delay), counters.exposeUntil!))) refuse('timing')
-    // Bloodsong increases damage received starting on the triggering attack.
-    amplify(scale, hits, counters.exposeBonus!)
   }
   const sky = owner.build.items.find(i => i.id === 6610)
   if (!sky || !hits.some(h => h.attack) || before(time, counters.skyReady ?? 0)) return
@@ -83,6 +100,6 @@ export function attackModifiers(owner: BuildContext, cast: EffectContext, hits: 
   // knowing the champion's special critical formula and random roll.
   if (sky.active === false || cast.key !== 'AA' || attacker.critChance || hits.length !== 1
     || hits[0]?.type !== 'physical' || hits[0].amount !== attacker.attackDamage) refuse('effect')
-  scale.physical *= 0.8 * attacker.critDamage
   counters.skyReady = after(time, cooldown(10, haste))
+  return { physical: 0.8 * attacker.critDamage }
 }

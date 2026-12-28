@@ -1,6 +1,8 @@
-import type { AbilityKey, DamageData, DamageScenario, DamageTarget } from './types'
+import type { AbilityKey, ChampionNumbers, Conditions, DamageData, DamageScenario, DamageTarget } from './types'
+import { isMelee } from './champion-stats'
 import { applyPassives, kits } from './champions'
 import { count } from './champions/rule'
+import { tenacity } from './control'
 import { numeric, positive, refuse } from './errors'
 import { valueAt } from './formula'
 import { initialState } from './initial'
@@ -10,6 +12,12 @@ import { unwatchedPremises } from './review'
 import { baseStats, equipped, targetBase } from './stats'
 
 const skills: AbilityKey[] = ['Q', 'W', 'E', 'R']
+
+/** What the user states wins. A champion with two forms has to be asked. */
+function fillMelee(conditions: Conditions, numbers?: ChampionNumbers) {
+  const melee = numbers?.bin && isMelee(numbers)
+  if (melee != null) conditions.melee ??= melee
+}
 
 /** Only the reviewed Rift kits use this standard rank progression. */
 export function prepare(scenario: DamageScenario, target: DamageTarget, data: DamageData) {
@@ -38,6 +46,7 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
   if (spent > attacker.level) refuse('rank')
   if (attacker.items.some(i => i.id === 3004) && initial.conditions.baseMana == null)
     initial.conditions.baseMana = baseMana(numbers, attacker.level)
+  fillMelee(initial.conditions, numbers)
   const own = equipped({
     side: 'attacker', patch, championId: attacker.championId, level: attacker.level,
     base, build: attacker,
@@ -52,11 +61,13 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
   }
   applyPassives(own.stats, attacker, numbers)
   const defense = targetBase(target, data)
+  const targetConditions = { ...target.conditions }
+  if (target.championId != null) fillMelee(targetConditions, data.champions[target.championId])
   const enemy = equipped({
     side: 'target', patch, championId: target.championId ?? null, level: target.level ?? attacker.level,
     base: defense,
     build: {
-      items: target.items ?? [], runes: target.runes ?? [], spells: target.spells ?? [], conditions: target.conditions,
+      items: target.items ?? [], runes: target.runes ?? [], spells: target.spells ?? [], conditions: targetConditions,
     },
   }, data)
   const health = positive(target.currentHealth ?? enemy.stats.health, 'target')
@@ -66,7 +77,7 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
   if (target.kind === 'champion') assumptions.push('baseTarget')
   if (shield) assumptions.push('shield')
   if (scenario.crit === 'average' && own.stats.critChance > 0) assumptions.push('expected')
-  return { initial, kit, numbers, base, own, defense, enemy, health, shield, assumptions, scenario }
+  return { initial, kit, numbers, base, own, defense, enemy, health, shield, assumptions, scenario, target, tenacity: tenacity(target) }
 }
 
 export type Prepared = ReturnType<typeof prepare>

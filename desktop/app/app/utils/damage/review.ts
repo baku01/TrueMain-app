@@ -1,5 +1,5 @@
 import type { Prints } from './fingerprint'
-import type { BuildContext, ChampionNumbers, DamageAttacker, DamageTarget, PatchReview } from './types'
+import type { BuildContext, ChampionNumbers, DamageAttacker, DamageScenario, DamageTarget, PatchReview } from './types'
 import type { Unwatched } from './wiki'
 import { refuse } from './errors'
 import { championPrints } from './fingerprint'
@@ -64,12 +64,19 @@ export function checkBuild(review: PatchReview | undefined, { build, side }: Bui
   if (side === 'attacker') check(build.spells, review.spells, 'changedSpell')
 }
 
+const watched = (patch: string) => patch === unwatched.patch || patch.startsWith(unwatched.patch + '.')
+
 /** Outside the patch they were read in, values without a file stay in use but are never silent. */
 export function unwatchedPremises(patch: string, attacker: DamageAttacker, target: DamageTarget): string[] {
-  if (patch === unwatched.patch || patch.startsWith(unwatched.patch + '.')) return []
+  if (watched(patch)) return []
   const ids = (kind: 'items' | 'runes') => [...attacker[kind], ...target[kind] ?? []].map(({ id }) => id)
   const used: [Unwatched, (number | undefined)[]][] = [
     ['champions', [attacker.championId]], ['items', ids('items')], ['runes', ids('runes')], ['spells', attacker.spells],
   ]
   return used.flatMap(([kind, list]) => unwatchedCodes(kind, list))
+}
+
+/** What only the rotation reads. The other lines of the same champion stay without the premise. */
+export function rotationPremises({ patch, attacker }: DamageScenario): string[] {
+  return watched(patch) ? [] : unwatchedCodes('rotations', [attacker.championId])
 }
