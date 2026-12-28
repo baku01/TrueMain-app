@@ -40,3 +40,10 @@ it('asks for the stones only on the buttons that set them off', () => {
   expect(declareText('declare:163:workedGround')).toContain('state it on the step')
   expect(declareText('declare:7:mimic')).toContain('R copies')
 })
+
+it('names the same key by what it does on each champion', () => {
+  expect(reasons(declared(result([['W', 'variant']], 'variant'), scenario(266, undefined, [{ key: 'W' }]))))
+    .toEqual(['declare:266:tether', 'declare:266:tether', 'fight'])
+  expect(declareText('declare:266:tether')).toContain('W chain holds')
+  expect(declareText('declare:498:feathersHit')).toContain('E feathers through the target')
+})

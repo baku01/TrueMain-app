@@ -115,7 +115,7 @@ const interpolation = new Set([
 ])
 
 /** Keep the real intermediate levels. Tooltip ranges discard the internal breakpoints. */
-function levelValue(part: Node, level: number) {
+export function levelValue(part: Node, level: number) {
   if (part.__type === 'ByCharLevelFormulaCalculationPart') {
     return numeric(array(part.values ?? part.mValues)[level])
   }

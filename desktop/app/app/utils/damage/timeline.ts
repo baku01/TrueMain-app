@@ -4,7 +4,7 @@ import type { Prepared } from './prepare'
 import type { ComboStep, DamageHit, DamageLine, EffectContext } from './types'
 import { actionStats } from './action-stats'
 import { activation } from './champions/activation'
-import { after, before, instant } from './clock'
+import { after, before, elapsed, instant } from './clock'
 import { beforeCast, controlEnd, controlOnHit } from './control'
 import { failure, numeric, refuse } from './errors'
 import { calculateSpell, valueAt } from './formula'
@@ -164,7 +164,7 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
   }
 }
 
-/** The steps the user wrote, in order. */
+/** The steps the user wrote, in order. One without a delay waits for the channel before it. A stated delay is kept. */
 export function sequence(input: Prepared, key: DamageLine['key'], steps: ComboStep[]): DamageLine {
   if (!steps.length || steps.length > 32) refuse('combo')
   const line = combat(input, key)
@@ -173,6 +173,11 @@ export function sequence(input: Prepared, key: DamageLine['key'], steps: ComboSt
     const delay = numeric(action.delay ?? 0, 'timing')
     if (delay < 0 || delay > 120) refuse('timing')
     if (delay) offsets.push(delay)
+    const { channelUntil = 0 } = line.counters
+    if (action.delay == null && before(instant(offsets), channelUntil)) {
+      offsets.push(elapsed(channelUntil, instant(offsets)))
+      line.note('channelWait')
+    }
     const time = instant(offsets)
     line.act(action, step, time, wait => wait ? instant([...offsets, wait]) : time)
   }

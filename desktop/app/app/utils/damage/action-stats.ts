@@ -2,6 +2,7 @@ import type { Prepared } from './prepare'
 import type { CombatStats, ComboStep, Conditions, Moment, SlotHaste } from './types'
 import { championStat } from './champion-stats'
 import { swordCrit } from './champions/batch03-fighters-swords'
+import { jhinPassive } from './champions/batch04-marksmen-jhin'
 import { convertsHealth } from './champions/starting'
 import { before } from './clock'
 import { numeric, positive, refuse } from './errors'
@@ -34,12 +35,16 @@ function momentary(input: Prepared, stats: CombatStats, moment: Omit<Moment, 'at
   return { stats, uncapped, slotHaste }
 }
 
-/** Both sword passives read the whole critical chance, so they come last. */
+/** What a champion does to the whole of a stat, gains of the fight included, so it comes last. */
 function built(input: Prepared, stats: CombatStats, moment: Omit<Moment, 'attacker'>): ActionStats {
   const result = momentary(input, stats, moment)
-  const sword = swords[input.scenario.attacker.championId]
+  const { attacker } = input.scenario
+  const { time, counters } = moment
+  const sword = swords[attacker.championId]
   if (sword) swordCrit(stats, input.numbers, sword)
   stats.critChance = Math.min(1, stats.critChance)
+  if (attacker.championId === 202) jhinPassive(stats, attacker, input.numbers, input.base)
+  if (before(time, counters.kitAttackUntil ?? 0)) stats.attackDamage *= 1 + numeric(counters.kitAttackRatio)
   return result
 }
 
@@ -54,6 +59,7 @@ export function actionStats(
   const active = (name: string) => before(time, counters[name] ?? 0)
   if (active('vayneRUntil')) stats.attackDamage += numeric(counters.vayneRAD)
   if (active('eyeUntil')) stats.attackDamage += numeric(counters.eyeAD)
+  if (active('kitADUntil')) stats.attackDamage += numeric(counters.kitAD)
   if (championId === 54 && ranks.W) {
     const shield = action.conditions?.graniteShield ?? initial.conditions.graniteShield
     if (typeof shield !== 'boolean') {
@@ -69,6 +75,11 @@ export function actionStats(
     stats.health += numeric(counters.kitHealth)
   }
   let speed = active('kitSpeedUntil') ? numeric(counters.kitSpeed) : 0
+  // 5: a share of the bonus attack speed that is not temporary, which is what `own` holds.
+  if (speed && counters.kitSpeedShare) {
+    const bonus = own.stats.attackSpeed - championStat(numbers, 'attackspeed')
+    speed += numeric(counters.kitSpeedShare) * bonus / positive(championStat(numbers, 'attackspeedratio'), 'stats')
+  }
   if (active('focusUntil')) speed += valueAt(numbers, 'AsheQ', 'BonusAS', ranks.Q) / 100
   if (active('forceUntil')) speed += numeric(counters.force) * valueAt(numbers, 'EzrealPassive', 'AttackSpeedPerStack', 1)
   if (active('strutUntil')) speed += valueAt(numbers, 'MissFortuneViciousStrikes', 'ActiveAS', ranks.W)

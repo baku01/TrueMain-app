@@ -23,6 +23,8 @@ export const activations: Readonly<Record<number, string>> = {
   84: 'FFHH', 90: 'FXFX', 91: 'FFFX', 105: 'FFXF', 121: 'FFFF', 131: 'FFFF', 157: 'FFHF',
   238: 'FHFF', 245: 'FFFF', 254: 'FFFF', 777: 'FFFF', 875: 'FFFF',
   14: 'ZZFZ', 82: 'FFFF', 106: 'FFFF', 516: 'FFFX',
+  5: 'FFFF', 19: 'FFFF', 59: 'FFFZ', 80: 'FFFF', 92: 'HFFH', 114: 'FFFF', 164: 'HFFF', 266: 'HFFF',
+  29: 'FFFF', 96: 'FFFH', 119: 'HFFX', 145: 'FFFF', 202: 'FFHH', 360: 'FFFF', 429: 'FFFF', 498: 'FFFF',
 }
 
 // The first activation resolves the selected hit. A command during these
@@ -43,6 +45,7 @@ export const noRepeat: Readonly<Record<string, number>> = {
   '14Q': 2, // SionQ channel, the step already holds the release
   '14W': 6, // SionW.ShieldDuration, the step already holds the detonation
   '14R': 8, // SionR channel
+  '59R': 3.5, // JarvanIVCataclysm.WallDuration, the second press only drops the arena
   '4R': 6, // Destiny.RecastDuration, +2 seconds per additional rank
 }
 

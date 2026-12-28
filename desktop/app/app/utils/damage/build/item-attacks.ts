@@ -11,7 +11,10 @@ import { cooldown } from './spells'
 export const attackItems = [6672, 3181, 3179, 3742, 6610]
 // Champions whose kit counts contacts, which a repeated on-hit advances too
 // (Guinsoo's_Rageblade#Notes lists Twisted Fate, Diana and Ekko among them).
-const contactStackers = [4, 17, 24, 31, 67, 106, 110, 131, 201, 236, 245, 254, 267, 518]
+const contactStackers = [4, 5, 17, 19, 24, 31, 67, 80, 92, 106, 110, 131, 201, 236, 245, 254, 266, 267, 429, 518]
+// Those whose extra stack from the Phantom Hit is counted here: one more spear for
+// Rend (Guinsoo's_Rageblade#Notes). The others are refused.
+const phantomStacks: Record<number, string> = { 429: 'spears' }
 
 function proc(item: DamageItem, cast: EffectContext, every: number, duration: number) {
   const { counters, time } = cast
@@ -85,11 +88,14 @@ export function phantomHit(owner: BuildContext, cast: EffectContext, original: r
   }
   counters.phantom = ((counters.phantom ?? 0) + 1) % 3
   if (counters.phantom) return
-  if (original.length !== 1 || contactStackers.includes(owner.championId ?? 0)
+  const id = owner.championId ?? 0
+  const stack = phantomStacks[id]
+  if (original.length !== 1 || (!stack && contactStackers.includes(id))
     || owner.build.items.some(i => [2015, 2510, 3087, 3094, 3095, 3153, 3181, 3748, 6672, 6699].includes(i.id))
     || owner.build.runes.some(r => [8005, 8008, 8437, 9923].includes(r.id))) refuse('effect')
   for (const hit of added.filter(h => ['3124', '1043', '3091', '3115'].includes(h.source ?? '')))
     added.push({ ...hit, delay: 0.15 })
+  if (stack) counters[stack] = (counters[stack] ?? 0) + 1
 }
 
 /** Bloodsong marks the target; Sundered Sky turns an attack into its critical. */

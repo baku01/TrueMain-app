@@ -3,8 +3,10 @@ import type { Prepared } from './prepare'
 import type { ComboStep, DamageLine, FightResult } from './types'
 import { actionStats } from './action-stats'
 import { beat } from './beat'
-import { after, before } from './clock'
-import { refuse } from './errors'
+import { attackWindup } from './champion-stats'
+import { premise } from './champions/impacts'
+import { after, before, elapsed } from './clock'
+import { failure, refuse } from './errors'
 import { attempt, combat, unavailable } from './timeline'
 
 export function noFight(duration: number, reason: string): FightResult {
@@ -18,23 +20,49 @@ export function attackSpeed({ stats, uncapped }: ActionStats) {
   return stats.attackSpeed
 }
 
+/**
+ * 202. The reload starts with the fourth shot and no attack can be declared until it ends, so the next
+ * one still has its windup ahead (Template:Data Jhin/Whisper). Zero when he is not reloading.
+ */
+function reloaded(input: Prepared, line: ReturnType<typeof combat>, now: number, speed: number) {
+  const { jhinReload } = line.counters
+  if (jhinReload == null || !before(now, jhinReload)) return 0
+  const seconds = String(elapsed(jhinReload, now))
+  premise(line, `After the fourth shot he reloads for ${seconds} s, then winds up the next attack`,
+    `Depois do quarto tiro ele recarrega por ${seconds.replace('.', ',')} s e então prepara o próximo ataque`)
+  return after(jhinReload, attackWindup(input.numbers, speed))
+}
+
 /** Attacks back to back. The pause is one over the attack speed read right after each attack. */
 function attacks(input: Prepared, window: number): DamageLine {
   const line = combat(input, 'fight', window)
   const pace = beat()
   let time = 0
-  for (let step = 0; before(time, window); step++) {
-    if (step >= 512) refuse('combo')
-    const now = time
-    line.act(attack, step, now, wait => wait ? after(now, wait) : now)
-    line.flush(now)
-    const { next, changed } = pace(now, attackSpeed(actionStats(
-      input, line.counters, now, attack, step, { ...input.initial.conditions }, 'interval',
-    )))
-    if (changed) line.note('attackInterval')
-    time = next
+  if (input.scenario.attacker.championId === 202 && input.initial.conditions.shot == null) {
+    line.counters.jhinShot = 1
+    premise(line, 'The first attack is the first of the four shots', 'O primeiro ataque é o primeiro dos quatro tiros')
   }
-  return line.finish()
+  try {
+    for (let step = 0; before(time, window); step++) {
+      if (step >= 512) refuse('combo')
+      const now = time
+      line.act(attack, step, now, wait => wait ? after(now, wait) : now)
+      line.flush(now)
+      const speed = attackSpeed(actionStats(
+        input, line.counters, now, attack, step, { ...input.initial.conditions }, 'interval',
+      ))
+      const { next, changed } = pace(now, speed)
+      if (changed) line.note('attackInterval')
+      time = Math.max(next, reloaded(input, line, now, speed))
+    }
+    return line.finish()
+  }
+  catch (error) {
+    // An attack that reads the target's health has nothing to read after the kill.
+    const cut = failure(error) === 'dead' ? line.fallen() : undefined
+    if (!cut) throw error
+    return cut
+  }
 }
 
 /** A fixed half-open window. Starting on impact removes server ticks and projectile travel. */

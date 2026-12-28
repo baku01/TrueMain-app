@@ -138,7 +138,7 @@ export function attributes(context: BuildContext, shop: DamageShop, roster: Buil
   if (wounded) {
     if (numeric(health, 'stats') <= 0 || Number(health) > 0.3) refuse('variant')
     // These kits add attack damage during the line, which would be left out.
-    if (championId === 40 || championId === 67) refuse('effect')
+    if ([29, 40, 67, 92, 202, 266].includes(championId ?? 0)) refuse('effect')
   }
   // Retribution reads all the attack damage, a force already in the total included.
   const retribution = () => wounded ? (base.attackDamage + (total.attackDamage ?? 0) + tyranny) * 0.1 : 0
@@ -165,7 +165,10 @@ export function attributes(context: BuildContext, shop: DamageShop, roster: Buil
   const bonus: Partial<CombatStats> = combat
   if (speedRatio && side === 'attacker') {
     // https://wiki.leagueoflegends.com/en-us/Attack_speed
-    const ratio = positive(attackRatio(champion) ?? conditions.attackSpeedRatio, 'stats')
+    // Jhin's file gives a ratio of 0 because Whisper fixes his attack speed. His passive
+    // turns bonus speed into attack damage, measured against his base attack speed.
+    const ratio = positive(championId === 202 ? base.attackSpeed
+      : attackRatio(champion) ?? conditions.attackSpeedRatio, 'stats')
     const speed = base.attackSpeed + speedRatio * ratio
     if (speed > 3) refuse('attack') // champion-specific caps
     bonus.attackSpeed = speedRatio * ratio

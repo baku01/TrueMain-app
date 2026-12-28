@@ -31,7 +31,7 @@ function presets(id: number) {
 }
 
 it('each reviewed button declares independent, repeated, zero or unsupported damage at its initial thresholds', () => {
-  expect(Object.keys(kits)).toHaveLength(80)
+  expect(Object.keys(kits)).toHaveLength(96)
   expect(Object.keys(activations).sort()).toEqual(Object.keys(kits).sort())
   const tested = new Set<string>()
   const zero = new Set<string>()
@@ -79,6 +79,6 @@ it('each reviewed button declares independent, repeated, zero or unsupported dam
       }
     }
   }
-  expect(tested.size).toBe(80 * 4)
+  expect(tested.size).toBe(96 * 4)
   expect([...zero].sort()).toEqual(Object.keys(noRepeat).sort())
 })
