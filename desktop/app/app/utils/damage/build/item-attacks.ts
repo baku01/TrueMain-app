@@ -1,13 +1,16 @@
 import type { BuildContext, DamageHit, DamageItem, EffectContext } from '../types'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
-import { seethe } from './item-stats'
+import { seethe, swings, uncountedSwing } from './item-stats'
 import { enabled, stacks } from './runes'
 import { cooldown } from './spells'
 
 // items.cdtb.bin.json 16.24.1, Items/6672, 3181, 3179, 3742, 6610,
 // 2510 and 3877. The named wiki pages document trigger order and duration.
 export const attackItems = [6672, 3181, 3179, 3742, 6610]
+// Champions whose kit counts contacts, which a repeated on-hit advances too
+// (Guinsoo's_Rageblade#Notes lists Twisted Fate, Diana and Ekko among them).
+const contactStackers = [4, 17, 31, 67, 110, 201, 236, 267, 518]
 
 function proc(item: DamageItem, cast: EffectContext, every: number, duration: number) {
   const { counters, time } = cast
@@ -59,7 +62,7 @@ export function secondContact(owner: BuildContext, original: readonly DamageHit[
   if (!added.some(hit => hit.source === '2510')) return
   if (original.length !== 1 || owner.build.runes.some(r => [8005, 8008].includes(r.id))
     || owner.build.items.some(i => [3124, 3153, 3748, 3181, 6672, 6699].includes(i.id))
-    || [17, 31, 67, 110, 201, 236, 267, 518].includes(owner.championId ?? 0)) refuse('timing')
+    || contactStackers.includes(owner.championId ?? 0)) refuse('timing')
   for (const hit of added.filter(h => ['1043', '3091', '3115'].includes(h.source ?? '')))
     added.push({ ...hit, delay: 0.2 })
 }
@@ -69,8 +72,11 @@ export function secondContact(owner: BuildContext, original: readonly DamageHit[
 // effects are known to repeat as they are.
 export function phantomHit(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[], added: DamageHit[]) {
   const rage = owner.build.items.find(item => item.id === 3124)
-  if (!rage || cast.key !== 'AA') return
+  if (!rage) return
   const { counters, time } = cast
+  // Whether Twisted Fate's card counts is not known, and as the third attack that decides the repeat.
+  if (uncountedSwing(owner, cast) && seethe(rage, counters, time) === 4 && counters.phantom === 2) refuse('effect')
+  if (!swings(owner, cast)) return
   if (seethe(rage, counters, time) < 4) {
     // Whether the count survives the stacks falling off is not known.
     if (counters.phantom) refuse('stacks')
@@ -78,7 +84,7 @@ export function phantomHit(owner: BuildContext, cast: EffectContext, original: r
   }
   counters.phantom = ((counters.phantom ?? 0) + 1) % 3
   if (counters.phantom) return
-  if (original.length !== 1 || [17, 31, 67, 110, 201, 236, 267, 518].includes(owner.championId ?? 0)
+  if (original.length !== 1 || contactStackers.includes(owner.championId ?? 0)
     || owner.build.items.some(i => [2015, 2510, 3087, 3094, 3095, 3153, 3181, 3748, 6672, 6699].includes(i.id))
     || owner.build.runes.some(r => [8005, 8008, 8437, 9923].includes(r.id))) refuse('effect')
   for (const hit of added.filter(h => ['3124', '1043', '3091', '3115'].includes(h.source ?? '')))

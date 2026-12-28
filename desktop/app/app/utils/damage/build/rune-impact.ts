@@ -7,6 +7,7 @@ import { after, before, elapsed } from '../clock'
 import { failure, numeric, refuse } from '../errors'
 import { amplifiable } from './amplification'
 import { adaptive } from './attributes'
+import { swings, uncountedSwing } from './item-stats'
 import { aftershock, conqueror, firstStrike, hailOfBlades, lethalTempo } from './rune-keystones'
 import { bonePlating, cheapShot, legendHaste, plating, ultimateHunter, unflinched, unflinching } from './rune-reactive'
 import { axiom } from './rune-sorcery'
@@ -33,6 +34,10 @@ function conquerorStacks(counters: Record<string, number>, rune: DamageRune, tim
   return counters.conq ?? stacks(rune.stacks ?? 0, conqueror.maxStacks)
 }
 
+// wiki.leagueoflegends.com/en-us/Hail_of_Blades: on-attack is not enough for a Q of this kind, and the pages
+// disagree on whether those of Ezreal and Miss Fortune set it off.
+const unsureHail = [81, 21]
+
 /** Hail of Blades starts with the attack's windup, and that attack already has it. */
 function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
   const { counters, time, step, key, phase } = moment
@@ -43,7 +48,14 @@ function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
     counters.hailEnd = after(counters.hailLast!, hailOfBlades.duration)
   }
   const active = (counters.hailLeft ?? 0) > 0
-  if (key !== 'AA') {
+  // wiki.leagueoflegends.com/en-us/Hail_of_Blades: the cooldown starts when the effect ends.
+  const cooling = !active && counters.hailEnd != null && before(time, after(counters.hailEnd, hailOfBlades.cooldown))
+  if (!cooling && (uncountedSwing(owner, moment) || (key === 'Q' && unsureHail.includes(owner.championId ?? 0)))) missingRune(
+    'Whether this sets off Hail of Blades is not known.',
+    'Não se sabe se isto aciona a Chuva de Lâminas.',
+  )
+  // An empowered attack starts it like any attack. While it runs, the button may also reset the attack.
+  if (key !== 'AA' && (active || !swings(owner, moment))) {
     if (active && key !== 'D' && key !== 'F') missingRune(
       'This action may reset the attack and give Hail of Blades another one.',
       'Esta ação pode reiniciar o ataque e dar mais um à Chuva de Lâminas.',
@@ -51,8 +63,7 @@ function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
     return
   }
   if (!active) {
-    // wiki.leagueoflegends.com/en-us/Hail_of_Blades: the cooldown starts when the effect ends.
-    if (counters.hailEnd != null && before(time, after(counters.hailEnd, hailOfBlades.cooldown))) return
+    if (cooling) return
     counters.hailLeft = hailOfBlades.attacks
   }
   counters.hailLeft! -= 1
@@ -97,7 +108,12 @@ function statsAt(owner: BuildContext, moment: Moment): StatChange | undefined {
 
 /** The bolt of Lethal Tempo and the damage of Hail of Blades, and Lethal Tempo's new stack: once per cast. */
 export function runeOnCast(owner: BuildContext, cast: EffectContext, added: DamageHit[], numbers?: ChampionNumbers) {
-  if (owner.side !== 'attacker' || cast.key !== 'AA') return
+  if (owner.side !== 'attacker') return
+  if (find(owner, 8008) && uncountedSwing(owner, cast)) missingRune(
+    'Whether this attack counts for Lethal Tempo is not known.',
+    'Não se sabe se este ataque conta para o Ritmo Letal.',
+  )
+  if (!swings(owner, cast)) return
   const { counters, time, attacker, step } = cast
   const bonusAd = attacker.attackDamage - owner.base.attackDamage
   const tempo = find(owner, 8008)
@@ -264,6 +280,11 @@ export function runeAssumptions(owner: BuildContext, pt: boolean): string[] {
   if (find(owner, 8369)) notes.push(pt
     ? 'Primeiro Ataque: o atacante começa a luta.'
     : 'First Strike: the attacker starts the fight.')
+  const cheap = find(owner, 8126)
+  const impaired = owner.build.conditions?.impaired
+  if (cheap && (impaired === true || (impaired === undefined && cheap.active === true))) notes.push(pt
+    ? 'Golpe Desleal: o alvo está sob controle de grupo durante a luta toda.'
+    : 'Cheap Shot: the target is under crowd control for the whole fight.')
   if (find(owner, 8299)) notes.push(pt
     ? 'Último Recurso: 5, 7, 9 e 11% com 60, 50, 40 e 30% de vida (League of Legends Wiki), em linha reta entre os pontos.'
     : 'Last Stand: 5, 7, 9 and 11% at 60, 50, 40 and 30% health (League of Legends Wiki), straight between the points.')

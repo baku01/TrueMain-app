@@ -27,6 +27,11 @@ const groups = computed(() => {
       if (key && model.value?.[key] === undefined) Reflect.deleteProperty(fields, key)
     }
   }
+  if (attack && !step) {
+    // Asked on the action. A saved value stays in sight, to be cleared.
+    for (const key of ['mobility', 'immobilizes'])
+      if (model.value?.[key] == null) Reflect.deleteProperty(fields, key)
+  }
   if (attacker) {
     if (props.automaticSpeed) {
       delete fields.itemAttackSpeed

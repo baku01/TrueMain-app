@@ -64,6 +64,11 @@ function bash(owner: BuildContext, cast: EffectContext, rune: DamageRune, contac
 // the cast. Only the user can confirm proximity at the explosion.
 function shock(owner: BuildContext, cast: EffectContext, rune: DamageRune, added: DamageHit[]) {
   const { time, attacker, conditions, counters } = cast
+  // Declared for the whole line it would set Aftershock off on a plain attack.
+  if (owner.build.conditions?.immobilizes === true) missingRune(
+    'Set Immobilizes the enemy on the action that does it, not on the attacker.',
+    'Informe Imobiliza o inimigo na ação que imobiliza, não no atacante.',
+  )
   if (before(time, counters.shockReady ?? 0) || conditions.ccImmune) return
   const key = String(owner.championId) + cast.key
   const known = ['99Q', '25Q', '103E', '89Q', '113E'].includes(key)

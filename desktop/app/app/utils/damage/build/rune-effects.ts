@@ -7,6 +7,7 @@ import { unmarkedDash } from './rune-coverage'
 import { harvest } from './rune-domination'
 import { runeOnCast } from './rune-impact'
 import { resolveRunes } from './rune-resolve'
+import { missingRune } from './rune-state'
 import { sorcery } from './rune-sorcery'
 import { stacks } from './runes'
 
@@ -81,6 +82,11 @@ export function runeEffects(
       || (cast.key === 'F' && owner.build.spells[1] === 4)
     // Sudden_Impact#Notes: Supersonic dashes before the missiles hit.
     const rocketbelt = cast.key === 'item' && cast.itemId === 3152
+    // Declared for the whole line it would arm every step again.
+    if (owner.build.conditions?.mobility === true) missingRune(
+      'Set Mobility triggered on the action that moves the champion, not on the attacker.',
+      'Informe Mobilidade ativada na ação que move o campeão, não no atacante.',
+    )
     unmarkedDash(owner, cast)
     if (flash || rocketbelt || conditions.mobility === true) counters.impactUntil = after(time, 4)
   }

@@ -5,6 +5,8 @@ import { positive, refuse } from '../errors'
 import { growth } from '../stats'
 import { attack, count, direct, hit, magic, utility } from './rule'
 
+// Tags: `spelleffects` and the notes of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
+
 function nonCritical(c: Cast) {
   if (c.crit === 'always' || (c.crit === 'average' && c.stats.critChance > 0)) refuse('effect')
   c.note('empowered')
@@ -14,7 +16,7 @@ export const garen: Kit = {
   AA: attack,
   Q: (c) => {
     nonCritical(c)
-    return [{ ...hit('physical', c.spell('GarenQ', 'TotalDamage')), attack: true, onHit: true }]
+    return [{ ...hit('physical', c.spell('GarenQ', 'TotalDamage')), attack: true, onHit: true, tag: 'both' }]
   },
   W: utility,
   E: (c) => {
@@ -69,7 +71,7 @@ export const darius: Kit = {
   W: beforeMight(direct((c) => {
     nonCritical(c)
     const amount = c.spell('DariusNoxianTacticsONH', 'EmpoweredAttackDamage')
-    return [{ ...hit('physical', amount), attack: true, onHit: true }]
+    return [{ ...hit('physical', amount), attack: true, onHit: true, tag: 'both' }]
   })),
   E: utility,
   R: beforeMight((c) => {
@@ -87,7 +89,7 @@ export const nasus: Kit = {
     const chance = c.crit === 'never' ? 0 : c.crit === 'always' ? 1 : c.stats.critChance
     const normal = c.spell('NasusQ', 'TotalDamage', c.rank, stacks)
     const amount = chance ? normal + chance * (c.spell('NasusQ', 'CritDamage', c.rank, stacks) - normal) : normal
-    return [{ ...hit('physical', amount), attack: true, onHit: true }]
+    return [{ ...hit('physical', amount), attack: true, onHit: true, tag: 'both' }]
   },
   W: utility,
   E: (c) => {
@@ -105,7 +107,7 @@ function spikes(c: Cast) {
   const stacks = count(c.conditions.feastStacks, 0, 1000)
   const flat = c.spell('VorpalSpikes', 'FlatDamageCalc', c.ranks.E)
   const ratio = c.spell('VorpalSpikes', 'MaxHealthPercentCalc', c.ranks.E, stacks)
-  return hit('magic', flat + ratio * c.target.health, 'E')
+  return { ...hit('magic', flat + ratio * c.target.health, 'E'), tag: 'ability' as const }
 }
 
 export const chogath: Kit = {
@@ -186,8 +188,9 @@ function poison(c: Cast) {
   const duration = c.value('TeemoE', 'PoisonDuration', rank)
   const period = c.value('TeemoE', 'TickFrequency', rank)
   const ticks = count(duration / period, 1, 32)
-  const impact = hit('magic', c.spell('TeemoE', 'ImpactCalculatedDamage', rank), 'E')
-  const tick = hit('magic', c.spell('TeemoE', 'TickCalculatedDamage', rank), 'E')
+  const poisonous = (name: string) => ({ ...hit('magic', c.spell('TeemoE', name, rank), 'E'), tag: 'proc' as const })
+  const impact = poisonous('ImpactCalculatedDamage')
+  const tick = poisonous('TickCalculatedDamage')
   c.counters.poisonUntil = after(c.time, duration)
   return [impact, ...Array.from({ length: ticks }, (_, i) => ({ ...tick, delay: (i + 1) * period }))]
 }

@@ -52,9 +52,15 @@ export function ability(cast: EffectContext) {
   return ['Q', 'W', 'E', 'R'].includes(cast.key)
 }
 
-/** The origin of the damage decides, whatever the key of the step. */
+/** The origin of the damage decides, whatever the key of the step, and a stated
+ * tag wins over it. Katarina's dagger is the one step P that applies on-hit
+ * effects: ability damage, though picking it up is no cast. Other P lines are passives. */
 export function abilityDamage(cast: EffectContext, hits: readonly DamageHit[]) {
-  return hits.some(hit => !hit.attack && hit.amount > 0 && (ability(cast) || spellItems.includes(hit.source ?? '')))
+  return hits.some((hit) => {
+    if (hit.amount <= 0) return false
+    if (hit.tag) return hit.tag === 'ability' || hit.tag === 'both'
+    return !hit.attack && (ability(cast) || (cast.key === 'P' && hit.onHit) || spellItems.includes(hit.source ?? ''))
+  })
 }
 
 function melee(cast: EffectContext) {

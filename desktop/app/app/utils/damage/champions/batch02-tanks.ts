@@ -4,20 +4,21 @@ import { refuse } from '../errors'
 import { isolated, premise } from './impacts'
 import { attack, hit, magic, needsControl, timed, utility } from './rule'
 
+// Tags of 201 and 113: `spelleffects` of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
 // 201. Basic attacks and Winter's Bite apply one stack each.
 function concuss(rule: Rule): Rule {
   return (c) => {
     const hits = rule(c)
     const script = 'BraumPassive'
     if (before(c.time, c.counters.braumReady ?? 0)) {
-      if (c.key === 'AA') hits.push(hit('magic', c.spell(script, 'OnHitDamage', 1), 'P'))
+      if (c.key === 'AA') hits.push({ ...hit('magic', c.spell(script, 'OnHitDamage', 1), 'P'), tag: 'proc' })
       return hits
     }
     const prior = before(c.time, c.counters.braumUntil ?? 0) ? c.counters.braum ?? 0 : 0
     c.counters.braumUntil = after(c.time, c.value(script, 'StackDuration', 1))
     c.counters.braum = prior + 1
     if (prior + 1 === c.value(script, 'StackCap', 1)) {
-      hits.push(hit('magic', c.spell(script, 'TotalDamage', 1), 'P'))
+      hits.push({ ...hit('magic', c.spell(script, 'TotalDamage', 1), 'P'), tag: 'proc' })
       c.counters.braum = 0
       c.counters.braumReady = after(c.time, c.spell(script, 'StunCD', 1))
     }
@@ -86,7 +87,7 @@ function shatter(rule: Rule): Rule {
     const hits = rule(c)
     if (before(c.time, c.counters.iceUntil ?? 0)) {
       needsControl(c, 'ice')
-      hits.push(hit('magic', c.target.health * c.spell('SejuaniPassive', 'PercentHPDamage', 1), 'P'))
+      hits.push({ ...hit('magic', c.target.health * c.spell('SejuaniPassive', 'PercentHPDamage', 1), 'P'), tag: 'proc' })
       c.counters.iceUntil = 0
     }
     return hits
