@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import type { ChampionStaticData } from '#shared/types/static-data'
-import type { ActionKey, DamageComparison, DamageLine, TargetResult } from '~/utils/damage/types'
+import type { ActionKey, DamageComparison, DamageLine, FightResult, TargetResult } from '~/utils/damage/types'
 import ActionIcon from './ActionIcon.vue'
 import ResultCell from './ResultCell.vue'
+import { reasonText } from './reasons'
 import { action, percent, resultState, signed, tenth, timeToKillText, whole } from './results'
 import type { Catalogue } from './scenario'
 
@@ -36,7 +37,6 @@ function gap(a: DamageLine | undefined, b: DamageLine | undefined) {
   return alike(a, b) ? a.total - b.total : null
 }
 const comboGap = computed(() => alike(props.a.result.combo, props.b.result.combo) ? props.difference?.combo : null)
-const dpsGap = computed(() => alike(props.a.result.fight, props.b.result.fight) ? props.difference?.dps : null)
 
 /** Who is ahead, in words: never the sign or a colour alone. */
 function lead(value: number | null | undefined, digits: number, key: 'ahead' | 'killsFirst' = 'ahead') {
@@ -46,10 +46,8 @@ function lead(value: number | null | undefined, digits: number, key: 'ahead' | '
   return t('dc.' + key, { side: (key === 'ahead' ? rounded > 0 : rounded < 0) ? 'A' : 'B' })
 }
 
-const kill = computed(() => {
-  const value = props.difference?.timeToKill
+function kill(value: number | null | undefined, a: FightResult, b: FightResult) {
   if (value != null) return { value: signed(value, 2) + ' s', words: lead(value, 2, 'killsFirst') }
-  const [a, b] = [props.a.result.fight, props.b.result.fight]
   let words = t('dc.noComparison')
   if (props.comparable && a.duration === b.duration) {
     if (a.timeToKill != null && b.reason === 'horizon') words = t('dc.killsFirst', { side: 'A' })
@@ -57,7 +55,27 @@ const kill = computed(() => {
     else if (a.reason === 'horizon' && b.reason === 'horizon') words = t('dc.neither')
   }
   return { value: '', words }
+}
+
+// Attacks alone, then with abilities once both sides have a rotation.
+const fights = computed(() => {
+  const { a, b, difference } = props
+  const attacks = {
+    dps: 'dc.dps', ttk: 'dc.ttk', sides: [a.result.fight, b.result.fight] as const,
+    dpsGap: difference?.dps, ttkGap: difference?.timeToKill,
+  }
+  const [first, second] = [a.result.rotation, b.result.rotation]
+  if (!first || !second) return [attacks]
+  return [{
+    dps: 'dc.rotationDps', ttk: 'dc.rotationTtk', sides: [first, second] as const,
+    dpsGap: difference?.rotationDps, ttkGap: difference?.rotationTimeToKill,
+  }, attacks]
 })
+const compared = computed(() => fights.value.map(row => ({
+  ...row,
+  dpsGap: alike(...row.sides) ? row.dpsGap : null,
+  kill: kill(row.ttkGap, ...row.sides),
+})))
 
 const rows = computed(() => order.flatMap((key) => {
   const [a, b] = sides.value.map(side => side.result.lines.find(line => line.key === key))
@@ -99,30 +117,35 @@ const rows = computed(() => order.flatMap((key) => {
             <span class="text-xs">{{ lead(comboGap, 0) }}</span>
           </td>
         </tr>
-        <tr>
-          <th scope="row">{{ t('dc.dps') }}</th>
-          <td v-for="(side, i) in sides" :key="i" class="tabular-nums">
-            <strong>{{ tenth(side.result.fight.dps) }}</strong>
-            <span v-if="side.result.fight.coverage === 'impact'" class="block text-xs font-semibold">{{ t('dc.impactOnly') }}</span>
-            <span v-if="side.result.fight.total != null" class="block text-xs">
-              {{ t('dc.damageValue', { value: whole(side.result.fight.total) }) }}<template v-if="side.result.fight.healthLostPercent != null">
-                · {{ t('dc.percentLife', { percent: percent(side.result.fight.healthLostPercent) }) }}
-              </template>
-            </span>
-          </td>
-          <td>
-            <strong class="block tabular-nums">{{ signed(dpsGap, 1) }}</strong>
-            <span class="text-xs">{{ lead(dpsGap, 1) }}</span>
-          </td>
-        </tr>
-        <tr>
-          <th scope="row">{{ t('dc.ttk') }}</th>
-          <td v-for="(side, i) in sides" :key="i" class="tabular-nums">{{ timeToKillText(side.result.fight, catalogue) }}</td>
-          <td>
-            <strong v-if="kill.value" class="block tabular-nums">{{ kill.value }}</strong>
-            <span class="text-xs">{{ kill.words }}</span>
-          </td>
-        </tr>
+        <template v-for="row in compared" :key="row.dps">
+          <tr>
+            <th scope="row">{{ t(row.dps) }}</th>
+            <td v-for="(fight, i) in row.sides" :key="i" class="tabular-nums">
+              <strong>{{ tenth(fight.dps) }}</strong>
+              <span v-if="fight.coverage === 'impact'" class="block text-xs font-semibold">{{ t('dc.impactOnly') }}</span>
+              <span v-if="fight.assumptions.includes('rotationPartial')" class="block text-xs font-semibold">
+                {{ reasonText('rotationPartial', catalogue) }}
+              </span>
+              <span v-if="fight.total != null" class="block text-xs">
+                {{ t('dc.damageValue', { value: whole(fight.total) }) }}<template v-if="fight.healthLostPercent != null">
+                  · {{ t('dc.percentLife', { percent: percent(fight.healthLostPercent) }) }}
+                </template>
+              </span>
+            </td>
+            <td>
+              <strong class="block tabular-nums">{{ signed(row.dpsGap, 1) }}</strong>
+              <span class="text-xs">{{ lead(row.dpsGap, 1) }}</span>
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">{{ t(row.ttk) }}</th>
+            <td v-for="(fight, i) in row.sides" :key="i" class="tabular-nums">{{ timeToKillText(fight, catalogue) }}</td>
+            <td>
+              <strong v-if="row.kill.value" class="block tabular-nums">{{ row.kill.value }}</strong>
+              <span class="text-xs">{{ row.kill.words }}</span>
+            </td>
+          </tr>
+        </template>
       </tbody>
       <tbody class="border-t-2 border-default">
         <tr>

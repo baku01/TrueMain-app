@@ -6,9 +6,13 @@ import type { Catalogue } from './scenario'
 
 const props = defineProps<{ result: TargetResult, assumptions: string[], catalogue: Catalogue }>()
 const { t } = useT()
-const events = computed(() => props.result.combo.events)
+const tables = computed(() => [
+  { title: 'dc.events', events: props.result.combo.events },
+  { title: 'dc.rotationEvents', events: props.result.rotation?.events ?? [] },
+].filter(table => table.events.length))
 const codes = computed(() => {
-  const lines = [...props.result.lines, props.result.combo, props.result.fight]
+  const { lines: each, combo, fight, rotation } = props.result
+  const lines = [...each, combo, fight, ...rotation ? [rotation] : []]
   return [...new Set([...props.assumptions, ...lines.flatMap(line => line.assumptions)])]
 })
 // A value no patch file carries is a caveat about these numbers: it never starts collapsed.
@@ -16,6 +20,13 @@ const text = (wiki: boolean) => codes.value.filter(code => code.startsWith('wiki
   .map(code => reasonText(code, props.catalogue))
 const caveats = computed(() => text(true))
 const notes = computed(() => text(false))
+
+// An execution is not damage, so it has no type. A stored share has its own tag.
+function eventKind(event: DamageEvent) {
+  if (event.execute) return t('dc.execute')
+  const type = t('damage.meter.' + event.type)
+  return event.stored ? type + ' · ' + t('dc.stored') : type
+}
 
 function eventLabel(event: DamageEvent) {
   const key = ['item', 'AA'].includes(event.key) ? t('dc.' + event.key) : event.key
@@ -34,8 +45,8 @@ function eventLabel(event: DamageEvent) {
     <ul v-if="caveats.length" class="list-disc space-y-1 pl-4 font-semibold">
       <li v-for="note in caveats" :key="note">{{ note }}</li>
     </ul>
-    <details v-if="events.length">
-      <summary class="cursor-pointer font-semibold">{{ t('dc.events') }}</summary>
+    <details v-for="table in tables" :key="table.title">
+      <summary class="cursor-pointer font-semibold">{{ t(table.title) }}</summary>
       <table class="w-full tabular-nums">
         <thead>
           <tr>
@@ -44,11 +55,11 @@ function eventLabel(event: DamageEvent) {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(event, i) in events" :key="i">
+          <tr v-for="(event, i) in table.events" :key="i">
             <td><span class="mini">{{ t('dc.time') }}</span>{{ seconds(event.time) }}</td>
-            <td><span class="mini">{{ t('dc.action') }}</span>{{ eventLabel(event) }} · {{ t('damage.meter.' + event.type) }}</td>
-            <td><span class="mini">{{ t('dc.raw') }}</span>{{ whole(event.raw) }}</td>
-            <td><span class="mini">{{ t('dc.total') }}</span>{{ whole(event.damage) }}</td>
+            <td><span class="mini">{{ t('dc.action') }}</span>{{ eventLabel(event) }} · {{ eventKind(event) }}</td>
+            <td><span class="mini">{{ t('dc.raw') }}</span>{{ whole(event.execute ? null : event.raw) }}</td>
+            <td><span class="mini">{{ t('dc.total') }}</span>{{ whole(event.execute ? null : event.damage) }}</td>
             <td><span class="mini">{{ t('dc.absorbed') }}</span>{{ whole(event.absorbed) }}</td>
             <td><span class="mini">{{ t('dc.lost') }}</span>{{ whole(event.healthLost) }}</td>
           </tr>

@@ -21,6 +21,9 @@ const list = computed<DamageItem[]>(() => active.value === 'spells'
   ? (build.value.spells ?? []).map(id => ({ id }))
   : build.value[active.value] ?? [])
 
+// Only the attacker reads it; a target casts no spells.
+const yunTal = (id: number) => active.value === 'items' && id === 3032 && !props.noSpells
+
 function add(id: number) {
   if (list.value.length >= limits[active.value]) return
   if (active.value === 'spells') build.value.spells?.push(id)
@@ -57,10 +60,15 @@ function remove(index: number) {
       <img v-if="catalogue[active][effect.id]?.iconUrl" :src="catalogue[active][effect.id]?.iconUrl" class="size-7 rounded" alt="">
       <div class="min-w-0 flex-1">
         <span>{{ effectName(effect.id) }}</span>
+        <!-- Yun Tal is not calculated without the crit chance it already earned, so the field stays in sight. -->
+        <NumberField
+          v-if="yunTal(effect.id)" v-model="effect.stacks" class="mt-1" :label="t('dc.yunTalStacks')"
+          :context="effectName(effect.id)" :max="25" optional
+        />
         <details v-if="active !== 'spells'" class="mt-1">
           <summary class="cursor-pointer">{{ t('dc.effect') }}<span class="sr-only"> · {{ effectName(effect.id) }}</span></summary>
           <div class="flex flex-wrap items-end gap-2">
-            <NumberField v-model="effect.stacks" class="w-24" :label="t('dc.stacks')" :context="effectName(effect.id)" optional />
+            <NumberField v-if="!yunTal(effect.id)" v-model="effect.stacks" class="w-24" :label="t('dc.stacks')" :context="effectName(effect.id)" optional />
             <label class="grid gap-1">
               {{ t('dc.state') }}<span class="sr-only"> · {{ effectName(effect.id) }}</span>
               <select v-model="effect.active" class="dc-input">

@@ -1,0 +1,132 @@
+import { mount } from '@vue/test-utils'
+import { computed, nextTick, reactive, ref } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { translate } from '#common/utils/i18n'
+import type { DamageData, DamageLine, RotationInfo, TargetResult } from '~/utils/damage/types'
+import { damageReason, rotationOptions, suggestedRotation } from '~/utils/damage'
+import EstimateTable from '~/components/damage-calc/EstimateTable.vue'
+import RotationEditor from '~/components/damage-calc/RotationEditor.vue'
+import { boardLink, readBoard } from '~/components/damage-calc/exchange'
+import { copy, newBoard, target, type Trial } from '~/components/damage-calc/scenario'
+
+vi.mock('~/utils/damage', async (original) => {
+  const api = await original<typeof import('~/utils/damage')>()
+  return { ...api, rotationOptions: vi.fn(), suggestedRotation: vi.fn() }
+})
+
+const catalogue = { champions: [], items: {}, runes: {}, spells: {} }
+const global = { stubs: { UIcon: true } }
+const info = (key: RotationInfo['key'], reason: string | null = null): RotationInfo =>
+  ({ key, casts: 0, cooldown: null, castTime: null, cost: null, reason })
+
+beforeEach(() => {
+  for (const [key, value] of Object.entries({ computed, nextTick, ref })) vi.stubGlobal(key, value)
+  vi.mocked(rotationOptions).mockReturnValue([info('Q'), info('E'), info('R', 'rotation')])
+  vi.mocked(suggestedRotation).mockReturnValue({ priority: [{ key: 'Q' }, { key: 'E' }] })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('ability rotation', () => {
+  it('keeps the suggestion until it is edited, and says why a button is out', async () => {
+    const trial = reactive<Trial>(copy(newBoard('16.24.1').a))
+    const view = mount(RotationEditor, { global, props: { modelValue: trial, catalogue, data: {} as DamageData } })
+    expect(view.text()).toContain(translate('en', 'dc.suggestedOrder'))
+    expect(view.get('[data-outside]').text()).toContain(damageReason('rotation', 'en'))
+    expect(trial.rotation).toBeUndefined()
+
+    await view.get('[data-list="priority"] [aria-label^="Move down"]').trigger('click')
+    expect(trial.rotation?.priority.map(row => row.key)).toEqual(['E', 'Q'])
+    expect(view.text()).toContain(translate('en', 'dc.yourOrder'))
+
+    await view.findAll('button').find(b => b.text() === translate('en', 'dc.restoreOrder'))!.trigger('click')
+    expect(trial.rotation).toBeUndefined()
+    view.unmount()
+  })
+
+  it('takes a health threshold per priority row, in percent', async () => {
+    const trial = reactive<Trial>(copy(newBoard('16.24.1').a))
+    const view = mount(RotationEditor, { global, props: { modelValue: trial, catalogue, data: {} as DamageData } })
+    await view.get('[data-list="priority"] input[placeholder="—"]').setValue('40')
+    expect(trial.rotation?.priority[0]).toEqual({ key: 'Q', healthBelow: 0.4 })
+    view.unmount()
+  })
+
+  it('says a reason shared by every button once, and keeps one on the row that refused', () => {
+    const trial = reactive<Trial>(copy(newBoard('16.24.1').a))
+    const rows = (props: object) => mount(RotationEditor, { global, props: { modelValue: trial, catalogue, data: {} as DamageData, ...props } })
+    const times = (text: string, reason: string) => text.split(damageReason(reason, 'en')).length - 1
+
+    vi.mocked(rotationOptions).mockReturnValue([info('Q', 'rotationKit'), info('E', 'rotationKit'), info('AA', 'rotationKit')])
+    vi.mocked(suggestedRotation).mockReturnValue({ priority: [] })
+    const kit = rows({})
+    expect(times(kit.text(), 'rotationKit')).toBe(1)
+    expect(kit.text()).not.toContain(translate('en', 'dc.suggestedOrder'))
+    kit.unmount()
+
+    vi.mocked(rotationOptions).mockReturnValue([info('Q', 'idle'), info('E')])
+    trial.rotation = { priority: [{ key: 'Q' }, { key: 'E' }] }
+    const plan = rows({ result: { state: 'unsupported', reason: 'idle', rows: [] } })
+    expect(plan.get('[data-list="priority"] li').text()).toContain(damageReason('idle', 'en'))
+    plan.unmount()
+  })
+
+  it('states the rule of the suggested order', () => {
+    // The engine owns the sentence: it applies the rule.
+    expect(damageReason('rotationOrder', 'en')).not.toBe('rotationOrder')
+    expect(damageReason('rotationOrder', 'pt-BR')).not.toBe('rotationOrder')
+  })
+
+  it('saves a chosen order with the scenario and refuses a broken one', () => {
+    const board = newBoard('16.24.1')
+    board.a.rotation = { opening: [{ key: 'E' }], priority: [{ key: 'Q', uses: 2, healthBelow: 0.4 }, { key: 'AA' }] }
+    expect(readBoard(boardLink(board))?.a.rotation).toEqual(board.a.rotation)
+    for (const priority of [[{ key: 'Q' }, { key: 'Q' }], [{ key: 'P' }], [{ key: 'Q', uses: 0 }], [{ key: 'R', healthBelow: 40 }]]) {
+      expect(readBoard(JSON.stringify({ ...board, a: { ...board.a, rotation: { priority } } }))).toBeNull()
+    }
+  })
+
+  it('shows damage per second with abilities beside the attack-only figure', () => {
+    const line = (key: DamageLine['key'], total: number, assumptions: string[] = []): DamageLine => ({
+      key, state: 'estimated', reason: null, total, byType: { physical: 0, magic: total, true: 0 },
+      healthLost: total, healthLostPercent: total / 1000, events: [], assumptions,
+    })
+    const result: TargetResult = {
+      target: target('dummy'), lines: [], combo: line('combo', 300),
+      fight: { ...line('fight', 120), duration: 6, dps: 20, timeToKill: 9 },
+      rotation: {
+        ...line('fight', 900, ['rotationPartial']), duration: 6, dps: 150, timeToKill: 4,
+        plan: { priority: [{ key: 'Q' }] }, casts: [], rows: [], mana: { start: 400, spent: 250, end: 150 },
+      },
+    }
+    const view = mount(EstimateTable, { global, props: { result, assumptions: [], title: 'A', catalogue } })
+    const text = view.text()
+    expect(text.indexOf(translate('en', 'dc.rotationDps'))).toBeLessThan(text.indexOf(translate('en', 'dc.dps')))
+    expect(text).toContain('150')
+    expect(text).toContain(damageReason('rotationPartial', 'en'))
+    expect(text).toContain(translate('en', 'dc.suggestedOrder'))
+    expect(text).toContain(translate('en', 'dc.manaFlow', { start: '400', spent: '250', end: '150' }))
+    view.unmount()
+  })
+
+  it('refuses an unreviewed kit on one line, keeping the attack-only figures', () => {
+    const fight = {
+      key: 'fight' as const, state: 'estimated' as const, reason: null, total: 120,
+      byType: { physical: 120, magic: 0, true: 0 }, healthLost: 120, healthLostPercent: 0.12,
+      events: [], assumptions: [], duration: 6, dps: 20, timeToKill: 9,
+    }
+    const result: TargetResult = {
+      target: target('dummy'), lines: [], combo: { ...fight, key: 'combo' }, fight,
+      rotation: {
+        ...fight, state: 'unsupported', reason: 'rotationKit', total: null, byType: null, dps: null, timeToKill: null,
+        plan: { priority: [] }, casts: [], rows: [], mana: null,
+      },
+    }
+    const view = mount(EstimateTable, { global, props: { result, assumptions: [], title: 'A', catalogue } })
+    const text = view.text()
+    expect(text).toContain(translate('en', 'dc.rotationRefused', { reason: damageReason('rotationKit', 'en') }))
+    expect(text).not.toContain(translate('en', 'dc.rotationDps'))
+    expect(text).toContain(translate('en', 'dc.dps'))
+    expect(text).toContain('20')
+    view.unmount()
+  })
+})

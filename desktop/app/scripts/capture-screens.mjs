@@ -66,6 +66,11 @@ const savedScenarios = async (page) => {
   await button(page, 'Lux nível 11')
 }
 
+const rotationOutside = async (page) => {
+  await damageScenario(21, {}, [dummy], 'Rotação')(page)
+  await page.locator('[data-outside]').evaluate(list => list.scrollIntoView({ block: 'center' }))
+}
+
 /** name, scenario, route, and a step to take on the page before the photograph. */
 const SCREENS = [
   ['home-closed', 'no-client', '/'],
@@ -109,6 +114,10 @@ const SCREENS = [
     { kind: 'champion', championId: 22, level: 11, items: [{ id: 3047 }, { id: 3065 }], runes: [], spells: [] },
     dummy,
   ], 'Alvo')],
+  // Lux's suggested order, beside the two damage per second figures.
+  ['damage-rotation', 'no-client', '/damage', damageScenario(99, {}, [dummy], 'Rotação')],
+  // Miss Fortune's Q is not in the reviewed kit: left out of the order, with its reason in view.
+  ['damage-rotation-out', 'no-client', '/damage', rotationOutside],
   ['damage-search', 'no-client', '/damage', buildSearch],
   ['damage-library', 'no-client', '/damage', savedScenarios],
   ['guides', 'lobby', '/guides'],

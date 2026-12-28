@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '#common/utils/i18n'
 import type { DamageLine, TargetResult } from '~/utils/damage/types'
@@ -9,6 +9,7 @@ import RankDots from '~/components/damage-calc/RankDots.vue'
 import ComboEditor from '~/components/damage-calc/ComboEditor.vue'
 import Equipment from '~/components/damage-calc/Equipment.vue'
 import DamageTypes from '~/components/damage-calc/DamageTypes.vue'
+import ResultDetails from '~/components/damage-calc/ResultDetails.vue'
 import ResultLines from '~/components/damage-calc/ResultLines.vue'
 import { maxHealth, timeToKillText, whole } from '~/components/damage-calc/results'
 import { newBoard, rankLimit, target } from '~/components/damage-calc/scenario'
@@ -42,6 +43,24 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('results', () => {
+  it('names the item behind a delayed share and an execution in the hit list', () => {
+    const value = result(900, 100, null)
+    const event = { time: 1, step: 0, key: 'Q' as const, type: 'true' as const, absorbed: 0, healthAfter: 0 }
+    value.combo.events = [
+      { ...event, source: '6333', raw: 30, damage: 30, healthLost: 30, stored: true },
+      { ...event, source: '6676', raw: 0, damage: 0, healthLost: 47, execute: true },
+    ]
+    const items = { 6333: { name: 'Death\'s Dance' }, 6676: { name: 'The Collector' } }
+    const rows = mount(ResultDetails, {
+      global, props: { result: value, assumptions: [], catalogue: { ...catalogue, items } as never },
+    }).findAll('tbody tr').map(row => row.text())
+    expect(rows[0]).toContain('Death\'s Dance')
+    expect(rows[0]).toContain(translate('en', 'dc.stored'))
+    expect(rows[1]).toContain('The Collector · ' + translate('en', 'dc.execute'))
+    expect(rows[1]).toContain('47')
+    expect(rows[1]).toContain('—')
+  })
+
   const sides = (a: TargetResult, b: TargetResult, comparable = true) => mount(CompareResults, {
     global,
     props: {
@@ -135,6 +154,19 @@ describe('results', () => {
     expect(equipped.find('[aria-label="' + translate('en', 'dc.append', { key: 'D' }) + '"]').exists()).toBe(true)
     expect(equipped.find('[aria-label="' + translate('en', 'dc.append', { key: 'F' }) + '"]').exists()).toBe(false)
     equipped.unmount()
+  })
+
+  it('asks the attacker for the Yun Tal stacks in plain sight', async () => {
+    const build = reactive({ kind: 'champion' as const, items: [{ id: 3032 } as { id: number, stacks?: number }], runes: [], spells: [] })
+    const view = mount(Equipment, { global: { stubs: { UIcon: true, USelectMenu: true } }, props: { catalogue, modelValue: build } })
+    const field = view.findAll('label').find(label => label.text().includes(translate('en', 'dc.yunTalStacks')))!
+    expect(field.element.closest('details')).toBeNull()
+    await field.get('input').setValue('10')
+    expect(build.items[0]!.stacks).toBe(10)
+    view.unmount()
+    const target = mount(Equipment, { global: { stubs: { UIcon: true, USelectMenu: true } }, props: { catalogue, noSpells: true, modelValue: build } })
+    expect(target.text()).not.toContain(translate('en', 'dc.yunTalStacks'))
+    target.unmount()
   })
 
   it('offers a target no summoner spells, unless the scenario already has some', () => {

@@ -12,6 +12,7 @@ import CompareResults from '~/components/damage-calc/CompareResults.vue'
 import NumberField from '~/components/damage-calc/NumberField.vue'
 import EstimateTable from '~/components/damage-calc/EstimateTable.vue'
 import ResultDetails from '~/components/damage-calc/ResultDetails.vue'
+import RotationEditor from '~/components/damage-calc/RotationEditor.vue'
 import SideNotes from '~/components/damage-calc/SideNotes.vue'
 import TargetEditor from '~/components/damage-calc/TargetEditor.vue'
 import BuildSearch from '~/components/damage-calc/BuildSearch.vue'
@@ -25,7 +26,7 @@ const {
   catalogueError, cataloguePending, partialData, invalid, championStatic, canShare, verifyMana,
   choice, patchFailed, unchecked,
 } = useDamageScenario()
-const tabs = ['attacker', 'target', 'combo', 'search'] as const
+const tabs = ['attacker', 'target', 'combo', 'rotation', 'search'] as const
 // The scenario library opens from the header, not from a second button among the tabs.
 const tab = ref<typeof tabs[number] | 'library'>('attacker')
 const attacker = computed(() => current.value.attacker)
@@ -79,7 +80,12 @@ function editCombo(key: Side) {
   side.value = key
   tab.value = 'combo'
 }
+function editRotation(key: Side) {
+  side.value = key
+  tab.value = 'rotation'
+}
 function championChanged() {
+  delete current.value.rotation
   for (const opponent of board.value.targets) Reflect.deleteProperty(opponent, marksKey(side.value))
 }
 function apply(ids: number[]) {
@@ -162,6 +168,11 @@ function apply(ids: number[]) {
             v-else-if="tab === 'combo'" :key="side" :model-value="current" :catalogue="catalogue" :statics="details"
             :automatic-speed="automaticSpeed"
           />
+          <RotationEditor
+            v-else-if="tab === 'rotation'" :key="side + selected" :model-value="current" :catalogue="catalogue"
+            :statics="details" :data="data" :automatic-speed="automaticSpeed"
+            :result="scores[side === 'a' ? 0 : 1]?.result?.rotation"
+          />
           <BuildSearch
             v-else-if="tab === 'search'" :key="side + selected" :input="input" :valid="valid"
             :catalogue="catalogue" :data="data" :items="engineItems" @apply="apply"
@@ -213,6 +224,9 @@ function apply(ids: number[]) {
               <section v-for="score in scores" :key="score.key" class="dc-panel min-w-0 space-y-2">
                 <h3 class="font-display font-semibold">{{ score.title }}</h3>
                 <SideNotes :trial="score.trial" :catalogue="catalogue" :initial="score.initial" :mana="score.mana" compared />
+                <button class="dc-btn" @click="editRotation(score.key)">
+                  {{ t('dc.editOrder') }} {{ score.key.toUpperCase() }}
+                </button>
                 <ResultDetails
                   v-if="score.result" :result="score.result" :assumptions="score.assumptions" :catalogue="catalogue"
                 />
@@ -221,13 +235,16 @@ function apply(ids: number[]) {
             <template v-for="score in scores" v-else :key="score.key">
               <EstimateTable
                 v-if="score.result" :result="score.result" :assumptions="score.assumptions" :title="score.title"
-                :catalogue="catalogue" :statics="score.statics" :spells="score.spells"
+                :catalogue="catalogue" :statics="score.statics" :spells="score.spells" :custom-order="!!score.trial.rotation"
               >
                 <template #combo>
                   <ComboStrip
                     :combo="score.trial.combo" :source="source(score)"
                     :label="t('dc.editCombo', { side: score.key.toUpperCase() })" @edit="editCombo(score.key)"
                   />
+                </template>
+                <template #rotation>
+                  <button class="dc-btn" @click="editRotation(score.key)">{{ t('dc.editOrder') }}</button>
                 </template>
                 <template #window>
                   <NumberField v-model="board.duration" :label="t('dc.window')" :min="1" :max="120" class="w-32" />

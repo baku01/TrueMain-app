@@ -42,12 +42,34 @@ function opponent(x: unknown) {
     && range(x.magicResist, -1000) && (x.currentHealth === undefined || x.currentHealth <= x.health)
 }
 
+const rotationKeys = actions.filter(key => key !== 'P') as string[]
+
+// An item no longer worn stays readable: only the rotation is then refused.
+function rotationRow(x: unknown, championId: number) {
+  return fields(x, ['key', 'itemId', 'conditions', 'uses', 'healthBelow'])
+    && (x.key === 'item' ? id(x.itemId) : x.itemId === undefined && rotationKeys.includes(String(x.key)))
+    && (x.uses === undefined || (range(x.uses, 1, 512) && Number.isInteger(x.uses)))
+    && (x.healthBelow === undefined || range(x.healthBelow, 0.01, 1))
+    && validConditions(x.conditions, championId, 'step', String(x.key))
+}
+
+function rotation(x: unknown, championId: number) {
+  if (x === undefined) return true
+  const row = (v: unknown) => rotationRow(v, championId)
+  if (!fields(x, ['opening', 'priority']) || !list(x.priority, 13, row)) return false
+  // One priority row per button.
+  const buttons = (x.priority as Fields[]).map(v => String(v.key) + String(v.itemId))
+  return new Set(buttons).size === buttons.length && (x.opening === undefined || list(x.opening, stepLimit, row))
+}
+
 function trial(x: unknown) {
-  if (!fields(x, ['attacker', 'crit', 'combo']) || !['always', 'average', 'never'].some(c => c === x.crit)) return false
+  if (!fields(x, ['attacker', 'crit', 'combo', 'rotation'])
+    || !['always', 'average', 'never'].some(c => c === x.crit)) return false
   const a = x.attacker
   if (!fields(a, [...buildKeys, 'ranks', 'initial', 'mana']) || !equipped(a) || !Array.isArray(a.items)) return false
   const { ranks, items, championId } = a
-  return fields(ranks, [...skills]) && skills.every(k => range(ranks[k], 0, 6) && Number.isInteger(ranks[k]))
+  return rotation(x.rotation, Number(championId))
+    && fields(ranks, [...skills]) && skills.every(k => range(ranks[k], 0, 6) && Number.isInteger(ranks[k]))
     && list(x.combo, stepLimit, step =>
       fields(step, ['key', 'itemId', 'delay', 'conditions']) && validConditions(step.conditions, Number(championId), 'step', String(step.key))
       && (step.delay === undefined || range(step.delay, 0, 120))
