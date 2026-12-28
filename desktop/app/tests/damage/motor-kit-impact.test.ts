@@ -9,10 +9,12 @@ import { calc, setup, spell } from './motor-fixtures'
 // The hooks of a kit, on a stand-in for Lux (99) with 100 AD against 3000 HP.
 const original = kits[99]!
 afterEach(() => { kits[99] = original })
+// The engine reads the root of her Q whatever the kit does. Seconds from the 16.24 lux.bin.json.
+const binding = spell('LuxLightBinding', {}, { RootDuration: 2 })
 
 function play(kit: Kit, own: BuildEffects = {}, enemy: BuildEffects = {}) {
   kits[99] = { AA: attack, Q: utility, W: utility, E: utility, R: utility, ...kit }
-  const input = setup(99)
+  const input = setup(99, [binding])
   input.data.resolveBuild = ({ side }) => side === 'attacker' ? own : enemy
   return input
 }
@@ -132,7 +134,7 @@ it('follows the stat curve when a level range asks for it', () => {
   const range = { __type: 'ByCharLevelInterpolationCalculationPart', mStartValue: 5, mEndValue: 64.5 }
   const at = (level: number, extra: Record<string, unknown>) => {
     kits[99] = { ...original, Q: c => [hit('magic', c.spell('Range', 'Total'))] }
-    const { scenario, run } = setup(99, [spell('Range', { Total: calc({ ...range, ...extra }) })])
+    const { scenario, run } = setup(99, [binding, spell('Range', { Total: calc({ ...range, ...extra }) })])
     scenario.attacker.level = level
     scenario.attacker.ranks = { Q: 1, W: 0, E: 0, R: 0 }
     return run().line('Q')

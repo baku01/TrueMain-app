@@ -215,11 +215,14 @@ describe('passives that leave on an attack step', () => {
       ...(context.side === 'attacker' && { onImpact: (impact: Impact) => void seen.push([impact.source, impact.tag]) }),
     })
     play(made, ...combo)
-    return seen.filter(([source]) => source !== 'AA')
+    // Every button has its own line too, so only the passive's impacts are read.
+    return seen.filter(([source]) => source === 'P')
   }
 
   it('says which of them the game reads as ability damage', () => {
     expect(tags(khazix(), step('AA', 0, { unseen: true }))).toEqual([['P', 'ability']])
     expect(tags(akali(), step('AA', 0, { ring: true }))).toEqual([['P', 'ability']])
+    // The attack step lets out the attack and the passive, and nothing of Q.
+    expect(play(akali(), step('AA', 0, { ring: true })).events.map(event => event.source)).toEqual(['AA', 'P'])
   })
 })

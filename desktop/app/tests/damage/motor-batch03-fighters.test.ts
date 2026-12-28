@@ -118,7 +118,9 @@ it('Jax: abilities, the third attack and Empower at two ranks', () => {
   expect(run('AA', 'AA', 'AA').combo.total).toBeCloseTo(360 + 190)
   scenario.attacker.level = 16
   scenario.attacker.ranks = { Q: 1, W: 5, E: 5, R: 1 }
-  expect(run('W').combo.total).toBeCloseTo(120 + 250)
+  // In a combo W only arms the attack. The button's own line carries both.
+  expect(run().line('W').total).toBeCloseTo(120 + 250)
+  expect(run('W', 'AA').combo.total).toBeCloseTo(120 + 250)
   expect(run('E').combo.total).toBeCloseTo(160 + 70 + 120)
 })
 
@@ -208,7 +210,8 @@ it('Sett: punches alternate, Knuckle Down adds to two and Haymaker spends Grit',
   scenario.attacker.conditions = {}
   scenario.attacker.ranks = { Q: 5, W: 5, E: 5, R: 2 }
   scenario.attacker.level = 18
-  expect(run('Q').combo.total).toBeCloseTo(120 + 50 + (0.01 + 0.0003 * 120) * 3000)
+  // Knuckle Down only arms in a combo, so its own line is read.
+  expect(run().line('Q').total).toBeCloseTo(120 + 50 + (0.01 + 0.0003 * 120) * 3000)
   expect(run('AA', 'AA').combo.total).toBeCloseTo(240 + 90 + 11)
   expect(run('W').combo.total).toBeCloseTo(160)
   expect(run('E').combo.total).toBeCloseTo(130 + 72)

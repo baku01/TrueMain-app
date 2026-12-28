@@ -51,6 +51,8 @@ it('Anivia counts only a full-size storm, and the chill it leaves', () => {
   expect(run().combo.reason).toBe('timing')
   scenario.combo = [{ key: 'R' }, { key: 'E', delay: 5 }]
   expect(run().combo.total).toBeCloseTo(255 + 110)
+  // The third rank of R opens at level 16.
+  scenario.attacker.level = 16
   scenario.attacker.ranks.R = 3
   // (60 + 12.5) x 3 x 0.5 = 108.75.
   expect(run('R').line('R').total).toBeCloseTo(435)

@@ -22,7 +22,7 @@ it('starts the slow of Volibear when each hit lands', () => {
   const { run } = setup(106, [
     spell('VolibearP', { AttackSpeedCalc: calc(num(0.05)) }, { BuffDuration: 6 }),
     spell('VolibearE', { TotalDamageTooltip: calc(num(80)) }, { PercentDamage: 0.11, SlowDuration: 2 }),
-    spell('VolibearR', { SweetSpotDamageTooltip: calc(num(300)) }, { TransformDuration: 12, SlowDuration: 1 }),
+    spell('VolibearR', { SweetSpotDamageTooltip: calc(num(300)) }, { TransformDuration: 12, HealthAmount: 175, SlowDuration: 1 }),
   ])
   expect(run('E').combo.events[0]?.control).toEqual({ kind: 'slow', start: 2, end: 4 })
   expect(run('R').combo.events[0]?.control).toEqual({ kind: 'slow', start: 1, end: 2 })

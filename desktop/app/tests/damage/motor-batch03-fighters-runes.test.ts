@@ -12,7 +12,8 @@ const numbers = champion({ attackspeed: 0.697, attackspeedratio: 0.67 }) as unkn
 function owner(championId: number, id: number, stacks?: number) {
   return {
     side: 'attacker', patch: '16.24.1', championId, level: 11, base: { attackDamage: 100 },
-    build: { items: [], spells: [], runes: [{ id, stacks }] },
+    // No bonus attack damage or ability power: the adaptive bolt takes the declared choice.
+    build: { items: [], spells: [], runes: [{ id, stacks }], conditions: { adaptive: 'physical' } },
   } as unknown as BuildContext
 }
 
@@ -25,7 +26,7 @@ function cast(key: string, counters: Record<string, number> = {}, attackDamage =
   } as unknown as EffectContext
 }
 
-describe('a Q that is also an attack (F3)', () => {
+describe('a Q that is also an attack', () => {
   it('fires the bolt of Lethal Tempo and gains its stack', () => {
     for (const id of [157, 777, 81, 21]) {
       const added: DamageHit[] = []
@@ -65,7 +66,7 @@ describe('a Q that is also an attack (F3)', () => {
   })
 })
 
-describe('Electrocute on each hit of Renekton\'s W (F4)', () => {
+describe('Electrocute on each hit of Renekton\'s W', () => {
   const strike: DamageHit = { type: 'physical', amount: 50, attack: true, onHit: true }
   function proc(championId: number, ...steps: [string, DamageHit[]][]) {
     const counters: Record<string, number> = {}
@@ -82,7 +83,7 @@ describe('Electrocute on each hit of Renekton\'s W (F4)', () => {
   })
 })
 
-describe('movement and shields of the fighters (F5)', () => {
+describe('movement and shields of the fighters', () => {
   const who = (championId: number) => ({ championId }) as BuildContext
   const press = (key: string) => ({ key, conditions: {} }) as EffectContext
 
