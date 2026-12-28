@@ -1,0 +1,67 @@
+import type { AbilityKey, DamageData, DamageScenario, DamageTarget } from './types'
+import { applyPassives, kits } from './champions'
+import { count } from './champions/rule'
+import { numeric, positive, refuse } from './errors'
+import { valueAt } from './formula'
+import { initialState } from './initial'
+import { baseMana } from './mana'
+import { baseStats, equipped, targetBase } from './stats'
+
+const skills: AbilityKey[] = ['Q', 'W', 'E', 'R']
+
+/** Only the reviewed Rift kits use this standard rank progression. */
+export function prepare(scenario: DamageScenario, target: DamageTarget, data: DamageData) {
+  const { patch } = scenario
+  const initial = initialState(scenario.attacker, target)
+  const attacker = { ...scenario.attacker, conditions: initial.conditions }
+  if (patch !== data.patch || !/^16\.24(?:\.1)?$/.test(patch)) refuse('patch')
+  if (!['never', 'always', 'average'].includes(scenario.crit)) refuse('stats')
+  const kit = kits[attacker.championId]
+  if (!kit) refuse('champion')
+  const numbers = data.champions[attacker.championId]
+  if (!numbers) refuse('data')
+  const base = baseStats(numbers, attacker.level)
+  let spent = 0
+  for (const key of skills) {
+    const rank = attacker.ranks[key]
+    const free = (attacker.championId === 76 || attacker.championId === 43) && key === 'R'
+    const max = key === 'R' ? (free ? 1 : 0) + [6, 11, 16].filter(n => attacker.level >= n).length
+      : Math.min(5, Math.ceil(attacker.level / 2))
+    if (!Number.isInteger(rank) || rank < (free ? 1 : 0) || rank > max) refuse('rank')
+    spent += free ? rank - 1 : rank
+  }
+  if (spent > attacker.level) refuse('rank')
+  if (attacker.items.some(i => i.id === 3004) && initial.conditions.baseMana == null)
+    initial.conditions.baseMana = baseMana(numbers, attacker.level)
+  const own = equipped({
+    side: 'attacker', patch, championId: attacker.championId, level: attacker.level,
+    base, build: attacker,
+  }, data)
+  if (attacker.championId === 31 && attacker.conditions.feastStacks != null) {
+    const stacks = count(attacker.conditions.feastStacks, 0, 1000)
+    if (stacks && !attacker.ranks.R) refuse('rank')
+    // Reject unresolved health-to-AP and multiplicative health conversions.
+    if (stacks && (attacker.items.some(i => i.id === 4633) || attacker.runes.some(r => r.id === 8451))) refuse('effect')
+    if (stacks) own.stats.health += stacks * valueAt(numbers, 'Feast', 'RHealthPerStack', attacker.ranks.R)
+    initial.counters.feastApplied = stacks
+  }
+  applyPassives(own.stats, attacker, numbers)
+  const defense = targetBase(target, data)
+  const enemy = equipped({
+    side: 'target', patch, championId: target.championId ?? null, level: target.level ?? attacker.level,
+    base: defense,
+    build: {
+      items: target.items ?? [], runes: target.runes ?? [], spells: target.spells ?? [], conditions: target.conditions,
+    },
+  }, data)
+  const health = positive(target.currentHealth ?? enemy.stats.health, 'target')
+  const shield = numeric(target.shield ?? 0, 'target')
+  if (health > enemy.stats.health || shield < 0) refuse('target')
+  const assumptions = [...(own.effects.assumptions ?? []), ...(enemy.effects.assumptions ?? [])]
+  if (target.kind === 'champion') assumptions.push('baseTarget')
+  if (shield) assumptions.push('shield')
+  if (scenario.crit === 'average' && own.stats.critChance > 0) assumptions.push('expected')
+  return { initial, kit, numbers, base, own, defense, enemy, health, shield, assumptions, scenario }
+}
+
+export type Prepared = ReturnType<typeof prepare>

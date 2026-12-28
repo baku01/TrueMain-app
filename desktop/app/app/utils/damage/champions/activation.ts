@@ -1,0 +1,71 @@
+import type { AbilityKey, EffectContext } from '../types'
+import { after, before } from '../clock'
+import { refuse } from '../errors'
+
+/** Reviewed buttons in Q/W/E/R order, 16.24 client descriptions and spell bins.
+ * F: fresh independent cast. H: kit handles repeated hits or charges itself.
+ * Z: reactivation has no further damage on this target. X: unsupported repeat.
+ * One manual step includes release/detonation of charged or placed spells.
+ */
+export const activations: Readonly<Record<number, string>> = {
+  1: 'FFFX', 17: 'FFFH', 21: 'FFFX', 22: 'HFFF', 25: 'FFFX', 31: 'FFHF',
+  63: 'XXXX', 67: 'FXFH', 75: 'FFXX', 76: 'FFFX', 81: 'FHFF', 86: 'FFHF',
+  99: 'FFZF', 103: 'FFFH', 115: 'FZFF', 122: 'FFFX',
+  15: 'FFFF', 16: 'FFFF', 18: 'FFXF', 32: 'HXFF', 37: 'FFFF', 40: 'ZFFX',
+  45: 'FFFF', 51: 'FHFF', 53: 'FFFX', 54: 'FHFF', 61: 'FFFF',
+  89: 'FFFF', 101: 'XFFH', 110: 'ZXFF', 111: 'FFFF', 147: 'FFFF',
+  222: 'XFFF', 236: 'FFFH', 267: 'FFHF', 518: 'FZFF',
+  4: 'FXXZ', 12: 'FFHF', 13: 'FFFF', 30: 'FFHH', 42: 'FFFH',
+  43: 'FFFH', 57: 'FFFF', 85: 'FHZX', 112: 'HFFH', 113: 'FFHX',
+  117: 'FFHF', 134: 'HXFF', 142: 'XXFX', 161: 'FHFX', 201: 'HFFF',
+  412: 'ZFFF', 497: 'FFZF', 711: 'FFFH', 888: 'ZFFF', 902: 'FZFF',
+}
+
+// The first activation resolves the selected hit. A command during these
+// windows either moves/cancels the effect or completes that same hit.
+export const noRepeat: Readonly<Record<string, number>> = {
+  '412Q': 1.5, // ThreshQ.TauntLength, ThreshQLeap
+  '888Q': 1, // RenataQ.RootDuration, RenataQRecast hits other enemies
+  '85E': 2, // KennenLightningRush.DurationAsBall
+  '99E': 5, // LuxLightStrikeKugel.SlowZoneDuration
+  '115W': 4, // ZiggsW.BombDuration
+  '40Q': 3, // HowlingGale.MaxDuration
+  '110Q': 4, // VarusQ.MaxChannelDuration
+  '518W': 3, // NeekoW.CloneDuration
+  '497E': 5, // RakanE.RecastWindow
+  '902W': 6, // MilioW.ZoneDuration
+  '4R': 6, // Destiny.RecastDuration, +2 seconds per additional rank
+}
+
+export function activation(id: number, c: EffectContext, rank = 1) {
+  const { key, counters, time } = c
+  if (key !== 'Q' && key !== 'W' && key !== 'E' && key !== 'R') return 'cast'
+  // Vel'Koz Q is represented by one connecting bolt, never both sides of
+  // a split. Consecutive commands cannot establish another projectile.
+  if (id === 161 && key === 'Q') {
+    if (counters.lastBolt === c.step - 1) refuse('timing')
+    counters.lastBolt = c.step
+  }
+  const policy = policyFor(id, key)
+  const slot = 'cast:' + key
+  const previous = counters[slot]
+  if (previous != null && policy === 'X') refuse('timing')
+  if (policy === 'Z') {
+    const duration = noRepeat[id + key]
+    if (duration == null) refuse('timing')
+    const window = id === 4 ? duration + 2 * (rank - 1) : duration
+    if (previous != null && before(time, after(previous, window))) {
+      // A completed leap, throw, or cancel closes the reactivation window.
+      if (![518, 902].includes(id)) Reflect.deleteProperty(counters, slot)
+      return 'zero'
+    }
+  }
+  counters[slot] = time
+  return 'cast'
+}
+
+export function policyFor(id: number, key: AbilityKey) {
+  const policy = activations[id]?.['QWER'.indexOf(key)]
+  if (!policy || !'FHZX'.includes(policy)) refuse('ability')
+  return policy
+}
