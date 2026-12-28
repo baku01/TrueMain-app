@@ -26,6 +26,10 @@ const reasons: Record<string, [string, string]> = {
   'unlearned': ['Not learned', 'Não aprendida'],
   'combo': ['Choose a valid sequence', 'Escolha uma sequência válida'],
   'effect': ['Unverified effect', 'Efeito não verificado'],
+  'activeEffects': [
+    'This item active also triggers ability damage effects, not calculated yet',
+    'Este ativo também dispara efeitos de dano de habilidade, ainda não calculados',
+  ],
   'timing': ['Timing not supported', 'Tempos sem suporte'],
   'summoner': ['Spell not configured', 'Feitiço não configurado'],
   'fight': ['Sustained rotation not supported', 'Rotação contínua sem suporte'],

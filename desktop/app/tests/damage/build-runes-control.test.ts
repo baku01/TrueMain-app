@@ -16,6 +16,8 @@ const tree = {
   }],
 }
 const items = {
+  3077: item(3077, { totalGold: 1200, description: '<stats>20 Attack Damage</stats><active>Crescent</active>' }),
+  8010: item(8010, { totalGold: 2900, description: '<stats></stats><passive>Vile Decay</passive>' }),
   3111: item(3111, {
     totalGold: 1250, tags: ['Boots'], description: '<stats>20 Magic Resist<br>45 Move Speed<br>30% Tenacity</stats>',
   }),
@@ -138,8 +140,63 @@ describe('rune triggers on a real build resolver', () => {
     expect(run().combo.total).toBeNull()
     scenario.combo = [q(), { ...aa(0.5), conditions: { impaired: true } }]
     expect(run().combo.total).toBeCloseTo(80 + 0.8 * 65 + 50 + 10)
-    scenario.combo = [q(), aa(1.5)]
+    scenario.combo = [q(), { ...aa(1.5), conditions: { impaired: false } }]
     expect(run().combo.total).toBeCloseTo(80 + 0.8 * 65 + 50)
+  })
+
+  it('refuses Cheap Shot after Garen silences, unless the step says otherwise', () => {
+    // 100 AD dummy fight: GarenQ 130, Cheap Shot at level 11 is 10 + 35 * 10 / 17 = 30.6.
+    const garenQ = spell('GarenQ', { TotalDamage: calc(num(30), stat(1, 2)) })
+    const build = { runes: [{ id: 8126, active: false }] }
+    const { scenario, run } = solo(86, 100, garenQ, build, [q(), aa(0.5)])
+    scenario.attacker.level = 11
+    scenario.attacker.ranks = { Q: 1, W: 0, E: 0, R: 0 }
+    // The silenced target takes the bonus on the attack, never shown without it.
+    expect(run().combo.total).toBeNull()
+    expect(run().combo.reason).toMatch(/Cheap Shot|Golpe Desleal/)
+    // The hit that silences cannot use its own silence.
+    expect(run().line('Q').total).toBe(130)
+    scenario.combo = [q(), { ...aa(0.5), conditions: { impaired: true } }]
+    expect(run().combo.total).toBeCloseTo(130 + 100 + 10 + 35 * 10 / 17)
+  })
+
+  it('refuses an item active next to effects that its area damage would trigger', () => {
+    const use = (itemId: number): ComboStep => ({ key: 'item', itemId })
+    const { scenario, run } = morgana({ items: [{ id: 3152 }] }, [use(3152)])
+    // 135 + 15% of 60 AP from the belt. Luden would add its echoes on top.
+    expect(run().combo.total).toBe(144)
+    function activate(itemId: number, others: number[] = [], runes: DamageBuild['runes'] = []) {
+      scenario.attacker.items = [itemId, ...others].map(id => ({ id }))
+      scenario.attacker.runes = runes
+      scenario.combo = [use(itemId)]
+      return run().combo
+    }
+    const refused = { total: null, reason: 'activeEffects' }
+    expect(activate(3152, [6655])).toMatchObject(refused)
+    expect(activate(3152, [8010])).toMatchObject(refused)
+    expect(activate(3152, [], [{ id: 8229 }])).toMatchObject(refused)
+    expect(activate(3077, [3116], [{ id: 8126, active: false }])).toMatchObject(refused)
+    // A slow alone changes no total: Tiamat is 75% of 56 + 20 AD.
+    expect(activate(3077, [3116]).total).toBe(57)
+    // Aery already fires on an active: 144 + 10 + 5% of 60 AP.
+    expect(activate(3152, [], [{ id: 8214 }]).total).toBe(157)
+    // Without the activation the same pair is still calculated.
+    scenario.attacker.items = [{ id: 3152 }, { id: 6655 }]
+    scenario.attacker.runes = []
+    scenario.combo = [aa()]
+    expect(run().combo.total).toBe(56)
+  })
+
+  it('refuses a target with Unflinching, which any control would activate', () => {
+    // GarenQ 1000 on 100 armor is 500 without the rune and 1000 * 100 / 210 = 476 with it.
+    const garenQ = spell('GarenQ', { TotalDamage: calc(num(1000)) })
+    const { scenario, run } = solo(86, 100, garenQ, {}, [q()])
+    scenario.attacker.ranks = { Q: 1, W: 0, E: 0, R: 0 }
+    scenario.targets[0]!.armor = 100
+    expect(run().combo.total).toBe(500)
+    scenario.targets[0]!.runes = [{ id: 8242 }]
+    expect(run().combo.total).toBeNull()
+    expect(run().combo.reason).toMatch(/Unflinching|Inabalável/)
   })
 
   it('counts Glacial Augment rays for three seconds after a root', () => {

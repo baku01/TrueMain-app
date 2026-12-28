@@ -30,6 +30,19 @@ const offense = new Set([
 // damage in a one-sided fight (spell shields, Lifeline, resurrection).
 const defense = new Set([3047, 3102, 3814, 4632, 3155, 3156, 6673, 3026, 2525, 3053])
 
+// Damage of these actives is area damage, so it triggers spell effects
+// (Hextech_Rocketbelt, Tiamat, Profane_Hydra and Stridebreaker notes). Items and
+// runes below only fire from Q, W, E and R here.
+function missesSpellEffect(owner: BuildContext, cast: EffectContext) {
+  const has = (id: number) => owner.build.items.some(item => item.id === id)
+  const rune = (id: number) => owner.build.runes.some(r => r.id === id)
+  return [2508, 6653, 6655].some(has) || [8229, 8237, 8992].some(rune)
+    // Rylai's and Serylda's only slow, which only Cheap Shot reads.
+    || (rune(8126) && (has(3116) || has(6694)))
+    // No source says whether the belt's damage applies Vile Decay.
+    || (cast.itemId === 3152 && has(8010))
+}
+
 export function reviewedEffect(id: number, side: BuildContext['side'], hasText: boolean) {
   // Imperial Mandate requires the timing of an immobilization, not just damage.
   if (id === 4005) return side === 'target'
@@ -140,6 +153,7 @@ function energize(items: DamageItem[], cast: EffectContext, added: DamageHit[]) 
 export function itemHits(owner: BuildContext, cast: EffectContext, hits: readonly DamageHit[], haste: number) {
   const { counters, time, attacker } = cast
   const added = active(cast, haste)
+  if (added.length && missesSpellEffect(owner, cast)) refuse('activeEffects')
   if (cast.key === 'item' && owner.build.items.find(item => item.id === cast.itemId)?.active === false)
     refuse('passive')
   const first = hits.find(h => h.amount > 0)

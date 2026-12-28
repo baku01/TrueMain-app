@@ -3,7 +3,7 @@ import { calculateDamage } from '~/utils/damage'
 import type { ComboStep, DamageBuild, DamageScenario, DamageTarget } from '~/utils/damage/types'
 import { createResolveBuild } from '~/utils/damage/build'
 import { item, RUNE_TREE } from '../kit-fixtures'
-import { champion } from './motor-fixtures'
+import { calc, champion, num, setup, spell } from './motor-fixtures'
 
 const patch = '16.24.1'
 const champions = {
@@ -51,8 +51,24 @@ describe('one timeline per line and target', () => {
     const blade = simulate({ items: ids(3153), conditions: { melee: false } }, [aa, aa])
     expect(blade.combo.total).toBeCloseTo(200 + 0.06 * (1000 + 840))
     const cleaver = simulate({ items: ids(3071) }, [aa, aa, { ...aa, delay: 6 }], { ...dummy, armor: 100 })
-    expect(cleaver.combo.total).toBeCloseTo(50 + 10000 / 194 + 50)
-    expect(cleaver.lines.find(line => line.key === 'AA')?.total).toBe(50)
+    // A basic attack already counts its own stack: 1, 2, then 1 again after 6 s.
+    expect(cleaver.combo.total).toBeCloseTo(10000 / 194 + 10000 / 188 + 10000 / 194)
+    expect(cleaver.lines.find(line => line.key === 'AA')?.total).toBeCloseTo(10000 / 194)
+  })
+
+  it('counts the Cleaver stack of each basic attack on that attack', () => {
+    const five = simulate({ items: ids(3071) }, [aa, aa, aa, aa, aa], { ...dummy, armor: 100 })
+    // 100 AD against 94, 88, 82, 76 and 70 armor.
+    expect(five.combo.total).toBeCloseTo(10000 / 194 + 10000 / 188 + 10000 / 182 + 10000 / 176 + 10000 / 170)
+  })
+
+  it('counts the Cleaver stack on an on-hit ability, which is basic damage', () => {
+    const ezreal = setup(81, [spell('EzrealQ', { Damage: calc(num(200)) })])
+    ezreal.data.resolveBuild = createResolveBuild(patch, items, RUNE_TREE, ezreal.data.champions, 'en')
+    ezreal.scenario.attacker.items = ids(3071)
+    ezreal.scenario.targets[0]!.armor = 100
+    // 200 against 94 armor: 103.09.
+    expect(ezreal.run('Q').combo.total).toBeCloseTo(20000 / 194)
   })
 
   it('expires initial Cleaver, Press the Attack and Riftmaker stacks from time zero', () => {
@@ -60,7 +76,8 @@ describe('one timeline per line and target', () => {
     const cleaver = { items: [{ id: 3071, stacks: 5 }] }
     const armored = { ...dummy, armor: 100 }
     expect(simulate(cleaver, first(1), armored).combo.total).toBeCloseTo(10000 / (100 + 100 * 0.7))
-    expect(simulate(cleaver, first(7), armored).combo.total).toBe(50)
+    // Expired: only the stack of the attack itself, 100 * 100 / (100 + 94).
+    expect(simulate(cleaver, first(7), armored).combo.total).toBeCloseTo(10000 / 194)
     const press = { runes: [{ id: 8005, stacks: 2 }] }
     expect(simulate(press, first(1)).combo.total).toBe(100 + 40)
     expect(simulate(press, first(5)).combo.total).toBe(100)

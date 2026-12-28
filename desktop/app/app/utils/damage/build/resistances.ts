@@ -42,7 +42,12 @@ export function resistanceEffects(items: DamageItem[], cast: EffectContext, orig
       const count = !before(time, counters[expiry] ?? 6) ? 0 : counters[key] ?? stacks(item.stacks ?? 0, max)
       const trigger = physical || (ability(cast) && original.some(h => h.type === type && h.amount > 0))
       if (tagged.some(h => h.delay) || (trigger && tagged.length > 1 && count < max)) refuse('timing')
-      const fraction = count * (physical ? 0.06 : 0.075)
+      // Black_Cleaver#Notes: basic damage already benefits from the stack it
+      // applies, other damage does not. Attacks and the on-hit abilities (Ezreal
+      // and Miss Fortune Q, "deals basic damage") are both basic damage. Vile
+      // Decay never counts its own hit.
+      const ownStack = physical && count < max && tagged.some(h => h.attack || h.onHit) ? 1 : 0
+      const fraction = (count + ownStack) * (physical ? 0.06 : 0.075)
       counters[physical ? 'armorShred' : 'magicShred'] = fraction
       scale[type] *= shred(cast, physical, fraction)
       if (trigger) {
