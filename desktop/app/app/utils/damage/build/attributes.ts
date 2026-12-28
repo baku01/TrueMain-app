@@ -23,23 +23,26 @@ export function adaptive(ad: number, ap: number, context: BuildContext) {
 }
 
 // 16.24.1 item.json and perks.json. The champion adds spell bonuses and
-// applies the movement caps. Omit BOTH fields if a moving bonus is unresolved.
+// applies the movement caps. Omit BOTH fields if a moving bonus is unresolved,
+// and give what does not come and go in a fight as the standing speed.
 function movementStats({ build }: BuildContext, shop: DamageShop, flat: number, percent: number): {
   moveSpeedFlat?: number
   moveSpeedPercent?: number
+  standingSpeed?: { flat: number, percent: number }
 } {
+  let moving = false
   for (const { id, stacks } of build.items) {
     if (id === 3041 && (stacks ?? 0) >= 10) percent += 0.1
-    if ([1102, 2524, 3044, 3071, 3073, 3078, 3095, 3142, 3742, 3876, 4401, 4629, 4646, 6631].includes(id))
-      return {}
+    moving ||= [1102, 2524, 3044, 3071, 3073, 3078, 3095, 3142, 3742, 3876, 4401, 4629, 4646, 6631].includes(id)
   }
   for (const { id, active } of build.runes) {
+    // Celerity raises every other bonus: nothing stands without it.
+    if (id === 8234) return {}
     if (id === 5010) percent += 0.025
     if (id === 8304 && build.items.some(i => shop.get(i.id)?.boots)) flat += 10
-    if ((id === 8232 && active !== false) || [8021, 8105, 8230, 8234, 8275, 8410].includes(id))
-      return {}
+    moving ||= (id === 8232 && active !== false) || [8021, 8105, 8230, 8275, 8410].includes(id)
   }
-  return { moveSpeedFlat: flat, moveSpeedPercent: percent }
+  return moving ? { standingSpeed: { flat, percent } } : { moveSpeedFlat: flat, moveSpeedPercent: percent }
 }
 
 function addStats(total: ItemStats, stats: ItemStats) {
@@ -137,8 +140,8 @@ export function attributes(context: BuildContext, shop: DamageShop, roster: Buil
   const wounded = overlord && health != null && health !== 1
   if (wounded) {
     if (numeric(health, 'stats') <= 0 || Number(health) > 0.3) refuse('variant')
-    // These kits add attack damage during the line, which would be left out.
-    if ([29, 40, 67, 92, 202, 266].includes(championId ?? 0)) refuse('effect')
+    // These add attack damage during the line or with their passive, after this snapshot.
+    if ([2, 23, 29, 40, 48, 56, 67, 92, 120, 202, 266].includes(championId ?? 0)) refuse('effect')
   }
   // Retribution reads all the attack damage, a force already in the total included.
   const retribution = () => wounded ? (base.attackDamage + (total.attackDamage ?? 0) + tyranny) * 0.1 : 0

@@ -17,6 +17,7 @@ export interface Blow {
   random: boolean
   attack: boolean
   onHit: boolean
+  onHitShare?: number
   tag?: DamageTag
   wakes?: boolean
   cast: number

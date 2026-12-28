@@ -11,7 +11,8 @@ import { cooldown } from './spells'
 export const attackItems = [6672, 3181, 3179, 3742, 6610]
 // Champions whose kit counts contacts, which a repeated on-hit advances too
 // (Guinsoo's_Rageblade#Notes lists Twisted Fate, Diana and Ekko among them).
-const contactStackers = [4, 5, 17, 19, 24, 31, 67, 80, 92, 106, 110, 131, 201, 236, 245, 254, 266, 267, 429, 518]
+const contactStackers = [4, 5, 11, 17, 19, 23, 24, 31, 67, 80, 92, 106, 110, 131, 201, 234, 236, 245, 254, 266, 267,
+  429, 518, 887, 893]
 // Those whose extra stack from the Phantom Hit is counted here: one more spear for
 // Rend (Guinsoo's_Rageblade#Notes). The others are refused.
 const phantomStacks: Record<number, string> = { 429: 'spears' }

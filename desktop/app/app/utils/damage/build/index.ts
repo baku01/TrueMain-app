@@ -178,6 +178,7 @@ function resolve(owner: BuildContext, shop: DamageShop, tree: RuneTreeResponse |
       itemAttackSpeed: stats.itemAttackSpeed,
       ...rotationInputs(owner, stats),
       ...('moveSpeedFlat' in stats && { moveSpeedFlat: stats.moveSpeedFlat, moveSpeedPercent: stats.moveSpeedPercent }),
+      ...('standingSpeed' in stats && { standingSpeed: stats.standingSpeed }),
     }),
     ...hooks(owner, stats),
     onCast(cast, hits) {

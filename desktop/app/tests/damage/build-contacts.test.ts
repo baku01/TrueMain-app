@@ -155,13 +155,23 @@ function equip(championId: number, build: Partial<DamageBuild>) {
   })
 }
 
+it('counts a button that is the attack itself only when it is alone on its line', () => {
+  const charge = spell('HecarimRamp', { MinDamage: calc(num(30)), MaxDamage: calc(num(60)) }, { Duration: 4 })
+  const made = play(120, [charge], { runes: [{ id: 8008, stacks: 6 }] })
+  Object.assign(made.stats, { movespeed: 345 })
+  // Lethal Tempo at full stacks adds its bolt to every attack.
+  const bolts = (events: { source: string }[] = []) => events.filter(event => event.source === '8008')
+  expect(bolts(made.run().line('E').events)).toHaveLength(1)
+  expect(bolts(made.line(step('E')).events)).toHaveLength(0)
+})
+
 it('measures the bonus attack speed of Jhin, and of no one else, against his base', () => {
   const build = { items: [{ id: 3144 }] }
   expect(equip(202, build).bonus?.attackSpeed).toBeCloseTo(0.125)
   expect(equip(25, build).reason).toBe('stats')
 })
 
-it.each([29, 92, 202, 266])('refuses a wounded Overlord on champion %d, who gains attack damage in the fight', (id) => {
+it.each([2, 23, 29, 48, 56, 92, 120, 202, 266])('refuses a wounded Overlord on champion %d, who gains attack damage', (id) => {
   const wounded = { items: [{ id: 2501 }], conditions: { attackerHealthFraction: 0.3 } }
   expect(equip(id, wounded).reason).toBe('effect')
 })

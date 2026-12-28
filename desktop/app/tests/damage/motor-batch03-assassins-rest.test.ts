@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { createResolveBuild } from '~/utils/damage/build'
 import type { ComboStep, CombatStats, Conditions } from '~/utils/damage/types'
+import { item, RUNE_TREE } from '../kit-fixtures'
 import { calc, modified, named, num, setup, spell, stat } from './motor-fixtures'
 
 // Values are the 16.24 ones, ranks 1 to 5. Level 11 unless stated, 100 base + 50 bonus AD, 100 AP,
@@ -202,7 +204,7 @@ describe('Katarina', () => {
           }],
         },
       }),
-    }, { DamagePerTick: [25, 37.5, 50], RAPRatio: [0.19, 0.19, 0.19], TicksPerSecond: [6, 6, 6], Duration: [2.5, 2.5, 2.5] }),
+    }, { DamagePerTick: [25, 37.5, 50], RAPRatio: [0.19, 0.19, 0.19], TicksPerSecond: [6, 6, 6], Duration: [2.5, 2.5, 2.5], OnHitRatio: [0.25, 0.3, 0.35] }),
   ], { attackSpeed })
   // Level 11: the level value, 60% of 50 bonus AD and 90% of 100 AP.
   const dagger = 142.33846 + 30 + 90
@@ -226,5 +228,21 @@ describe('Katarina', () => {
     // 50% bonus attack speed: 8 * (1 + 3.125 * 0.5).
     expect(katarina(0.5).line('R')).toBeCloseTo(15 * (44 + 8 * 2.5625))
     expect(katarina().play(step('R', 0, { knives: 3 })).total).toBeCloseTo(3 * 52)
+  })
+
+  it('gives a knife the plain on-hit damage at the share of the file', () => {
+    const { data, scenario, play } = katarina()
+    const row = (id: number, stats: string) => item(id, { description: `<stats>${stats}</stats><passive>Effect</passive>` })
+    data.resolveBuild = createResolveBuild(data.patch, {
+      3124: row(3124, '30 Attack Damage<br>30 Ability Power<br>25% Attack Speed'),
+      3153: row(3153, '40 Attack Damage<br>25% Attack Speed<br>10% Life Steal'),
+    }, RUNE_TREE, data.champions, 'en')
+    scenario.attacker.conditions = { melee: true }
+    scenario.attacker.items = [{ id: 3153 }]
+    // 25 magic, 16% of 40 bonus AD grown by 25% bonus attack speed, and 9% of 3000 at 25%.
+    expect(play(step('R', 0, { knives: 1 })).total).toBeCloseTo(25 + 11.4 + 67.5)
+    // On-attack effects take the share too, and their stacks are not counted.
+    scenario.attacker.items = [{ id: 3124, stacks: 4 }]
+    expect(play(step('R', 0, { knives: 1 })).reason).toBe('effect')
   })
 })

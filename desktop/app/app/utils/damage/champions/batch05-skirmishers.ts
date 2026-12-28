@@ -11,7 +11,9 @@ import { attack, count, hit } from './rule'
 const running = (c: Cast, mark: string) => before(c.time, c.counters[mark] ?? 0)
 
 // Items of the engine that act when a hit applies on-hit. Alpha Strike applies them at 75% and less.
-const contactItems = [1043, 2015, 2510, 3057, 3078, 3087, 3091, 3094, 3095, 3100, 3115, 3124, 3153, 3179, 3181,
+// What Alpha Strike would set off beyond the plain on-hit damage, which its hits carry as a share.
+// It applies no on-attack effect, so Guinsoo gains no stack and no Phantom Hit from it.
+const contactItems = [2015, 2510, 3057, 3078, 3087, 3094, 3095, 3100, 3179, 3181,
   3508, 3742, 3748, 3877, 6610, 6662, 6672, 6699]
 
 // 11. Wuju Style adds true damage on-hit while it lasts.
@@ -60,12 +62,13 @@ export const masteryi: Kit = {
     const landing = 1.087
     const primary = c.spell(script, 'TotalDamage') * critical
     const lesser = c.spell(script, 'SubesquentDamage') * critical
+    const repeated = onHit * value('SubsequentHitMultiplier')
     const later = Array.from({ length: marks - 1 }, (_, i) => (i + 2) / 5)
     const hits: DamageHit[] = [
-      { ...hit('physical', primary), delay: landing, canCrit: true },
-      ...later.map((delay): DamageHit => ({ ...hit('physical', lesser), delay, canCrit: true })),
+      { ...hit('physical', primary), delay: landing, canCrit: true, onHitShare: onHit },
+      ...later.map((delay): DamageHit => ({ ...hit('physical', lesser), delay, canCrit: true, onHitShare: repeated })),
       ...wuju(c, onHit, landing),
-      ...later.flatMap(delay => wuju(c, onHit * value('SubsequentHitMultiplier'), delay)),
+      ...later.flatMap(delay => wuju(c, repeated, delay)),
     ]
     c.counters.alphaUntil = after(c.time, landing)
     // Each strike refreshes Wuju Style and Highlander.

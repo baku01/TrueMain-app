@@ -77,13 +77,17 @@ const empowered: Record<number, ActionKey> = {
   53: 'E', 54: 'W', 67: 'Q', 75: 'Q', 86: 'Q', 89: 'Q', 106: 'Q', 119: 'Q', 122: 'W', 164: 'Q',
   222: 'Q', 254: 'E',
 }
+type Press = Pick<EffectContext, 'key' | 'counters' | 'step'>
+// A button that only arms an attack in a typed combo, and is that attack alone on its line:
+// the kit marks the step (Trundle Q, Hecarim E).
+const pressed = ({ counters, step }: Press) => counters.kitSwing === step + 1
 // Attacks nobody says how to count: Twisted Fate's card, the strikes of Warwick's R and
 // those of Renekton's W.
 const uncounted: Record<number, ActionKey> = { 4: 'W', 19: 'R', 58: 'W' }
 
-export function swings(owner: BuildContext, cast: Pick<EffectContext, 'key'>) {
+export function swings(owner: BuildContext, cast: Press) {
   const id = owner.championId ?? 0
-  return cast.key === 'AA' || empowered[id] === cast.key || !!onAttack[cast.key]?.includes(id)
+  return cast.key === 'AA' || empowered[id] === cast.key || pressed(cast) || !!onAttack[cast.key]?.includes(id)
 }
 
 export function uncountedSwing(owner: BuildContext, cast: Pick<EffectContext, 'key'>) {
@@ -105,7 +109,7 @@ export function itemStacksOnCast(owner: BuildContext, cast: EffectContext, haste
   if (counters.uncounted) refuse('effect')
   const unread = uncountedSwing(owner, cast)
   // Jinx's rocket is her basic attack, so Yun Tal and Navori count it.
-  const unsure = unread || (empowered[owner.championId ?? 0] === key && owner.championId !== 222)
+  const unsure = unread || pressed(cast) || (empowered[owner.championId ?? 0] === key && owner.championId !== 222)
   if (unsure && (owned(owner, 3032) || owned(owner, 6675) || (unread && owned(owner, 3124)))) {
     counters.uncounted = 1
     return

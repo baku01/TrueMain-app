@@ -63,7 +63,9 @@ export function abilityDamage(cast: EffectContext, hits: readonly DamageHit[]) {
   })
 }
 
-function melee(cast: EffectContext) {
+type Struck = Pick<EffectContext, 'attacker' | 'conditions'>
+
+function melee(cast: Pick<EffectContext, 'conditions'>) {
   if (typeof cast.conditions.melee !== 'boolean') refuse('form')
   return cast.conditions.melee
 }
@@ -130,16 +132,25 @@ export function itemControls(cast: EffectContext): ControlRequest[] {
   return [{ kind: 'slow', seconds: 1.5, source: '3146' }] // SlowDuration
 }
 
-function contact(id: number, cast: EffectContext, haste: number): DamageHit | undefined {
-  const { counters, time, attacker } = cast
+/** On-hit damage that only reads the attacker and the health of the target. */
+export function plainOnHit(id: number, struck: Struck, health: () => number): DamageHit | undefined {
   const source = String(id)
   switch (id) {
     case 1043: return { source, type: 'physical', amount: 15 } // Recurve Bow
     case 3124: return { source, type: 'magic', amount: 30 } // Guinsoo's Rageblade, Wrath
     case 3091: return { source, type: 'magic', amount: 45 } // Wit's End
-    case 3115: return { source, type: 'magic', amount: 15 + 0.15 * attacker.abilityPower } // Nashor's Tooth
+    case 3115: return { source, type: 'magic', amount: 15 + 0.15 * struck.attacker.abilityPower } // Nashor's Tooth
     case 3153: // Blade of the Ruined King
-      return { source, type: 'physical', amount: cast.currentHealth * (melee(cast) ? 0.09 : 0.06) }
+      return { source, type: 'physical', amount: health() * (melee(struck) ? 0.09 : 0.06) }
+  }
+}
+
+function contact(id: number, cast: EffectContext, haste: number): DamageHit | undefined {
+  const { counters, time, attacker } = cast
+  const source = String(id)
+  const plain = plainOnHit(id, cast, () => cast.currentHealth)
+  if (plain) return plain
+  switch (id) {
     case 3748: { // Titanic Hydra
       const charged = before(time, counters.titanicUntil ?? 0)
       if (charged) {

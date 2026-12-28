@@ -91,6 +91,7 @@ export const nocturne: Kit = {
       return [dash]
     }
     if (!running(c, 'paranoiaUntil')) {
+      premise(c, 'R: this press only darkens; the dash is the recast', 'R: este uso só escurece; o avanço é a reativação')
       c.counters.paranoiaAt = c.time
       c.counters.paranoiaUntil = after(c.time, c.value(script, 'ParanoiaDuration'))
       return []
@@ -122,8 +123,10 @@ export const trundle: Kit = {
   Q: (c) => {
     if (c.isolated) {
       premise(c, 'Q: the empowered attack', 'Q: o ataque fortalecido')
+      c.counters.kitSwing = c.step + 1
       return [chomp(c)]
     }
+    premise(c, 'Q: its damage comes with the next attack', 'Q: o dano sai no próximo ataque')
     c.counters.chompUntil = after(c.time, c.value('TrundleTrollSmash', 'PrepDuration'))
     return []
   },

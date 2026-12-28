@@ -51,6 +51,7 @@ it('Nocturne follows the trail, tethers, and dashes on the second R', () => {
   expect(run().combo.reason).toBe('variant')
   expect(run().line('R').total).toBeCloseTo(210)
   expect(run('R', 'R').combo.reason).toBe('timing')
+  expect(run('R').combo.assumptions).toContain('R: this press only darkens; the dash is the recast')
   scenario.combo = [{ key: 'Q' }, { key: 'R' }, { key: 'R', delay: 0.25 }]
   expect(run().combo.total).toBeCloseTo(107.5 + 150 + 1.2 * 65)
 })
@@ -70,6 +71,7 @@ it('Trundle chomps on his next attack and keeps the attack damage', () => {
   const { scenario, run } = trundle()
   // Q = 10 + 115% of 150. Then 20 more attack damage for 5 s.
   expect(run().line('Q').total).toBeCloseTo(182.5)
+  expect(run('Q').combo.assumptions).toContain('Q: its damage comes with the next attack')
   expect(run('Q', 'AA', 'AA').combo.total).toBeCloseTo(182.5 + 170)
   scenario.combo = [{ key: 'Q' }, { key: 'AA' }, { key: 'AA', delay: 5 }]
   expect(run().combo.total).toBeCloseTo(182.5 + 150)

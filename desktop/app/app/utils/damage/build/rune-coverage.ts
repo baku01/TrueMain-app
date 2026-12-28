@@ -10,6 +10,7 @@ const shields = new Set([
   '1E', '25E', '37W', '43E', '61E', '86W', '99W', '111W', '112Q', '131W', '147W', '245W', '412W', '711W',
   '888E', '902E', '64W', '254Q', '254E', '254R', '777W', '875W', '14W', '82W', '106E', '145R',
   '59W', '92E',
+  '2W', '3R',
 ])
 // Dashes, leaps, blinks, teleports and stealth exits of the reviewed kits.
 const dashes = new Set([
@@ -23,6 +24,9 @@ const dashes = new Set([
   '29Q', '145E', '145R', '360E', '429AA', '429Q', '498R',
   // Fighters.
   '5E', '19Q', '19R', '59Q', '59R', '80W', '80R', '92Q', '92E', '114Q', '164E', '164R', '266E',
+  '11Q', '23E', '56R', '120E', '120R', '234W', '234R', '887E',
+  // Mages. LeBlanc's R repeats her last basic ability, which may be the dash of W.
+  '3E', '3R', '7W', '7R', '79E', '127E', '163R', '893W', '893E', '893R',
   // Only the second Q of Lee Sin and the third of Yone move them; every press of the button is asked about.
   '24Q', '39Q', '58E', '64Q', '64W', '157E', '157R', '254Q', '254R', '777Q', '777E', '777R', '875R',
 ])

@@ -80,6 +80,12 @@ it('Hecarim adds Devastating Charge to the next attack only', () => {
   scenario.attacker.conditions = { charged: true }
   expect(run('E', 'AA').combo.total).toBeCloseTo(260)
   scenario.attacker.conditions = {}
+  // Stated at the press, the charge is kept for the attack that lands it, unless that step says otherwise.
+  scenario.combo = [{ key: 'E', conditions: { charged: true } }, { key: 'AA' }]
+  expect(run().combo.total).toBeCloseTo(260)
+  expect(run().combo.assumptions).toContain('E: its damage comes with the next attack')
+  scenario.combo = [{ key: 'E', conditions: { charged: true } }, { key: 'AA', conditions: { charged: false } }]
+  expect(run().combo.total).toBeCloseTo(205)
   scenario.crit = 'always'
   expect(run('E', 'AA').combo.total).toBeCloseTo(355)
 })

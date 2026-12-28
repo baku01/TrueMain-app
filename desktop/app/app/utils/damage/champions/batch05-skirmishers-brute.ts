@@ -58,7 +58,8 @@ export const olaf: Kit = {
 
 /** Devastating Charge is the attack itself plus its own damage, which takes no critical strike. */
 function devastate(c: Cast): DamageHit {
-  const full = c.conditions.charged === true
+  // Stated at the press or at the attack that lands it: the attack wins.
+  const full = (c.conditions.charged ?? c.counters.chargeFull === 1) === true
   if (full) premise(c, 'E: charged over the full distance', 'E: carregado na distância máxima')
   else premise(c, 'E: the shortest charge', 'E: a menor carga')
   premise(c, 'Warpath counts no move speed from E on this hit', 'O golpe do E não soma a velocidade do E à passiva')
@@ -107,8 +108,13 @@ export const hecarim: Kit = {
       ({ ...hit('magic', each), delay: (i + 1) * every, periodic: true }))
   },
   E: (c) => {
-    if (c.isolated) return [devastate(c)]
+    if (c.isolated) {
+      c.counters.kitSwing = c.step + 1
+      return [devastate(c)]
+    }
     c.counters.chargeUntil = after(c.time, c.value('HecarimRamp', 'Duration'))
+    c.counters.chargeFull = c.conditions.charged === true ? 1 : 0
+    premise(c, 'E: its damage comes with the next attack', 'E: o dano sai no próximo ataque')
     return []
   },
   R: (c) => {

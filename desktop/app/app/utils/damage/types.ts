@@ -120,6 +120,8 @@ export interface DamageHit {
   fixedAttack?: boolean
   onHit?: boolean
   attack?: boolean
+  /** Share of the items' on-hit damage this hit also deals. It is no contact: it counts, spends and stacks nothing. */
+  onHitShare?: number
   /** How the game tags the damage, when source and key would mislead items and runes: an ability spent by an
    * attack, the half of an attack without its contact, or a passive that sets off nothing. */
   tag?: DamageTag
