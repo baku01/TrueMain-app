@@ -35,6 +35,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// The launch and minimum windows fit the same single recipe row and side-by-side skill grid.
+function expectPanelSize(classes: string[], pixels: number) {
+  expect(classes).toContain(`min-h-[${pixels / 16}rem]`)
+  expect(classes.some(name => /^(h-|max-h-|overflow-)/.test(name))).toBe(false)
+}
+
 describe('live updates', () => {
   it('does not open a lane read after leaving while the starter is pending', async () => {
     let finish!: () => void
@@ -158,15 +164,14 @@ describe('live updates', () => {
       props: { game: sampleGame() },
       global: { stubs: ['GameTooltipItemIcon', 'GameBuildPath', 'GameBuildOrder', 'UIcon', 'USkeleton'] },
     })
-    const height = wrapper.get('section').classes().find(name => name.startsWith('h-'))
-    expect(height).toBeTruthy()
+    expectPanelSize(wrapper.get('section').classes(), 206)
     state.value = 'ready'
     await nextTick()
     expect(wrapper.text()).not.toContain(tr('game.next.ready'))
     remaining.value = 0
     await nextTick()
     expect(wrapper.text()).toContain(tr('game.next.ready'))
-    expect(wrapper.get('section').classes()).toContain(height)
+    expectPanelSize(wrapper.get('section').classes(), 206)
     wrapper.unmount()
   })
 
@@ -181,10 +186,12 @@ describe('live updates', () => {
       global: { stubs: { BuildSkillGrid: true, UIcon: true, USkeleton: true } },
     })
     const section = wrapper.get('section').element
+    expectPanelSize(wrapper.get('section').classes(), 271)
     pending.value = false
     response.value = { builds: [{ core: { skillOrder: { sequence: ['Q', 'W', 'E'] } } }] }
     await nextTick()
     expect(wrapper.get('section').element).toBe(section)
+    expectPanelSize(wrapper.get('section').classes(), 271)
     expect(wrapper.find('build-skill-grid-stub').exists()).toBe(true)
     await wrapper.setProps({ player: { ...player, position: '' } })
     expect(wrapper.find('section').exists()).toBe(false)

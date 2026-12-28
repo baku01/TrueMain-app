@@ -27,9 +27,8 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
 </script>
 
 <template>
-  <!-- Keep the board below at the same position through a read, a purchase and an error.
-       Wrapped recipes and long translations can still be scrolled at the smallest window size. -->
-  <section class="surface grid h-[17rem] gap-6 overflow-y-auto rounded-xl px-4 py-3" :class="boots.length ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'">
+  <!-- Reserve one recipe row and the build order (206px). Nested parts can grow the page. -->
+  <section class="surface grid min-h-[12.875rem] gap-6 rounded-xl px-4 py-3" :class="boots.length ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'">
     <div class="min-w-0">
       <div v-if="starter" class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-default pb-3">
         <span class="stat-label">{{ t('game.next.starter') }}</span>
