@@ -119,9 +119,11 @@ export function createDamageShop(items: BuildItems): DamageShop {
 }
 
 // CommunityDragon groups already shipped in item-groups.ts. Include the
-// Rift Dirk and Stasis limits (wiki.leagueoflegends.com/en-us/Item_group).
+// Rift Dirk and Stasis limits (wiki.leagueoflegends.com/en-us/Item_group)
+// and Haunting Guise's own (items.cdtb.bin.json 16.24.1, group {8fb77690}).
 const limits = new Map<number, { items: number[], max: number }[]>()
-for (const group of [...Object.values(ITEM_GROUPS), { items: [3134], max: 1 }, { items: [2420, 2421, 3157], max: 1 }]) {
+const extra = [{ items: [3134], max: 1 }, { items: [2420, 2421, 3157], max: 1 }, { items: [3147], max: 1 }]
+for (const group of [...Object.values(ITEM_GROUPS), ...extra]) {
   for (const id of group.items) limits.set(id, [...(limits.get(id) ?? []), group])
 }
 

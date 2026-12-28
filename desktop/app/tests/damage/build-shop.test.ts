@@ -20,6 +20,7 @@ const items = {
   3009: item(3009, { tags: ['Boots'], from: [1001], description: stats('55 Move Speed') }),
   3071: item(3071), 3036: item(3036), 3302: item(3302), 3135: item(3135),
   3100: item(3100), 3057: item(3057),
+  3147: item(3147), 6653: item(6653, { from: [3147] }),
   3031: item(3031, { from: [1038], description: stats('75 Attack Damage<br>25% Critical Strike Chance<br>30% Critical Strike Damage') }),
   4633: item(4633, { description: stats('70 Ability Power<br>350 Health<br>15 Ability Haste') }),
   3004: item(3004, { description: stats('35 Attack Damage<br>500 Mana<br>15 Ability Haste') }),
@@ -71,7 +72,10 @@ describe('Rift purchases and patch data', () => {
     expect(buildCost(shop, ids(1036, 1036, 1001))).toBe(1000) // 350 + 350 + 300
     expect(buildCost(shop, ids(...Array(6).fill(1036)))).toBe(2100)
     expect(buildCost(shop, ids(...Array(7).fill(1036)))).toBeNull()
-    for (const pair of [[999], [998], [1038, 1038], [1001, 3006], [3006, 3009], [3071, 3036], [3302, 3135], [3302, 3071], [3057, 3100]])
+    // B. F. Sword builds into other items and has no group limit in the patch.
+    expect(buildCost(shop, ids(1038, 1038))).toBe(6000)
+    // Infinity Edge is finished. Haunting Guise is a component limited to one.
+    for (const pair of [[999], [998], [3031, 3031], [3147, 3147], [1001, 3006], [3006, 3009], [3071, 3036], [3302, 3135], [3302, 3071], [3057, 3100]])
       expect(buildCost(shop, ids(...pair))).toBeNull()
   })
 })
