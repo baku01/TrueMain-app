@@ -57,7 +57,7 @@ type Page = (
 /// The Go menu: each page of the side rail in its order (`app/app/utils/nav.ts`,
 /// which `app/tests/nav.test.ts` holds this list to), its accelerator, and the
 /// label it takes. The first nine take ⌘1…⌘9.
-const PAGES: [Page; 12] = [
+const PAGES: [Page; 13] = [
     ("/draft", Some("CmdOrCtrl+1"), |l| l.champ_select),
     ("/game", Some("CmdOrCtrl+2"), |l| l.game),
     ("/overlay", Some("CmdOrCtrl+3"), |l| l.overlay),
@@ -67,13 +67,14 @@ const PAGES: [Page; 12] = [
     ("/champions", Some("CmdOrCtrl+7"), |l| l.champions),
     ("/tierlist", Some("CmdOrCtrl+8"), |l| l.tierlist),
     ("/jev", Some("CmdOrCtrl+9"), |l| l.jev),
+    ("/damage", None, |l| l.damage),
     ("/guides", None, |l| l.guides),
     ("/items", None, |l| l.items),
     ("/patchnotes", None, |l| l.patchnotes),
 ];
 /// Where the Go menu draws a line: between the rail's sections — live, the
 /// player's own, champions, the library.
-const PAGE_BREAKS: [usize; 3] = [3, 6, 9];
+const PAGE_BREAKS: [usize; 3] = [3, 6, 10];
 /// The page the tray's "Champ Select" opens.
 const CHAMP_SELECT_ROUTE: &str = "/draft";
 
@@ -111,6 +112,7 @@ struct Labels {
     champions: &'static str,
     tierlist: &'static str,
     jev: &'static str,
+    damage: &'static str,
     guides: &'static str,
     items: &'static str,
     patchnotes: &'static str,
@@ -154,6 +156,7 @@ const ENGLISH: Labels = Labels {
     champions: "Champion List",
     tierlist: "Tier List",
     jev: "Matchup · Jev",
+    damage: "Damage calculator",
     guides: "Guides",
     items: "Items & Runes",
     patchnotes: "Patch Notes",
@@ -197,6 +200,7 @@ const PORTUGUESE: Labels = Labels {
     champions: "Lista de campeões",
     tierlist: "Tier list",
     jev: "Confronto · Jev",
+    damage: "Calculadora de dano",
     guides: "Guias",
     items: "Itens e runas",
     patchnotes: "Notas da atualização",

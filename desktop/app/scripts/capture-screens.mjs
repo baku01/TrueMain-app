@@ -44,6 +44,8 @@ const SCREENS = [
   ['tierlist', 'lobby', '/tierlist'],
   ['matchup', 'lobby', '/matchup'],
   ['jev', 'lobby', '/jev'],
+  ['damage', 'no-client', '/damage'],
+  ['damage-compare', 'no-client', '/damage', page => page.getByRole('button', { name: 'Comparar A e B' }).click()],
   ['guides', 'lobby', '/guides'],
   ['items', 'lobby', '/items'],
   ['runes', 'lobby', '/items', page => page.getByText('Runas', { exact: true }).last().click()],
@@ -60,7 +62,7 @@ const SCREENS = [
 ]
 
 /** The screens each theme is photographed on: between them, every kind of surface, text and figure. */
-const THEMED = ['home', 'draft-complete', 'champion', 'items', 'tierlist', 'settings']
+const THEMED = ['home', 'draft-complete', 'champion', 'items', 'tierlist', 'damage', 'settings']
 const themes = [...(await readFile(new URL('../app/utils/themes.ts', import.meta.url), 'utf8')).split('export const THEMES')[1].matchAll(/^ {2}'([\w-]+)': \{/gm)].map(([, name]) => name)
 
 await mkdir(out, { recursive: true })
