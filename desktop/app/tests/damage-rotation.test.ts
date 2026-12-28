@@ -107,6 +107,9 @@ describe('ability rotation', () => {
     expect(text).toContain('150')
     // Which button is missing, and which way the figure is off. An idle one is not missed.
     expect(text).toContain(translate('en', 'dc.without', { buttons: 'W' }))
+    // Both times to kill say where the clock starts: a rotation may open with a buff, which hits nothing.
+    expect(text).toContain(translate('en', 'dc.fromFirstAction'))
+    expect(text).toContain(translate('en', 'dc.fromFirstHit'))
     expect(text).toContain(translate('en', 'dc.suggestedOrder'))
     expect(text).toContain(translate('en', 'dc.manaFlow', { start: '400', spent: '250', end: '150' }))
     view.unmount()
@@ -140,6 +143,8 @@ describe('ability rotation', () => {
     const row = both.findAll('tr').find(tr => tr.text().startsWith(translate('en', 'dc.rotationDps')))!
     expect(row.text()).toContain(translate('en', 'dc.without', { buttons: 'W' }))
     expect(row.text()).toContain(translate('en', 'dc.noComparison'))
+    const times = both.findAll('tr').find(tr => tr.text().startsWith(translate('en', 'dc.rotationTtk')))!
+    expect(times.text()).toContain(translate('en', 'dc.fromFirstAction'))
     both.unmount()
   })
 

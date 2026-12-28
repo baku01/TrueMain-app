@@ -64,13 +64,13 @@ const cut = (rotation: RotationResult, side: ComparedSide) =>
 const fights = computed(() => {
   const { a, b, difference } = props
   const attacks = {
-    dps: 'dc.dps', ttk: 'dc.ttk', sides: [a.result.fight, b.result.fight] as const,
+    dps: 'dc.dps', ttk: 'dc.ttk', from: 'dc.fromFirstHit', sides: [a.result.fight, b.result.fight] as const,
     dpsGap: difference?.dps, ttkGap: difference?.timeToKill, notes: ['', ''], uneven: false,
   }
   const [first, second] = [a.result.rotation, b.result.rotation]
   if (!first || !second) return [attacks]
   return [{
-    dps: 'dc.rotationDps', ttk: 'dc.rotationTtk', sides: [first, second] as const,
+    dps: 'dc.rotationDps', ttk: 'dc.rotationTtk', from: 'dc.fromFirstAction', sides: [first, second] as const,
     dpsGap: difference?.rotationDps, ttkGap: difference?.rotationTimeToKill,
     notes: [first, second].map((rotation, i) => leftOutText(rotation, { ...sides.value[i]!, catalogue: props.catalogue })),
     uneven: cut(first, a) !== cut(second, b),
@@ -142,7 +142,10 @@ const rows = computed(() => order.flatMap((key) => {
           </tr>
           <tr>
             <th scope="row">{{ t(row.ttk) }}</th>
-            <td v-for="(fight, i) in row.sides" :key="i" class="tabular-nums">{{ timeToKillText(fight, catalogue) }}</td>
+            <td v-for="(fight, i) in row.sides" :key="i" class="tabular-nums">
+              {{ timeToKillText(fight, catalogue) }}
+              <span v-if="fight.timeToKill != null" class="block text-xs">{{ t(row.from) }}</span>
+            </td>
             <td>
               <strong v-if="row.kill.value" class="block tabular-nums">{{ row.kill.value }}</strong>
               <span class="text-xs">{{ row.kill.words }}</span>

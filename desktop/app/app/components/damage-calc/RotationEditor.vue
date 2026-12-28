@@ -115,15 +115,17 @@ function drop(list: List, index: number) {
               <UIcon name="i-tabler-grip-vertical" />{{ i + 1 }}
             </button>
             <ActionIcon :short="shown(row).short" :icon-url="shown(row).iconUrl" :attack="shown(row).attack" />
-            <span class="min-w-0 flex-1 leading-tight">
+            <span class="min-w-0 flex-1 leading-tight break-words">
               <strong class="block">{{ shown(row).name }}</strong>
               <span v-if="details(row)" class="block text-xs tabular-nums">{{ details(row) }}</span>
               <span v-if="list === 'priority' && casts(row) != null" class="block text-xs tabular-nums">
                 {{ t('dc.castCount', { n: casts(row) ?? 0 }) }}
               </span>
             </span>
+          </div>
+          <div class="mt-1 flex items-center justify-end gap-1">
             <NumberField
-              v-if="list === 'priority'" class="w-14 shrink-0" :label="t('dc.uses')" :context="rowName(list, i)"
+              v-if="list === 'priority'" class="w-20 shrink-0" :label="t('dc.uses')" :context="rowName(list, i)"
               :model-value="row.uses" :min="1" :max="512" optional :placeholder="t('dc.uses')" hide-label
               @update:model-value="update(list, i, { uses: $event })"
             />
@@ -188,7 +190,7 @@ function drop(list: List, index: number) {
 </template>
 
 <style scoped>
-/* Narrow enough for a whole row to fit the editor column. */
+/* Narrow enough for the controls of a row to fit the editor column. */
 li .dc-btn { min-height: 2rem; min-width: 1.75rem; padding: .2rem; }
 li :deep(input) { min-height: 2rem; padding: .2rem .25rem; }
 li :deep(input)::placeholder { font-size: .6875rem; }

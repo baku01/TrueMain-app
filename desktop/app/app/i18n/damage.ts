@@ -159,6 +159,9 @@ const calculator: Record<string, [string, string]> = {
   'dc.manaFlowAtLeast': ['Mana: {start} at the start, {spent} spent, at least {end} left', 'Mana: {start} no início, {spent} gastos, pelo menos {end} no fim'],
   'dc.without': ['Without {buttons}. Real damage tends to be higher.', 'Sem {buttons}. O dano real tende a ser maior.'],
   'dc.usesLeftOut': ['A second use is left out. Real damage tends to be higher.', 'Um segundo uso ficou de fora. O dano real tende a ser maior.'],
+  // With abilities 0 s is the end of the first cast, which may be a buff and hit nothing.
+  'dc.fromFirstAction': ['counted from the first action', 'contado da primeira ação'],
+  'dc.fromFirstHit': ['counted from the first hit', 'contado do primeiro golpe'],
   'dc.execute': ['Execution', 'Execução'],
   'dc.stored': ['Delayed share', 'Parcela adiada'],
   'dc.assumptions': ['Assumptions', 'Premissas'],

@@ -43,9 +43,9 @@ const fights = computed(() => {
   const played = refused.value ? undefined : rotation.value
   return [
     ...played
-      ? [{ fight: played, dps: 'dc.rotationDps', ttk: 'dc.rotationTtk', note: leftOutText(played, source.value) }]
+      ? [{ fight: played, dps: 'dc.rotationDps', ttk: 'dc.rotationTtk', from: 'dc.fromFirstAction', note: leftOutText(played, source.value) }]
       : [],
-    { fight: props.result.fight, dps: 'dc.dps', ttk: 'dc.ttk', note: '' },
+    { fight: props.result.fight, dps: 'dc.dps', ttk: 'dc.ttk', from: 'dc.fromFirstHit', note: '' },
   ]
 })
 </script>
@@ -94,7 +94,10 @@ const fights = computed(() => {
             </template>
           </dd>
           <dt class="mt-1 text-xs">{{ t(side.ttk) }}</dt>
-          <dd class="font-semibold">{{ timeToKillText(side.fight, catalogue) }}</dd>
+          <dd class="font-semibold">
+            {{ timeToKillText(side.fight, catalogue) }}
+            <span v-if="side.fight.timeToKill != null" class="text-xs font-normal">{{ t(side.from) }}</span>
+          </dd>
           <dd v-if="side.fight.coverage === 'impact'" class="text-xs font-semibold">{{ t('dc.impactOnly') }}</dd>
         </dl>
         <slot name="window" />

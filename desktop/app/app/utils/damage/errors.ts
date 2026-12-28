@@ -77,7 +77,7 @@ const reasons: Record<string, [string, string]> = {
     'Fortalecimentos primeiro, depois a maior recarga. Finalizadores só abaixo de 40% de vida. Ataques no intervalo',
   ],
   'rotationPartial': ['Some learned abilities are left out', 'Algumas habilidades aprendidas ficaram de fora'],
-  'rotationRule': ['First ready button of the list, no movement, no projectile travel', 'Primeiro botão pronto da lista, sem movimento nem tempo de voo'],
+  'rotationRule': ['First ready button of the list, no movement, no projectile travel, first action done at 0 s', 'Primeiro botão pronto da lista, sem movimento nem tempo de voo, primeira ação concluída em 0 s'],
   'idle': ['Adds no damage here', 'Não acrescenta dano aqui'],
   'activeStart': ['Its cooldown starts at the empowered attack, not supported yet', 'A recarga começa no ataque fortalecido, ainda sem suporte'],
   'activeOff': ['Marked as inactive in the build', 'Marcado como inativo na build'],

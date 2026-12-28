@@ -23,8 +23,8 @@ function note(line: DamageLine) {
 
 <template>
   <p class="text-xs">{{ t('dc.isolated') }}</p>
-  <ul class="divide-y divide-default" :aria-label="t('dc.split')">
-    <li v-for="row in rows" :key="row.line.key" class="row items-center gap-x-2 py-1">
+  <ul class="lines divide-y divide-default" :aria-label="t('dc.split')">
+    <li v-for="row in rows" :key="row.line.key" class="row items-center py-1">
       <ActionIcon :short="row.short" :icon-url="row.iconUrl" :attack="row.attack" />
       <span class="min-w-0">
         <span class="block truncate text-sm font-medium">{{ row.name }}</span>
@@ -47,7 +47,9 @@ function note(line: DamageLine) {
 </template>
 
 <style scoped>
-.row { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) minmax(3rem, 1fr) minmax(5.5rem, auto); }
+/* The rows share the columns, so every bar starts and ends at the same point. */
+.lines { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) minmax(3rem, 1fr) minmax(5.5rem, auto); column-gap: .5rem; }
+.row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
 .rest { grid-column: 3 / -1; }
 .wide { grid-column: 2 / -1; }
 </style>
