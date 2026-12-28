@@ -333,6 +333,9 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     figure names the buttons it lacks, saying real damage tends to be higher; A against B gives no difference when
     only one side lacks a button the engine cannot play. Without the build's mana regeneration the mana left reads
     "at least".
+  - **Hit tags:** a kit can mark a hit as ability damage, basic damage, both (Nasus's Siphoning Strike) or a proc, and
+    the items that react to abilities or to basic damage follow the mark instead of the button the hit came from
+    (`DamageTag` in `utils/damage/types.ts`).
   - **Screen:** one build shows the combo total with its share of the target's health, a physical/magic/true bar, the
     figures with abilities above the attacks-only ones, and one row per ability with its icon and a bar; a type appears
     only above zero, and health lost only where it differs from the damage. The hit list marks executes and stored
@@ -349,13 +352,18 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     duration copied into the code moved; a changed champion carries a notice. If a list cannot be checked, builds
     using it are not calculated. Values that have no patch file stay in use and are listed with the assumptions.
   - **Refuses** ("not calculated", with the reason): a new season or a patch older than the reviewed one; champions
-    without rules (56 have them, and some of their buttons are still refused); items with an unreviewed effect, and
+    without rules (80 have them, and some of their buttons are still refused); items with an unreviewed effect, and
     Imperial Mandate on the attacker; runes it does not model, or whose trigger the scenario has to state and does
     not; hit timings it cannot order; a result that depends
     on how long control lasts on a target with tenacity; health lost and time to kill when average critical strikes
     make them random. Yun Tal Wildarrows without the critical strike chance it already earned, typed on the item.
-    A rotation is refused alone, the other figures staying, when the champion's whole kit was not read for it (20 are,
-    in `utils/damage/champions/casting.ts`) or when a button in the order cannot be timed.
+    Some champions refuse particular builds: Riftmaker, Overlord's Bloodmail or Overgrowth while the champion adds
+    health (Sion, Cho'Gath, Renekton's or Volibear's ultimate); Sundered Sky, and Shadowflame below 40% health, on
+    Yasuo and Yone; Katarina's Death Lotus with items or runes its daggers would apply only in part; Electrocute on
+    Zed's Shadow Slash while a shadow is out. Sett gets no attacks-only DPS or time to kill, as no source times the
+    right punch.
+    A rotation is refused alone, the other figures staying, when the champion's whole kit was not read for it (21 are,
+    Tristana among them, in `utils/damage/champions/casting.ts`) or when a button in the order cannot be timed.
   - **Partial:** a line that covers only an ability's impact says so.
   - **Not modelled:** movement and projectile travel; cooldowns and mana in the typed combo, which only warns about
     too little mana (the rotation models both).
