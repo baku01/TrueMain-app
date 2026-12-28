@@ -12,7 +12,7 @@ const parts = computed(() => typeParts(props.split))
   <span v-if="parts.length" class="flex flex-wrap gap-x-2 text-xs">
     <span v-for="part in parts" :key="part.type" class="inline-flex items-center gap-1 tabular-nums">
       <span aria-hidden="true" class="inline-block size-2 rounded-full" :style="{ background: typeColors[part.type] }" />
-      {{ t('damage.meter.' + part.type) }}<template v-if="amounts || parts.length > 1"> {{ whole(part.value) }}</template>
+      {{ t('damage.meter.' + part.type) + (amounts || parts.length > 1 ? ' ' + whole(part.value) : '') }}
     </span>
   </span>
 </template>

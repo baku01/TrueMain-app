@@ -6,6 +6,7 @@
  */
 const props = defineProps<{ label: string, max: number }>()
 const model = defineModel<number>({ required: true })
+const { t } = useT()
 const values = computed(() => Array.from({ length: props.max + 1 }, (_, i) => i))
 
 function onKeydown(event: KeyboardEvent) {
@@ -30,11 +31,12 @@ function onKeydown(event: KeyboardEvent) {
   <div class="flex items-center" role="radiogroup" :aria-label="label">
     <button
       v-for="value in values" :key="value" type="button" role="radio" class="rank"
-      :aria-checked="model === value" :aria-label="String(value)" :tabindex="model === value ? 0 : -1"
+      :aria-checked="model === value" :aria-label="value ? String(value) : t('dc.rankZero')"
+      :title="value ? undefined : t('dc.rankZero')" :tabindex="model === value ? 0 : -1"
       @click="model = value" @keydown="onKeydown"
     >
       <span v-if="value" aria-hidden="true" class="dot" :class="{ filled: value <= model }" />
-      <span v-else aria-hidden="true" class="text-xs tabular-nums" :class="{ 'font-bold': !model }">0</span>
+      <UIcon v-else name="i-tabler-ban" class="zero size-3.5" :class="{ unset: !model }" />
     </button>
   </div>
 </template>
@@ -44,4 +46,6 @@ function onKeydown(event: KeyboardEvent) {
 .rank:hover { background: var(--ui-bg); }
 .dot { width: .75rem; height: .75rem; border-radius: 50%; border: 2px solid var(--ui-text-muted); }
 .dot.filled { background: var(--ui-primary); border-color: var(--ui-primary); }
+.zero { color: var(--ui-text-muted); }
+.zero.unset { color: var(--ui-primary); }
 </style>

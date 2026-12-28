@@ -22,6 +22,7 @@ function note(line: DamageLine) {
 </script>
 
 <template>
+  <p class="text-xs">{{ t('dc.isolated') }}</p>
   <ul class="divide-y divide-default" :aria-label="t('dc.split')">
     <li v-for="row in rows" :key="row.line.key" class="row items-center gap-x-2 py-1">
       <ActionIcon :short="row.short" :icon-url="row.iconUrl" :attack="row.attack" />

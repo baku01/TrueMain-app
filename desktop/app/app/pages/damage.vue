@@ -159,7 +159,7 @@ function apply(ids: number[]) {
             />
           </TargetEditor>
           <ComboEditor
-            v-else-if="tab === 'combo'" :key="side" :model-value="current" :catalogue="catalogue"
+            v-else-if="tab === 'combo'" :key="side" :model-value="current" :catalogue="catalogue" :statics="details"
             :automatic-speed="automaticSpeed"
           />
           <BuildSearch
@@ -187,10 +187,10 @@ function apply(ids: number[]) {
           <template v-else>
             <template v-for="score in scores" :key="score.key">
               <p v-if="score.changed" class="dc-panel text-sm font-semibold">
-                <template v-if="board.b">{{ score.title }}: </template>{{ t('dc.championChanged', { patch: minorPatch(board.patch) }) }}
+                {{ (board.b ? score.title + ': ' : '') + t('dc.championChanged', { patch: minorPatch(board.patch) }) }}
               </p>
               <p v-if="score.mana?.short" role="alert" class="dc-panel text-sm font-semibold">
-                <template v-if="board.b">{{ score.title }}: </template>{{ t('dc.manaShort', { cost: whole(score.mana.cost) }) }}
+                {{ (board.b ? score.title + ': ' : '') + t('dc.manaShort', { cost: whole(score.mana.cost) }) }}
               </p>
             </template>
             <template v-if="board.b">
@@ -245,7 +245,7 @@ function apply(ids: number[]) {
 
 <style>
 .dc { container-type: inline-size; color: var(--ui-text-highlighted); }
-.dc-layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(18rem, 29%) minmax(0, 1fr); }
+.dc-layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(20rem, 31%) minmax(0, 1fr); }
 .dc-panel { background: var(--tm-pane); border: 1px solid var(--ui-border); border-radius: .875rem; padding: .875rem; }
 .dc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .5rem; align-items: end; }
 .dc-input, .dc-btn {

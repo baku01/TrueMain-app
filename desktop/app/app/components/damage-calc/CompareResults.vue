@@ -125,6 +125,9 @@ const rows = computed(() => order.flatMap((key) => {
         </tr>
       </tbody>
       <tbody class="border-t-2 border-default">
+        <tr>
+          <th scope="colgroup" colspan="4" class="!font-normal text-xs">{{ t('dc.isolated') }}</th>
+        </tr>
         <tr v-for="row in rows" :key="row.key" class="border-t border-default">
           <th scope="row">
             <span class="flex flex-wrap items-center gap-1">

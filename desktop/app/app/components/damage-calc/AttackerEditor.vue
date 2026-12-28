@@ -48,9 +48,12 @@ function setChampion(id: number | null) {
     />
     <div class="flex flex-wrap items-end gap-2">
       <NumberField v-model="attacker.level" :label="t('dc.level')" :min="1" :max="18" class="w-20" />
-      <div class="grid min-w-0 flex-1 gap-1 text-sm">
+      <div class="crit grid w-full gap-1 text-sm">
         <span aria-hidden="true">{{ t('dc.crit') }}</span>
-        <AppSegmented v-model="trial.crit" :items="crits" :aria-label="t('dc.crit')" class="min-h-9 !w-full [&>button]:flex-1" />
+        <AppSegmented
+          v-model="trial.crit" :items="crits" :aria-label="t('dc.crit')"
+          class="min-h-9 !w-full [&>button]:flex-1 [&>button]:whitespace-nowrap"
+        />
       </div>
     </div>
     <p class="text-xs">{{ t('dc.critHint') }}</p>
@@ -89,3 +92,8 @@ function setChampion(id: number | null) {
     />
   </div>
 </template>
+
+<style scoped>
+/* A filled background alone disappears on the light palettes. */
+.crit :deep([aria-checked=true]) { box-shadow: inset 0 0 0 2px var(--ui-primary); font-weight: 700; }
+</style>

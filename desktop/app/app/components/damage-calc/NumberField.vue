@@ -8,6 +8,7 @@ const props = withDefaults(defineProps<{
   optional?: boolean
   invalid?: boolean
   placeholder?: string
+  hideLabel?: boolean
 }>(), { min: 0, max: 100000, step: 1 })
 const value = defineModel<number>()
 
@@ -21,7 +22,7 @@ function commit(event: Event) {
 
 <template>
   <label class="grid min-w-0 gap-1 text-sm">
-    <span>{{ label }}<span v-if="context" class="sr-only"> · {{ context }}</span></span>
+    <span :class="{ 'sr-only': hideLabel }">{{ label }}<span v-if="context" class="sr-only"> · {{ context }}</span></span>
     <input
       :value="value" type="number" :min="min" :max="max" :step="step" :required="!optional"
       :aria-invalid="invalid || undefined" :placeholder="placeholder" class="dc-input w-full tabular-nums" @change="commit"
