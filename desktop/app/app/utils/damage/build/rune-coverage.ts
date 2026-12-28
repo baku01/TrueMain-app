@@ -60,10 +60,15 @@ export function cheapShotGaps(owner: BuildContext, cast: EffectContext, original
     const glacial = owner.build.runes.some(rune => rune.id === 8351)
       && counters.lockEnd != null && before(time, after(counters.lockEnd, 3))
     const applies = slow > 0 || (original.length > 0 && controls.has(String(owner.championId) + cast.key))
-    if (glacial || before(time, counters.runeSlowUntil ?? 0) || (applies && delays.some(delay => delay > 0))) {
+    // An earlier silence, blind or other untimed control may still be on the
+    // target. Only a "target impaired" answer, on the step or for the whole
+    // combo, settles it.
+    const earlier = counters.earlierControl && conditions.impaired == null
+    if (earlier || glacial || before(time, counters.runeSlowUntil ?? 0)
+      || (applies && delays.some(delay => delay > 0))) {
       missingRune(
-        'A slow or control this rotation does not time may let Cheap Shot trigger. Mark the target as impaired.',
-        'Uma lentidão ou controle sem tempo nesta rotação pode ativar Golpe Desleal. Marque o alvo sob controle.',
+        'A slow or control this rotation does not time may let Cheap Shot trigger. Set whether the target is impaired.',
+        'Uma lentidão ou controle sem tempo nesta rotação pode ativar Golpe Desleal. Informe se o alvo está sob controle.',
       )
     }
   }

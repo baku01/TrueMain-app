@@ -21,6 +21,8 @@ const harmless = new Set([
   '99W', '99R', '25W', '25E', '103Q', '103W', '103R', '89W', '51Q', '51R', '54W', '54E',
 ])
 const reviewed = new Set([99, 25, 103, 89, 113, 51, 54])
+// Basic attacks that control: Ashe Frost Shot, Nautilus and Braum passives.
+const controllingAttacks = new Set(['22AA', '111AA', '201AA'])
 
 // 16.24.1 item.json, items whose own effect slows the target.
 const slowing = new Set([1101, 1107, 3050, 3116, 3143, 3146, 3153, 3869, 6631, 6662, 6694])
@@ -35,6 +37,7 @@ export function controlOnHit(input: Prepared, context: EffectContext, event: Dam
   const duration = optionalValue(input.numbers, script, name, ranks[key])
   if (!duration || duration < 0) {
     counters.otherControl = 1
+    counters.abilityControl = 1
     return
   }
   event.control = { kind, start: event.time, end: after(event.time, duration) }
@@ -53,6 +56,8 @@ export function beforeCast(input: Prepared, context: EffectContext, first?: Dama
   }
   const button = championId + key
   const known = !!effects[button]
+  // Damage does not see the control of its own cast, only an earlier one.
+  counters.earlierControl = counters.abilityControl ?? 0
   const locked = before(time, counters.lockEnd ?? 0)
   if (locked) context.immobilized = true
   if (locked || before(time, counters.slowEnd ?? 0)) {
@@ -65,6 +70,7 @@ export function beforeCast(input: Prepared, context: EffectContext, first?: Dama
     context.immobilized = false
   }
   const skill = key === 'Q' || key === 'W' || key === 'E' || key === 'R'
-  if ((skill && !known && !harmless.has(button)) || items.some(item => slowing.has(item.id)))
-    counters.otherControl = 1
+  const untimed = (skill && !known && !harmless.has(button)) || controllingAttacks.has(button)
+  if (untimed) counters.abilityControl = 1
+  if (untimed || items.some(item => slowing.has(item.id))) counters.otherControl = 1
 }
