@@ -1,7 +1,6 @@
 # CI/CD
 
-The only workflow in this repository is `.github/workflows/desktop-build.yml`. The configuration files under
-`.github/` carry no comments on purpose; this page is where their rationale lives.
+The configuration files under `.github/` carry no comments on purpose. This page explains the workflows.
 
 ## Desktop build
 
@@ -17,6 +16,21 @@ The only workflow in this repository is `.github/workflows/desktop-build.yml`. T
 - **Release.** On `main`, the `latest` release is deleted and recreated with the installers of whichever platforms built — one platform failing does not keep the other's out — so `releases/latest/download/TrueMain-macOS-AppleSilicon.dmg`, `…/TrueMain-macOS-Intel.dmg` and `…/TrueMain-Windows-setup.exe` are stable links. It needs `contents: write` and nothing else. The `latest` tag is moved to the built commit with `git push --force` (the checkout's credentials) before `gh release create --verify-tag`, rather than letting the releases API create it: the API answered `403 Resource not accessible by integration` on the first run, and a git push names its refusal.
 - **Signing.** Neither installer is signed or notarised: macOS asks to confirm the first opening (`xattr -cr /Applications/TrueMain.app`), Windows SmartScreen shows "unknown publisher".
 - **Concurrency.** A new push to a branch cancels that branch's build in progress.
+
+## Android build
+
+`.github/workflows/android-build.yml` runs on pushes to every branch except `develop` and `master`
+when files under `mobile/` or the workflow itself change. Markdown changes alone do not trigger it.
+It also supports manual runs.
+
+The build runs the debug JVM suite and assembles the release APK. A temporary Gradle init script
+excludes only `ScreenshotTest`, so new unit tests run automatically. Only `main` receives the
+release signing credentials and publishes `android-latest` after a successful build. Other branches
+use the debug signing fallback and keep the APK as a workflow artifact.
+
+The separate screenshot job uses Robolectric and Roborazzi with live data and images. Network
+failures do not block the build or publication. The job uploads available PNGs from
+`mobile/screenshots/` even after a partial run. Both artifacts are retained for 14 days.
 
 ## Workflows that were removed
 
