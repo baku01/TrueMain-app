@@ -14,9 +14,21 @@ Part of the [decision log](../decisions.md). Format: **Decision** — why — `s
 
 **Each profile refresh starts a new read generation, even for the same Riot ID.** LP history and profile insights share fresh provider reads within it. Late results and failures cannot overwrite the current profile or evict newer reads. (2026-12-28) — #26.
 
-**The loading roster sends a snapshot, versioned player rows and a final revision.** Readers recover gaps from the current snapshot so a missed row cannot leave the roster stale. Loading-only timelines live for one roster read. (2026-12-28) — #26.
+**Bind local Jev work to the request and provider selected at click time.** Cancel it when the request ends or the provider changes. A Local click must never reach the paid TypeSafe API. (2026-12-28) — #26.
 
-**Preserve the phone link identity on a read error.** If an existing file cannot be read, keep changes in memory for the session to avoid overwriting a valid identity. (2026-12-28) — #26.
+**Share one Teacher download per session.** Only the current session with a waiting request may save the model, so a late download cannot undo removal. (2026-12-28) — #26.
+
+**Start League client reads and event subscription together.** Replay buffered events in order and reconcile the gameflow phase so a match found during startup is not missed. (2026-12-28) — #26.
+
+**Send one versioned player row at a time after the initial loading snapshot.** A final revision lets readers detect even a missed last row and recover from the current snapshot. Loading-only timelines live for one roster read. (2026-12-28) — #26.
+
+**Write `phone-link.json` only when its contents change.** A normal startup leaves the file alone. If reading or decoding fails, keep changes in memory for the session to protect the existing identity. (2026-12-28) — #26.
+
+**Keep Android’s ready check above every app window while the client offers the match.** The local countdown cannot end an offer. A fresh pending offer reopens the prompt even after dismissal at zero. (2026-12-28) — #26.
+
+**Require proof from the paired desktop before Android treats a link as revoked.** A socket close alone cannot stop reconnection. (2026-12-28) — #26.
+
+**Require a matching SHA-256 for Android updates.** Check downloaded and cached APKs and verify again before opening the installer to catch changes on disk. (2026-12-28) — #26.
 
 **The app is laid out like the reference client (DPM): a sidebar to every section the site has, and the gameflow
 phase still opens the draft.** #1671 made the phase *the* navigation; the product owner asked for the reference

@@ -428,8 +428,14 @@ remain here as historical context for the original project.
 - Small tier-list win rates retain the #1096 bands and at least 4.5∶1 contrast, including on hover (2026-12-28) — #26
 - Narrow draft headers mirror each damage bar in the localised key (2026-12-28) — #26
 - Profile refreshes isolate shared LP and insights reads from stale results and failures (2026-12-28) — #26
-- The loading roster uses versioned rows, snapshot recovery and timelines scoped to one read (2026-12-28) — #26
-- Phone link changes stay in memory when an existing identity file cannot be read (2026-12-28) — #26
+- Local Jev work belongs to one request and provider. A Local click never calls the paid API (2026-12-28) — #26
+- Teacher requests share a download and only the current session can save it (2026-12-28) — #26
+- Start League client reads and subscription together and reconcile the gameflow phase (2026-12-28) — #26
+- The loading roster sends one versioned row at a time with snapshot recovery and timelines scoped to one read (2026-12-28) — #26
+- Write `phone-link.json` only on change and keep changes in memory after a read error (2026-12-28) — #26
+- Android keeps the ready check on top while the client offers the match, even at zero (2026-12-28) — #26
+- Android requires an authenticated refusal from the paired desktop for revocation (2026-12-28) — #26
+- Android verifies the APK’s SHA-256 on download, cache reuse and installation (2026-12-28) — #26
 
 - The app follows the reference client's layout — a sidebar to every site section; the gameflow phase still opens the draft — #1671
 - No win probability: the draft strip carries the clock, the middle the lane duel (lane win rate only) — #1671

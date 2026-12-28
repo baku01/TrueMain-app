@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonElement
 import lol.truemain.mobile.R
+import lol.truemain.mobile.ui.LocalReadyCheckVisible
 import lol.truemain.mobile.lcu.bool
 import lol.truemain.mobile.lcu.get
 import lol.truemain.mobile.lcu.int
@@ -128,7 +129,7 @@ fun LobbyPanel(lobby: JsonElement, catalog: QueueCatalog?, actions: PlayActions)
         val taken = (members.mapNotNull { it.long("summonerId") } + pending.mapNotNull { it.long("toSummonerId") }).toSet()
         InviteDialog(taken, actions) { inviting = false }
     }
-    if (confirmLeave) {
+    if (confirmLeave && !LocalReadyCheckVisible.current) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
             title = { Text(stringResource(R.string.confirm_leave_lobby_title)) },
@@ -152,8 +153,6 @@ fun LobbyPanel(lobby: JsonElement, catalog: QueueCatalog?, actions: PlayActions)
 @Composable
 private fun MemberRow(member: JsonElement, isLocal: Boolean, showLanes: Boolean, canKick: Boolean, actions: PlayActions) {
     val data = rememberGameData()
-    val summonerId = member.long("summonerId")
-    var confirmKick by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         RemoteImage(
             data?.profileIcon(member.int("summonerIconId")),
@@ -187,13 +186,20 @@ private fun MemberRow(member: JsonElement, isLocal: Boolean, showLanes: Boolean,
                 }
             }
         }
-        if (canKick && summonerId != null) {
-            IconButton(onClick = { confirmKick = true }, enabled = actions.idle) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.play_kick), tint = Tm.Ink400)
-            }
-        }
+        KickMember(member, canKick, actions)
     }
-    if (confirmKick && summonerId != null) {
+}
+
+@Composable
+internal fun KickMember(member: JsonElement, canKick: Boolean, actions: PlayActions) {
+    val summonerId = member.long("summonerId")?.takeIf { it > 0 } ?: return
+    if (!canKick) return
+    // A different member can take this row while the ready check hides the dialog.
+    var confirmKick by remember(summonerId) { mutableStateOf(false) }
+    IconButton(onClick = { confirmKick = true }, enabled = actions.idle) {
+        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.play_kick), tint = Tm.Ink400)
+    }
+    if (confirmKick && !LocalReadyCheckVisible.current) {
         AlertDialog(
             onDismissRequest = { confirmKick = false },
             title = { Text(stringResource(R.string.confirm_kick_title, member.displayName())) },

@@ -27,8 +27,8 @@ const next = computed(() => (skillOrder.value ? skillGrid(skillOrder.value.seque
 </script>
 
 <template>
-  <!-- Keep the board in place while the build and champion details arrive independently. -->
-  <section v-if="position" class="surface h-[18rem] overflow-y-auto rounded-xl p-4">
+  <!-- Reserve the side-by-side grid and its note (271px), allowing a stacked grid to grow. -->
+  <section v-if="position" class="surface min-h-[16.9375rem] rounded-xl p-4">
     <header class="mb-3 flex flex-wrap items-center gap-2">
       <UIcon name="i-tabler-arrow-big-up-lines" class="size-4 text-primary" />
       <h3 class="text-sm font-semibold text-highlighted">{{ t('game.skills.title') }}</h3>

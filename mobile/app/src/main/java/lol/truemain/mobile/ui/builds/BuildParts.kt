@@ -80,24 +80,20 @@ internal fun BlockStats(block: JsonElement?, modifier: Modifier = Modifier) {
             maxLines = 1,
             softWrap = false,
         )
-        block.double("pickRate")?.let {
-            Text(
-                stringResource(R.string.builds_pick_rate, percent(it)),
-                color = Tm.Ink400,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-        block.int("games")?.let {
-            Text(
-                stringResource(R.string.builds_games, it),
-                color = Tm.Ink500,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
+        Text(
+            stringResource(R.string.builds_pick_rate, percent(block.double("pickRate"))),
+            color = Tm.Ink400,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text(
+            block.int("games")?.let { stringResource(R.string.builds_games, it) } ?: "—",
+            color = Tm.Ink500,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

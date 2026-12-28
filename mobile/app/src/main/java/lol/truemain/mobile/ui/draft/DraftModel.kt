@@ -77,6 +77,7 @@ data class Draft(
     val rerollsRemaining: Int,
     val swaps: List<Swap>,
     val isCustomGame: Boolean,
+    val deadlineMs: Long = 0,
 ) {
     val me: Cell? get() = myTeam.firstOrNull { it.cellId == localCellId }
 
@@ -173,5 +174,41 @@ data class Draft(
 
         /** `pick-order-swaps` → `pickOrderSwaps`, the session's field for the same list. */
         private fun String.camel(): String = split('-').mapIndexed { i, part -> if (i == 0) part else part.replaceFirstChar(Char::uppercase) }.joinToString("")
+    }
+}
+
+/** Lives with the phone session. Reopening a tab must not restart a turn or its clock. */
+internal class DraftTimeline {
+    private var gameId: Long? = null
+    private var phase: String? = null
+    private var acting: List<Int> = emptyList()
+    private var deadline: Long? = null
+    private val notified = mutableSetOf<Int>()
+
+    fun clear() {
+        gameId = null
+        phase = null
+        acting = emptyList()
+        deadline = null
+        notified.clear()
+    }
+
+    fun sample(json: JsonElement, receivedAt: Long, onTurn: () -> Unit): Draft {
+        val draft = Draft.of(json)
+        val game = json.long("gameId")
+        if ((game != null && gameId != null && game != gameId) ||
+            (draft.phase == Draft.PLANNING && phase != Draft.PLANNING)
+        ) clear()
+        if (game != null) gameId = game
+        // Keep the whole round as the key. A teammate finishing a simultaneous ban is not a new round.
+        val round = draft.turns.firstOrNull { turn -> turn.any { it.inProgress && !it.completed } }?.map { it.id }
+        val sameRound = phase == draft.phase && (round == null || round == acting)
+        val sampled = receivedAt + draft.timeLeftMs.coerceAtLeast(0)
+        val end = if (sameRound) minOf(deadline ?: sampled, sampled) else sampled
+        if (phase != draft.phase || round != null) acting = round.orEmpty()
+        phase = draft.phase
+        deadline = end
+        draft.current?.let { if (notified.add(it.id)) onTurn() }
+        return draft.copy(deadlineMs = end)
     }
 }

@@ -131,7 +131,7 @@ object Fixtures {
      * Ranked champion select, Faker in the middle seat. [locked] false: his
      * pick is open with Ahri hovered; true: every pick is in, finalization.
      */
-    fun champSelect(locked: Boolean): JsonElement {
+    fun champSelect(locked: Boolean, skin: Int = if (locked) 103015 else 0, withTrades: Boolean = false): JsonElement {
         val bans = (0 until 10).map { cell ->
             action(cell + 1, cell, "ban", if (cell < 5) myBans[cell] else theirBans[cell - 5], completed = true)
         }
@@ -153,8 +153,8 @@ object Fixtures {
         val myTeam = listOf(
             cell(0, 897, 0, "top", 4 to 12, "Zeus"),
             cell(1, 64, 0, "jungle", 4 to 11, "Oner"),
-            cell(2, 103, 0, "middle", 4 to 14, "Faker", skin = if (locked) 103015 else 0),
-            cell(3, ally3, 222, "bottom", 4 to 7, "Gumayusi"),
+            cell(2, 103, 0, "middle", 4 to 14, "Faker", skin = skin),
+            cell(3, ally3, 222, "bottom", 4 to 7, if (withTrades) "" else "Gumayusi"),
             cell(4, ally4, 497, "utility", 4 to 3, "Keria"),
         )
         val theirTeam = listOf(
@@ -173,10 +173,12 @@ object Fixtures {
               "actions": [$actions],
               "timer": {"phase": "${if (locked) "FINALIZATION" else "BAN_PICK"}", "adjustedTimeLeftInPhase": ${if (locked) 27_000 else 23_500},
                 "totalTimeInPhase": 30000, "isInfinite": false},
-              "trades": [], "pickOrderSwaps": [], "positionSwaps": []
+              "trades": ${if (withTrades) trades else "[]"}, "pickOrderSwaps": [], "positionSwaps": []
             }""",
         )
     }
+
+    private const val trades = """[{"id":1,"cellId":1,"state":"RECEIVED"},{"id":2,"cellId":3,"state":"AVAILABLE"}]"""
 
     val currentRunePage = json(
         """{"id": 1801, "name": "Ahri Electrocute", "primaryStyleId": 8100, "subStyleId": 8200,

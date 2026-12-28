@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -42,7 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.Normalizer
 import kotlinx.coroutines.delay
+import lol.truemain.mobile.graph
 import lol.truemain.mobile.R
+import lol.truemain.mobile.ui.LocalReadyCheckVisible
 import lol.truemain.mobile.data.Champion
 import lol.truemain.mobile.data.GameData
 import lol.truemain.mobile.lcu.int
@@ -135,8 +138,14 @@ fun ChampionPickerPanel(
                 },
             ),
         )
+        val staticData = LocalContext.current.graph.staticData
+        val failed by staticData.failed.collectAsState()
+        if (failed) {
+            Text(stringResource(R.string.draft_data_failed), color = Tm.Red, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = staticData::retry) { Text(stringResource(R.string.draft_retry)) }
+        }
         if (data == null) {
-            Loading()
+            if (!failed) Loading()
             return@Panel
         }
         TmSearchField(
@@ -223,7 +232,7 @@ fun DraftTurnBar(
         }
     }
 
-    if (confirming && hovered != null) {
+    if (confirming && hovered != null && !LocalReadyCheckVisible.current) {
         val name = data?.championName(hovered).orEmpty()
         AlertDialog(
             onDismissRequest = { confirming = false },

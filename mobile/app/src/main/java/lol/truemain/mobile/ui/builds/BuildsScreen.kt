@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -37,9 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonElement
@@ -58,6 +62,7 @@ import lol.truemain.mobile.ui.components.Loading
 import lol.truemain.mobile.ui.components.PositionIcon
 import lol.truemain.mobile.ui.components.TmSearchField
 import lol.truemain.mobile.ui.components.TmTierBadge
+import lol.truemain.mobile.ui.components.championLabel
 import lol.truemain.mobile.ui.components.rememberGameData
 import lol.truemain.mobile.ui.draft.fold
 import lol.truemain.mobile.ui.theme.Tm
@@ -67,7 +72,7 @@ internal data class TierEntry(
     val tier: String,
     val championId: Int,
     val position: String?,
-    val games: Int,
+    val games: Int?,
     val winRate: Double?,
     val pickRate: Double?,
     val banRate: Double?,
@@ -80,7 +85,7 @@ private fun entriesOf(tierList: JsonElement): List<TierEntry> = tierList.list("t
             tier = name,
             championId = entry.int("championId") ?: return@mapNotNull null,
             position = entry.str("position"),
-            games = entry.int("games") ?: 0,
+            games = entry.int("games"),
             winRate = entry.double("winRate"),
             pickRate = entry.double("pickRate"),
             banRate = entry.double("banRate"),
@@ -136,8 +141,9 @@ private fun TierListScreen(
     onQuery: (String) -> Unit,
     onOpen: (TierEntry) -> Unit,
 ) {
-    val api = LocalContext.current.graph.api
-    val data = rememberGameData()
+    val graph = LocalContext.current.graph
+    val api = graph.api
+    val data = rememberGameData() ?: graph.staticData.preview.collectAsState().value
     // Each lane's list kept for the screen's life: switching back is instant.
     val loaded = remember { mutableStateMapOf<Position?, Load>() }
     var attempt by remember { mutableIntStateOf(0) }
@@ -192,28 +198,31 @@ private fun TierListScreen(
                     if (shown.isEmpty()) {
                         EmptyState(stringResource(if (needle.isEmpty()) R.string.builds_empty else R.string.builds_no_match))
                     } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            item {
-                                Row(
-                                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    state.patch?.let { patch ->
-                                        Text(
-                                            stringResource(R.string.builds_patch, patch),
-                                            color = Tm.Ink400,
-                                            style = MaterialTheme.typography.labelMedium,
-                                        )
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val stacked = stackTierRates(maxWidth, LocalDensity.current.fontScale)
+                            LazyColumn(
+                                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                item {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        state.patch?.let { patch ->
+                                            Text(
+                                                stringResource(R.string.builds_patch, patch),
+                                                color = Tm.Ink400,
+                                                style = MaterialTheme.typography.labelMedium,
+                                            )
+                                        }
+                                        Chip(stringResource(R.string.builds_elo_badge), color = Tm.colors.primary, background = Tm.colors.primary.copy(alpha = 0.14f))
                                     }
-                                    Chip(stringResource(R.string.builds_elo_badge), color = Tm.colors.primary, background = Tm.colors.primary.copy(alpha = 0.14f))
                                 }
-                            }
-                            items(shown, key = { "${it.championId}-${it.position}" }) { entry ->
-                                TierRow(entry, data, showLane = lane == null) { onOpen(entry) }
+                                items(shown, key = { "${it.championId}-${it.position}" }) { entry ->
+                                    TierRow(entry, data, showLane = lane == null, stacked = stacked) { onOpen(entry) }
+                                }
                             }
                         }
                     }
@@ -279,10 +288,20 @@ internal fun tierColor(tier: String) = when (tier.uppercase()) {
     else -> Tm.colors.tierD
 }
 
+// Padding, icons and gaps take 161 dp. Reserve space for the name and all three rates.
+internal fun stackTierRates(width: Dp, fontScale: Float) = width < 161.dp + 240.dp * fontScale.coerceAtLeast(1f)
+
 @Composable
-private fun TierRow(entry: TierEntry, data: GameData?, showLane: Boolean, onClick: () -> Unit) {
+internal fun TierRow(
+    entry: TierEntry,
+    data: GameData?,
+    showLane: Boolean,
+    stacked: Boolean,
+    portrait: @Composable () -> Unit = { ChampionIcon(entry.championId, 38.dp) },
+    onClick: () -> Unit,
+) {
     val shape = RoundedCornerShape(10.dp)
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -290,48 +309,61 @@ private fun TierRow(entry: TierEntry, data: GameData?, showLane: Boolean, onClic
             .then(if (Tm.colors.light) Modifier.border(1.dp, Tm.colors.border.copy(alpha = 0.7f), shape) else Modifier)
             .clickable(onClick = onClick)
             .padding(vertical = 9.dp, horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        TmTierBadge(entry.tier, size = 26.dp)
-        val lane = Position.of(entry.position)
-        Box {
-            ChampionIcon(entry.championId, 38.dp)
-            if (showLane && lane != null) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 3.dp, y = 3.dp)
-                        .size(16.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Tm.colors.bg)
-                        .border(1.dp, Tm.colors.border, RoundedCornerShape(4.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PositionIcon(lane.api, size = 11.dp, tint = Tm.colors.primary)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            TmTierBadge(entry.tier, size = 26.dp)
+            val lane = Position.of(entry.position)
+            Box {
+                portrait()
+                if (showLane && lane != null) {
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 3.dp, y = 3.dp)
+                            .size(16.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Tm.colors.bg)
+                            .border(1.dp, Tm.colors.border, RoundedCornerShape(4.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PositionIcon(lane.api, size = 11.dp, tint = Tm.colors.primary)
+                    }
                 }
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    data.championLabel(entry.championId),
+                    color = Tm.Ink100,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = if (stacked) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val games = entry.games?.let { stringResource(R.string.builds_games, it) } ?: "—"
+                Text(
+                    if (showLane && lane != null) stringResource(lane.label) + " · " + games else games,
+                    color = Tm.Ink400,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (!stacked) TierRates(entry)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                data?.championName(entry.championId).orEmpty(),
-                color = Tm.Ink100,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val games = stringResource(R.string.builds_games, entry.games)
-            Text(
-                if (showLane && lane != null) stringResource(lane.label) + " · " + games else games,
-                color = Tm.Ink400,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (stacked) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { TierRates(entry) }
         }
-        Rate(entry.winRate, stringResource(R.string.builds_win), winRateColor(entry.winRate))
-        Rate(entry.pickRate, stringResource(R.string.builds_pick))
-        Rate(entry.banRate, stringResource(R.string.builds_ban))
     }
+}
+
+@Composable
+private fun TierRates(entry: TierEntry) {
+    Rate(entry.winRate, stringResource(R.string.builds_win), winRateColor(entry.winRate))
+    Rate(entry.pickRate, stringResource(R.string.builds_pick))
+    Rate(entry.banRate, stringResource(R.string.builds_ban))
 }

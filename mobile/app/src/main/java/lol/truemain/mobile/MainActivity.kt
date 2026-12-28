@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        handle(intent)
+        if (savedInstanceState == null) handle(intent)
         setContent {
             val colors by graph.theme.colors.collectAsState()
             // The status and navigation bars' icons dark on a light theme, light on a dark one.
@@ -63,7 +63,10 @@ class MainActivity : ComponentActivity() {
 
     /** A `truemain://link?…` opened from the system camera pairs like a scan in the app. */
     private fun handle(intent: Intent?) {
-        val invite = intent?.dataString?.let(Invite::parse) ?: return
+        if (intent == null) return
+        val invite = intent.dataString?.let(Invite::parse) ?: return
+        intent.data = null
+        setIntent(intent)
         graph.link.pair(invite)
     }
 }

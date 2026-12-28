@@ -11,8 +11,8 @@ import { buildReads, laneFits } from '~/utils/jev-build-reads'
 import type { Needs, RankedSlot } from '~/utils/jev-recommend'
 import type { JevBase, LoadedBase } from '~/utils/jev-bases'
 import type { Outcome } from '~/utils/jev-answers'
-import { jevKeyStatus, jevModel, jevReady } from '~/utils/jev'
-import { answeredBy, askBatches, mergeAsked, outcomeOf, textsFailure } from '~/utils/jev-ask'
+import { jevModel, jevReady } from '~/utils/jev'
+import { answeredBy, askBatches, jevStatusForClick, mergeAsked, outcomeOf, textsFailure, useJevLifetime } from '~/utils/jev-ask'
 import type { SlotStats } from '~/utils/jev-item-stats'
 import type { ItemOption } from '~/utils/sources/model'
 import { CORE_ITEMS, INVENTORY, PLACE_SHARE, WORLD_ATLAS, candidateItems, closestCore, coreSlot, damageKind, firstSlots, laidBuild, laterSlot, laterSlotNumbers, placeShare, roomFor, situationalPool, standardCore, statsPool } from '~/utils/jev-build'
@@ -83,6 +83,7 @@ export function useJevBuild(
   /** The base to rank within, read on the click; the lane when absent. */
   base?: () => Promise<LoadedBase | null>,
 ) {
+  const lifetime = useJevLifetime()
   const { patch } = useChampionStatics()
   const { items, summoners, runeTree } = useStaticData()
   const { textOf, loadAll } = useChampionTexts()
@@ -101,8 +102,9 @@ export function useJevBuild(
   const answered = computed(() => answer.value?.answered ?? null)
 
   const ask = () => jev.run(async (): Promise<Outcome<BuildAnswer>> => {
+    const signal = lifetime()
     const current = subject.value!
-    const key = await jevKeyStatus().catch(() => null)
+    const key = await jevStatusForClick(signal)
     if (!key || (key.provider !== 'local' && !jevReady(key))) return { status: 'noKey' }
     const started = performance.now()
     const { request, championId } = current
@@ -121,7 +123,7 @@ export function useJevBuild(
     if (key.provider === 'local') {
       const data = await source
       if (!data?.options?.cores.length) return { status: 'noOptions' }
-      const build = await teacherBuild(championId, request, data.options, namesOf(), id => items.value[id]?.tags?.includes('Consumable') ?? false)
+      const build = await teacherBuild(championId, request, data.options, namesOf(), id => items.value[id]?.tags?.includes('Consumable') ?? false, { signal, generation: key.local!.generation })
       return {
         status: 'ready',
         answer: { ...build, needs: null, enemies: [], optionals: [], answered: data.base, elapsedMs: Math.round(performance.now() - started) },
@@ -178,7 +180,7 @@ export function useJevBuild(
       en: { items: english.items.value, summoners: english.summoners.value, tree: english.runeTree.value, local: items.value },
     })
     // Each batch on its own: what came back is kept, the next ask asks only what failed (`memo`, the reads' caches).
-    const askAll = (parts: Request[]) => askBatches(parts, { memo })
+    const askAll = (parts: Request[]) => askBatches(parts, { memo, signal })
     const asked = mergeAsked(...await Promise.all([reader.read(enemyIds, askAll), askAll(reads.requests)]))
     const answers = { ...reads.laneKnown, ...asked.answers }
     const { failure, partial } = outcomeOf(asked)
@@ -290,11 +292,9 @@ export function useJevBuild(
 
     return {
       status: 'ready',
-      partial,
-      failure,
+      partial, failure,
       answer: {
-        ranked: result,
-        optionals: draft,
+        ranked: result, optionals: draft,
         needs: { team, lane: laneOf },
         enemies: assessment.readings,
         jevBuild: laidBuild(pickOf('pick'), jevCore, jevLater),

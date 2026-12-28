@@ -1,7 +1,6 @@
 package lol.truemain.mobile.ui.draft
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -42,6 +42,7 @@ import lol.truemain.mobile.data.RuneDraft
 import lol.truemain.mobile.data.RuneImport
 import lol.truemain.mobile.data.importRunes
 import lol.truemain.mobile.data.ownedPageName
+import lol.truemain.mobile.ui.AppWindow
 import lol.truemain.mobile.ui.components.Eyebrow
 import lol.truemain.mobile.ui.components.RemoteImage
 import lol.truemain.mobile.ui.theme.Tm
@@ -126,66 +127,68 @@ fun RuneEditorSheet(data: GameData, initial: RunePage?, championName: String, ac
     var name by remember { mutableStateOf(if (championName.isNotBlank()) ownedPageName(championName) else ownedPageName("").trim()) }
     var saveError by remember { mutableStateOf<Int?>(null) }
     val sheetSnackbar = rememberSheetSnackbar(actions)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState(), containerColor = Tm.Ink900) {
-        Box(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Eyebrow(stringResource(R.string.draft_editor_primary))
-                StyleRow(data.styles, state.primary?.id, exclude = null, onPick = state::choosePrimary)
-                state.primary?.let { style ->
-                    style.slots.forEachIndexed { slot, perks ->
-                        PerkRow(perks, data, if (slot == 0) 44.dp else 34.dp, selected = { state.primaryPicks[slot] == it }) { state.primaryPicks[slot] = it }
-                    }
-                }
-
-                Eyebrow(stringResource(R.string.draft_editor_secondary))
-                StyleRow(data.styles, state.secondary?.id, exclude = state.primary?.id, onPick = state::chooseSecondary)
-                state.secondary?.let { style ->
-                    style.slots.drop(1).forEachIndexed { index, perks ->
-                        val slot = index + 1
-                        PerkRow(perks, data, 34.dp, selected = { perk -> state.secondaryPicks.any { it == slot to perk } }) { state.toggleSecondary(slot, it) }
-                    }
-                }
-
-                Eyebrow(stringResource(R.string.draft_editor_shards))
-                data.shardRows.forEachIndexed { row, perks ->
-                    PerkRow(perks, data, 28.dp, selected = { state.shards[row] == it }) { state.shards[row] = it }
-                }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(25) },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.draft_editor_name)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                saveError?.let { res ->
-                    Text(stringResource(res), color = Tm.Red, style = MaterialTheme.typography.bodySmall)
-                }
-                val draft = state.draft(name)
-                Button(
-                    shape = Tm.ButtonShape,
-                    onClick = {
-                        draft ?: return@Button
-                        saveError = null
-                        actions.run {
-                            val result = actions.session.importRunes(draft)
-                            if (result == RuneImport.Done) {
-                                actions.say(result.message())
-                                onDismiss()
-                            } else {
-                                saveError = result.message()
-                            }
+    AppWindow {
+        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberFullSheetState(), containerColor = Tm.Ink900) {
+            Box(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Eyebrow(stringResource(R.string.draft_editor_primary))
+                    StyleRow(data.styles, state.primary?.id, exclude = null, onPick = state::choosePrimary)
+                    state.primary?.let { style ->
+                        style.slots.forEachIndexed { slot, perks ->
+                            PerkRow(perks, data, if (slot == 0) 44.dp else 34.dp, selected = { state.primaryPicks[slot] == it }) { state.primaryPicks[slot] = it }
                         }
-                    },
-                    enabled = draft != null && !actions.busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = Tm.Rose400, contentColor = Tm.colors.textInverted),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                ) { Text(stringResource(if (draft == null) R.string.draft_editor_incomplete else R.string.draft_editor_save)) }
+                    }
+
+                    Eyebrow(stringResource(R.string.draft_editor_secondary))
+                    StyleRow(data.styles, state.secondary?.id, exclude = state.primary?.id, onPick = state::chooseSecondary)
+                    state.secondary?.let { style ->
+                        style.slots.drop(1).forEachIndexed { index, perks ->
+                            val slot = index + 1
+                            PerkRow(perks, data, 34.dp, selected = { perk -> state.secondaryPicks.any { it == slot to perk } }) { state.toggleSecondary(slot, it) }
+                        }
+                    }
+
+                    Eyebrow(stringResource(R.string.draft_editor_shards))
+                    data.shardRows.forEachIndexed { row, perks ->
+                        PerkRow(perks, data, 28.dp, selected = { state.shards[row] == it }) { state.shards[row] = it }
+                    }
+
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it.take(25) },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.draft_editor_name)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    saveError?.let { res ->
+                        Text(stringResource(res), color = Tm.Red, style = MaterialTheme.typography.bodySmall)
+                    }
+                    val draft = state.draft(name)
+                    Button(
+                        shape = Tm.ButtonShape,
+                        onClick = {
+                            draft ?: return@Button
+                            saveError = null
+                            actions.run {
+                                val result = actions.session.importRunes(draft)
+                                if (result == RuneImport.Done) {
+                                    actions.say(result.message())
+                                    onDismiss()
+                                } else {
+                                    saveError = result.message()
+                                }
+                            }
+                        },
+                        enabled = draft != null && !actions.busy,
+                        colors = ButtonDefaults.buttonColors(containerColor = Tm.Rose400, contentColor = Tm.colors.textInverted),
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                    ) { Text(stringResource(if (draft == null) R.string.draft_editor_incomplete else R.string.draft_editor_save)) }
+                }
+                SnackbarHost(sheetSnackbar, Modifier.align(Alignment.BottomCenter).padding(12.dp))
             }
-            SnackbarHost(sheetSnackbar, Modifier.align(Alignment.BottomCenter).padding(12.dp))
         }
     }
 }
@@ -199,7 +202,7 @@ private fun StyleRow(styles: List<PerkStyle>, selected: Int?, exclude: Int?, onP
                 Modifier
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .clickable { onPick(style) },
+                    .selectable(selected = on) { onPick(style) },
                 contentAlignment = Alignment.Center,
             ) {
                 RemoteImage(
@@ -224,7 +227,7 @@ private fun PerkRow(perks: List<Int>, data: GameData, size: Dp, selected: (Int) 
                 Modifier
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
-                    .clickable { onPick(perk) },
+                    .selectable(selected = on) { onPick(perk) },
                 contentAlignment = Alignment.Center,
             ) {
                 RemoteImage(

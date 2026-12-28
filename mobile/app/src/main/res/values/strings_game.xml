@@ -9,6 +9,8 @@
     <string name="game_your_team">%1$s · Your team</string>
     <string name="game_team_kills">%1$d kills</string>
     <string name="game_cs">%1$d CS</string>
+    <string name="game_spell_slot">Key %1$s, %2$s</string>
+    <string name="game_spell_unknown">Unknown spell</string>
     <string name="game_gold">%1$d gold to spend</string>
     <string name="game_spectating">Spectating</string>
     <string name="game_objectives">Objectives</string>

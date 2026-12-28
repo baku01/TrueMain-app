@@ -46,6 +46,7 @@ import lol.truemain.mobile.lcu.int
 import lol.truemain.mobile.lcu.items
 import lol.truemain.mobile.lcu.long
 import lol.truemain.mobile.lcu.str
+import lol.truemain.mobile.ui.AppWindow
 import lol.truemain.mobile.ui.components.EmptyState
 import lol.truemain.mobile.ui.components.Loading
 import lol.truemain.mobile.ui.components.RemoteImage
@@ -99,42 +100,44 @@ fun InviteDialog(taken: Set<Long>, actions: PlayActions, onDismiss: () -> Unit) 
         }.sortedWith(compareBy<Friend> { it.order }.thenBy { it.name.lowercase() })
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().background(Tm.Ink900, RoundedCornerShape(20.dp)).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.play_invite_title), style = MaterialTheme.typography.titleLarge, color = Tm.Ink100, modifier = Modifier.weight(1f))
-                IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.play_close), tint = Tm.Ink300) }
-            }
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                placeholder = { Text(stringResource(R.string.play_invite_search)) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            actions.failure?.let { FailureBanner(it, actions::dismiss) }
-            val list = friends
-            when {
-                list == null && failed -> EmptyState(
-                    stringResource(R.string.play_friends_failed),
-                    action = stringResource(R.string.play_retry) to { attempt++ },
+    AppWindow {
+        Dialog(onDismissRequest = onDismiss) {
+            Column(
+                Modifier.fillMaxWidth().background(Tm.Ink900, RoundedCornerShape(20.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.play_invite_title), style = MaterialTheme.typography.titleLarge, color = Tm.Ink100, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.play_close), tint = Tm.Ink300) }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    placeholder = { Text(stringResource(R.string.play_invite_search)) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                list == null -> Loading()
-                else -> {
-                    val shown = list.filter { query.isBlank() || "${it.name}#${it.tag}".contains(query.trim(), ignoreCase = true) }
-                    if (shown.isEmpty()) {
-                        EmptyState(stringResource(if (list.isEmpty()) R.string.play_friends_none else R.string.play_friends_no_match))
-                    } else {
-                        LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(shown, key = { it.summonerId }) { friend ->
-                                FriendRow(friend, data?.profileIcon(friend.icon), invited = friend.summonerId in taken || friend.summonerId in sent, actions) {
-                                    actions.run("invite:${friend.summonerId}", "POST", "/lol-lobby/v2/lobby/invitations", buildJsonArray {
-                                        add(buildJsonObject { put("toSummonerId", friend.summonerId) })
-                                    }) { ok -> if (ok) sent = sent + friend.summonerId }
+                actions.failure?.let { FailureBanner(it, actions::dismiss) }
+                val list = friends
+                when {
+                    list == null && failed -> EmptyState(
+                        stringResource(R.string.play_friends_failed),
+                        action = stringResource(R.string.play_retry) to { attempt++ },
+                    )
+                    list == null -> Loading()
+                    else -> {
+                        val shown = list.filter { query.isBlank() || "${it.name}#${it.tag}".contains(query.trim(), ignoreCase = true) }
+                        if (shown.isEmpty()) {
+                            EmptyState(stringResource(if (list.isEmpty()) R.string.play_friends_none else R.string.play_friends_no_match))
+                        } else {
+                            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                items(shown, key = { it.summonerId }) { friend ->
+                                    FriendRow(friend, data?.profileIcon(friend.icon), invited = friend.summonerId in taken || friend.summonerId in sent, actions) {
+                                        actions.run("invite:${friend.summonerId}", "POST", "/lol-lobby/v2/lobby/invitations", buildJsonArray {
+                                            add(buildJsonObject { put("toSummonerId", friend.summonerId) })
+                                        }) { ok -> if (ok) sent = sent + friend.summonerId }
+                                    }
                                 }
                             }
                         }

@@ -72,7 +72,7 @@ async function save(key: string | null) {
 }
 
 async function choose(next: JevProvider) {
-  if (next === provider.value || !desktop) return
+  if (next === status.value?.provider || !desktop) return
   busy.value = true
   try {
     status.value = await setJevProvider(next)

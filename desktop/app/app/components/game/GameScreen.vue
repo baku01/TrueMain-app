@@ -126,7 +126,7 @@ const sideLabel = (team: GameTeam, ours: boolean) => {
     <DraftTeamDamageMeter :allies="leftPicks" :enemies="rightPicks" class="surface rounded-xl px-4 py-3" :aria-label="t('game.team.damage')" />
 
     <GameNextItem v-if="game.myTeam && me?.position" :game="game" />
-    <GameSkillOrder v-if="me" :player="me" :champion-id="idOfAlias.get(me.champion.toLowerCase()) ?? null" />
+    <GameSkillOrder v-if="me?.position" :player="me" :champion-id="idOfAlias.get(me.champion.toLowerCase()) ?? null" />
 
     <section class="surface overflow-hidden rounded-xl">
       <div class="grid grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] items-center gap-3 border-b border-default px-4 py-2">

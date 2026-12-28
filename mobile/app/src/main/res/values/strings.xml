@@ -106,4 +106,6 @@
     <string name="tier_master">Master</string>
     <string name="tier_grandmaster">Grandmaster</string>
     <string name="tier_challenger">Challenger</string>
+    <string name="link_unconfirmed">Could not confirm your computer. Check the phone link on it or scan a new QR code with your camera.</string>
+    <string name="ready_dismiss">Dismiss</string>
 </resources>
