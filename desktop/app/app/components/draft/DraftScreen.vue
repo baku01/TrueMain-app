@@ -218,6 +218,7 @@ const jevReadings = computed(() => (!withJev.value ? null : tab.value === 'build
 const subtitle = computed(() => {
   if (!withJev.value) return t('draft.weights.subtitle')
   if (jevPick.value && !jevPicks.canAsk.value) return t('jev.pick.nothing')
+  if (jevPicks.previous.value) return t('jev.pick.previous')
   return jevStatus.value !== 'ready' ? t(jevText('draft.sugg.askJev')) : t(jevPicks.stale.value ? 'jev.card.stale' : 'draft.sugg.fromJev')
 })
 
@@ -268,6 +269,9 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
         :has-subject="!!subject"
         :suggestion-kind="suggestionKind"
         :jev-status="jevStatus"
+        :jev-reading="tab === 'builds' ? null : jevPicks.reading.value"
+        @stop="jevPicks.stop()"
+        @resume="jevPicks.resume()"
         :ask-disabled="tab === 'builds' ? !jevBuildSubject : !jevPicks.canAsk.value"
         :duel="duel"
         :correctable="recommendation !== null"

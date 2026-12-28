@@ -1,7 +1,8 @@
 import { effectScope } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LOCAL_TIMEOUT_MS, askJev, jevKeyStatus, localInvoke } from '~/utils/jev'
-import { jevStatusForClick, useJevLifetime } from '~/utils/jev-ask'
+import { LOCAL_BATCH, LOCAL_MODEL, LOCAL_TIMEOUT_MS, askJev, jevKeyStatus, localInvoke } from '~/utils/jev'
+import { askBatches, jevStatusForClick, useJevLifetime } from '~/utils/jev-ask'
+import { batches } from '~/utils/jev-batches'
 
 const invoke = vi.hoisted(() => vi.fn())
 vi.mock('@tauri-apps/api/core', () => ({ invoke }))
@@ -101,5 +102,35 @@ describe('local Jev cancellation', () => {
     vi.useRealTimers()
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledTimes(2))
     expect(invoke).toHaveBeenLastCalledWith('jev_local_cancel', invoke.mock.calls[0]![1])
+  })
+
+  it('gives each local batch its own time limit, counted from when it is sent', async () => {
+    vi.stubGlobal('insideTauri', () => true)
+    invoke.mockResolvedValueOnce({ provider: 'local', ready: true, local: { generation: 3 } })
+    await jevKeyStatus()
+    const replies: (() => void)[] = []
+    const sent: string[] = []
+    invoke.mockImplementation((command: string, args: { body: { questions: Record<string, unknown> } }) => {
+      if (command !== 'jev_system_one') return Promise.resolve()
+      const names = Object.keys(args.body.questions)
+      sent.push(...names)
+      return new Promise(resolve => replies.push(() => resolve({ model: LOCAL_MODEL, answers: Object.fromEntries(names.map(name => [name, { noul: 1 }])) })))
+    })
+    const names = Array.from({ length: 2 * LOCAL_BATCH + 1 }, (_, index) => `q${index}`)
+    const parts = batches({ state: {}, questions: Object.fromEntries(names.map(name => [name, { type: 'noul' as const, instructions: name }])) })
+    expect(parts.map(part => Object.keys(part.questions).length)).toEqual([LOCAL_BATCH, LOCAL_BATCH, 1])
+    vi.useFakeTimers()
+    const local = { signal: new AbortController().signal, generation: 3 }
+    const asked = askBatches(parts, { ask: (state, questions) => askJev(state, questions, local) })
+    // Three batches of half the limit each: more than one limit in all, none past its own.
+    for (let count = 1; count <= parts.length; count++) {
+      await vi.waitFor(() => expect(replies).toHaveLength(count))
+      await vi.advanceTimersByTimeAsync(LOCAL_TIMEOUT_MS / 2)
+      replies[count - 1]!()
+    }
+    const result = await asked
+    expect(result.coverage).toEqual({ asked: names.length, answered: names.length })
+    expect(sent).toEqual(names)
+    expect(Object.keys(result.answers)).toEqual(names)
   })
 })

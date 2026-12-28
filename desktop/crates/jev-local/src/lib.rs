@@ -511,8 +511,8 @@ mod tests {
     }
 
     /// A lane read as the page sends it: both kits in the state (~700 tokens
-    /// a row), one question a rune page. Timed on `local`'s device.
-    fn time_a_lane_batch(local: &LocalJev, rows: usize) -> (u64, u128) {
+    /// a row), one question a rune page.
+    fn lane_batch(rows: usize) -> serde_json::Value {
         let ability = "Deals magic damage to enemies in a line, then returns, dealing true damage on the way back. Each hit heals her for a part of the damage dealt, more against champions. Cooldown 7 seconds, 65 mana, range 970. ";
         let kit = |name: &str| json!({ "name": name, "classes": "Mage, Assassin", "abilities": {
             "P — Essence Theft": ability, "Q — Orb of Deception": ability, "W — Fox-Fire": ability, "E — Charm": ability, "R — Spirit Rush": ability } });
@@ -521,33 +521,72 @@ mod tests {
                 "instructions": format!("How well does `runePage` suit ourChampion laning against Viego? runePage: page {row}: Electrocute, Taste of Blood, Eyeball Collection, Ultimate Hunter, Manaflow Band, Transcendence"),
                 "criteria": ["It does little for this lane", "Workable in this lane", "Made for this lane"] })))
             .collect();
-        let body = json!({ "model": "openjev-local", "state": { "ourChampion": kit("Ahri"), "laneOpponent": kit("Viego") }, "questions": questions });
-        let started = std::time::Instant::now();
-        let reply = local.answer(&body, "openjev-local", local.ticket()).unwrap();
+        json!({ "model": "openjev-local", "state": { "ourChampion": kit("Ahri"), "laneOpponent": kit("Viego") }, "questions": questions })
+    }
+
+    /// Timed on `local`'s device, under a deadline of `limit`: tokens and milliseconds.
+    fn time_a_lane_batch(local: &LocalJev, rows: usize, limit: Duration) -> (u64, u128) {
+        let body = lane_batch(rows);
+        let started = Instant::now();
+        let reply = local.answer(&body, "openjev-local", Ticket::new(limit)).unwrap();
         let elapsed = started.elapsed().as_millis();
         assert_eq!(reply["answers"].as_object().unwrap().len(), rows);
         (reply["usage"]["input_tokens"].as_u64().unwrap_or(0), elapsed)
     }
 
+    fn real_root() -> PathBuf {
+        std::env::var("JEV_LOCAL_ROOT").map(PathBuf::from).unwrap_or_else(|_| scratch("real"))
+    }
+
+    /// Far past the app's deadline: a CPU read is measured, not cut.
+    const MEASURE: Duration = Duration::from_secs(900);
+
     /// How long a batch takes, on the GPU where there is one and on the CPU:
     /// `JEV_LOCAL_ROOT=<dir> cargo test -p jev-local --release -- --ignored --nocapture`.
+    /// The GPU has to answer within the app's deadline. A CPU slower than that
+    /// reports its time and raises a CI warning instead of only timing out.
     #[test]
     #[ignore]
     fn the_real_model_reads_a_batch_in_time() {
-        let root = std::env::var("JEV_LOCAL_ROOT").map(PathBuf::from).unwrap_or_else(|_| scratch("real"));
+        let root = real_root();
         for local in [LocalJev::new(&root).unwrap(), LocalJev::on_cpu(&root).unwrap()] {
             if !local.installed() {
                 local.download().unwrap();
             }
+            let deadline = local.ticket().remaining();
+            let limit = if local.device() == "gpu" { deadline } else { MEASURE };
             // The first ask loads the weights: timed apart.
-            let (_, load) = time_a_lane_batch(&local, 1);
-            let (tokens, ms) = time_a_lane_batch(&local, 24);
+            let (_, load) = time_a_lane_batch(&local, 1, limit);
+            let (tokens, ms) = time_a_lane_batch(&local, 24, limit);
             println!(
                 "device {}: first ask (load) {load} ms; 24 lane rows, {tokens} tokens, {ms} ms, {:.0} tokens/s",
                 local.device(),
                 tokens as f64 * 1000.0 / ms.max(1) as f64
             );
+            if ms > deadline.as_millis() {
+                println!("::warning title=Local Jev on {}::24 lane rows took {ms} ms, past the app's request deadline", local.device());
+            }
         }
+    }
+
+    /// The deadline ends a batch the model is in the middle of reading.
+    #[test]
+    #[ignore]
+    fn the_deadline_ends_a_batch_being_read() {
+        let local = LocalJev::on_cpu(real_root()).unwrap();
+        if !local.installed() {
+            local.download().unwrap();
+        }
+        time_a_lane_batch(&local, 1, MEASURE);
+        let (_, one_row) = time_a_lane_batch(&local, 1, MEASURE);
+        // 48 rows are about ten passes of 4096 tokens: two rows' time runs out in the first.
+        let limit = Duration::from_millis(2 * one_row as u64);
+        let started = Instant::now();
+        let reply = local.answer(&lane_batch(48), "openjev-local", Ticket::new(limit));
+        let elapsed = started.elapsed();
+        assert_eq!(reply, Err(LocalError::Runtime("local Jev timed out".into())));
+        // The error alone would also follow a batch read to the end: the time tells them apart.
+        assert!(elapsed < limit * 6, "the passes left were read: {elapsed:?}, one row {one_row} ms");
     }
 
     /// The real model, downloaded (~610 MB) and asked: `JEV_LOCAL_ROOT=<dir>

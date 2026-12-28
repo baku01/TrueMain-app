@@ -1,5 +1,6 @@
 import { getCurrentInstance, getCurrentScope, onScopeDispose, watch } from 'vue'
 import type { JevAnswer, JevReply, JevState, JevQuestion } from '~/utils/jev'
+import type { LocalRead } from '~/utils/jev-pace'
 import type { Request } from '~/utils/jev-read'
 import { LOCAL_MODEL, askJev, jevKeyStatus, jevModel, jevProvider } from '~/utils/jev'
 
@@ -163,6 +164,12 @@ export interface AskOptions {
    * that failed. Its owner clears it once an ask answers in full.
    */
   memo?: Map<string, JevReply>
+  /**
+   * A local read (`utils/jev-pace`): told the questions of this ask as it starts
+   * (`asked`), then those of each batch as it settles (`done`), a memo's
+   * included; each batch sent to the model goes through its `turn`.
+   */
+  local?: LocalRead
 }
 
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
@@ -188,22 +195,47 @@ async function askOne(part: Request, ask: Ask, wait: (ms: number) => Promise<voi
   }
 }
 
-/** Every batch asked at once, each settled on its own (`Promise.allSettled`): the answers that came back, merged, and how many did. */
+/**
+ * The local model reads one batch at a time and a batch's time limit counts its
+ * wait in the queue (`localInvoke`): each is sent once the one before it
+ * settled, whichever ask it belongs to, so each has the whole limit.
+ */
+let localLine: Promise<unknown> = Promise.resolve()
+function inLine<T>(work: () => Promise<T>): Promise<T> {
+  const turn = localLine.then(work)
+  localLine = turn.catch(() => {})
+  return turn
+}
+
+/**
+ * Every batch asked, each settled on its own (`Promise.allSettled`): the answers
+ * that came back, merged, and how many did. TypeSafe's are sent at once, the
+ * local model's one after the other (`inLine`).
+ */
 export async function askBatches(parts: Request[], options: AskOptions = {}): Promise<Asked> {
-  const { ask = askJev, wait = pause, random = Math.random, memo, signal } = options
+  const { ask = askJev, wait = pause, random = Math.random, memo, signal, local } = options
+  const model = jevModel()
+  const sizeOf = (part: Request) => Object.keys(part.questions).length
   const send: Ask = (state, questions) => {
     if (signal?.aborted) throw new Error('local Jev ask cancelled')
     return ask(state, questions)
   }
+  local?.count(parts.reduce((sum, part) => sum + sizeOf(part), 0), 0)
   const settled = await Promise.allSettled(parts.map(async (part) => {
     // Keyed by the model too: after a switch, a batch the other one answered is not served for this one.
-    const key = memo ? `${jevModel()}|${JSON.stringify(part)}` : ''
-    const known = memo?.get(key)
-    if (known) return known
-    const reply = await askOne(part, send, wait, random)
-    // A batch with answers dropped is asked again whole next time, not served from here.
-    if (!reply.dropped.length) memo?.set(key, reply)
-    return reply
+    const key = memo ? `${model}|${JSON.stringify(part)}` : ''
+    const one = () => askOne(part, send, wait, random)
+    try {
+      const known = memo?.get(key)
+      if (known) return known
+      const reply = await (model === LOCAL_MODEL ? inLine(() => (local ? local.turn(sizeOf(part), one) : one())) : one())
+      // A batch with answers dropped is asked again whole next time, not served from here.
+      if (!reply.dropped.length) memo?.set(key, reply)
+      return reply
+    }
+    finally {
+      local?.count(0, sizeOf(part))
+    }
   }))
   const answers: Record<string, JevAnswer> = {}
   const models = new Set<string>()

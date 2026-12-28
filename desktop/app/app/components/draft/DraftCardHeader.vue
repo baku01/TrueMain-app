@@ -3,6 +3,7 @@ import { formatFixed } from '#shared/utils/number-locale'
 import type { DraftState } from '~/types/lcu'
 import type { JevAnswerStatus } from '~/utils/jev-answers'
 import type { useDraftAutoImport } from '~/composables/useDraftAutoImport'
+import type { LocalReading } from '~/utils/jev-pace'
 import { winRateTone } from '#common/utils/rate-tone'
 
 /**
@@ -21,6 +22,8 @@ const props = defineProps<{
   hasSubject: boolean
   suggestionKind: 'pick' | 'ban'
   jevStatus: JevAnswerStatus
+  /** How far the local model is through the pick's questions, and whether it waits for the player. */
+  jevReading: LocalReading | null
   askDisabled: boolean
   /** The champion the build is for and the one it faces (`useDraftSubject`'s `duel`). */
   duel: { championId: number | null, opponentId: number | null, position: string | null }
@@ -34,6 +37,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   openTab: [tab: 'suggestions' | 'builds']
   ask: []
+  stop: []
+  resume: []
   chooseOpponent: [championId: number]
 }>()
 
@@ -41,6 +46,9 @@ const withJev = defineModel<boolean>('withJev', { required: true })
 
 const { t } = useT()
 const { nameOf } = useChampionStatics()
+
+/** The local read on screen, while it is out: its button stops it. */
+const reading = computed(() => (props.jevStatus === 'loading' ? props.jevReading : null))
 
 /** Our lane opponent by hand (`DraftScreen`'s `chooseOpponent`): the popover closes on the pick. */
 const opponentOpen = ref(false)
@@ -90,17 +98,35 @@ const tabs = computed(() => [
           <UIcon :name="entry.icon" class="size-3.5" :class="entry.jev && withJev ? 'text-primary' : ''" />{{ entry.label }}
         </button>
       </div>
-      <UButton
-        v-if="withJev && !(suggestionKind === 'ban' && tab === 'suggestions')"
-        size="sm"
-        icon="i-tabler-chess-knight"
-        :label="jevStatus === 'ready' ? t('jev.card.again') : t('jev.card.ask')"
-        :loading="jevStatus === 'loading'"
-        :disabled="askDisabled"
-        color="neutral"
-        variant="soft"
-        @click="emit('ask')"
-      />
+      <template v-if="withJev && !(suggestionKind === 'ban' && tab === 'suggestions')">
+        <div v-if="reading?.waiting" class="flex flex-wrap items-center gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1 text-xs font-medium text-default ring-1 ring-inset ring-warning/30" role="alert" data-jev-wait>
+          <span>{{ t('jev.local.wait', { minutes: reading.waiting }) }}</span>
+          <UButton size="xs" color="neutral" variant="soft" :label="t('jev.local.go')" data-jev-go @click="emit('resume')" />
+          <UButton size="xs" color="neutral" variant="ghost" :label="t('jev.local.stop')" data-jev-stop @click="emit('stop')" />
+        </div>
+        <UButton
+          v-else-if="reading"
+          size="sm"
+          icon="i-lucide-loader-circle"
+          :ui="{ leadingIcon: 'animate-spin' }"
+          :label="t('jev.card.reading', { done: reading.done, asked: reading.asked })"
+          color="neutral"
+          variant="soft"
+          data-jev-stop
+          @click="emit('stop')"
+        />
+        <UButton
+          v-else
+          size="sm"
+          icon="i-tabler-chess-knight"
+          :label="t(jevStatus === 'ready' ? 'jev.card.again' : 'jev.card.ask')"
+          :loading="jevStatus === 'loading'"
+          :disabled="askDisabled"
+          color="neutral"
+          variant="soft"
+          @click="emit('ask')"
+        />
+      </template>
 
       <!-- Our lane: us against the one we face, and how often the lane is won. -->
       <div v-if="duel.position && (duel.championId || duel.opponentId)" class="flex h-8 items-center gap-1.5 rounded-lg bg-elevated/45 px-2 ring-1 ring-inset ring-default">

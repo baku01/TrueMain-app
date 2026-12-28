@@ -56,6 +56,38 @@ describe('answerMemory', () => {
 })
 
 describe('useJevAnswer', () => {
+  it('keeps the previous answer of a stopped ask, marked as such, only while the board is its own', async () => {
+    const { useJevAnswer } = await import('~/composables/useJevAnswer')
+    const board = ref('board-1')
+    const jev = useJevAnswer<string>(() => ({ id: 'pick:MIDDLE', key: board.value }))
+    const answered = (answer: string) => jev.run(async () => ({ status: 'ready', answer }))
+    const stopped = () => jev.run(async () => ({ status: 'idle' }))
+    const onScreen = () => ({ status: jev.status.value, answer: jev.answer.value, previous: jev.previous.value })
+
+    await answered('first')
+    await stopped()
+    expect(onScreen()).toEqual({ status: 'ready', answer: 'first', previous: true })
+    board.value = 'board-2'
+    await nextTick()
+    expect(onScreen()).toEqual({ status: 'idle', answer: null, previous: false })
+    board.value = 'board-1'
+    await nextTick()
+    expect(onScreen()).toEqual({ status: 'ready', answer: 'first', previous: true })
+
+    await answered('second')
+    expect(onScreen()).toEqual({ status: 'ready', answer: 'second', previous: false })
+
+    // The board moves while the ask is out, then it is stopped: nothing stays.
+    await jev.run(async () => {
+      board.value = 'board-2'
+      return { status: 'idle' }
+    })
+    expect(onScreen()).toEqual({ status: 'idle', answer: null, previous: false })
+    // Asked again on the new board and stopped: the old board's answer does not come back as current.
+    await stopped()
+    expect(onScreen()).toEqual({ status: 'idle', answer: null, previous: false })
+  })
+
   it('restores the answer of the subject that comes back, stale if the board moved, and asks once per double click', async () => {
     const { useJevAnswer } = await import('~/composables/useJevAnswer')
     const subject = ref({ id: '103:MIDDLE', key: 'a' })
@@ -178,6 +210,76 @@ describe('useJevPick', () => {
     await pick.ask()
     expect(jevMock.askJev).toHaveBeenCalledTimes(1)
     expect(pick.stale.value).toBe(false)
+  })
+})
+
+describe('useJevPick on this computer', () => {
+  it('after one local batch fails, asks only that one again, a candidate read whole beside it', async () => {
+    const { useJevPick } = await import('~/composables/useJevPick')
+    const status = { set: true, hint: '', provider: 'local', ready: true, local: { generation: 1 } }
+    const answer = jevMock.askJev.getMockImplementation()!
+    let failed = false
+    jevMock.jevModel.mockReturnValue('openjev-local')
+    jevMock.jevProvider.value = 'local'
+    jevMock.jevKeyStatus.mockResolvedValueOnce(status).mockResolvedValueOnce(status)
+    // Three to a batch: the lane in two, our team in three, the last one failing once.
+    jevMock.LOCAL_BATCH = 3
+    jevMock.askJev.mockImplementation(async (state, questions) => {
+      if (!failed && 'p32_team_range' in questions) {
+        failed = true
+        throw new Error('local Jev timed out')
+      }
+      // Answered under the local model's own name: a read kept is found again.
+      return { ...await answer(state, questions), model: 'openjev-local' }
+    })
+    try {
+      const pick = useJevPick(ref(pickOn({ allies: [5], candidates: [{ championId: 31, score: 2 }, { championId: 32, score: 1 }] })))
+      await pick.ask()
+      expect(pick.partial.value).toEqual({ asked: 14, answered: 12 })
+      expect(pick.reading.value).toEqual({ asked: 14, done: 14, waiting: null })
+      expect(jevMock.askJev).toHaveBeenCalledTimes(5)
+      await pick.ask()
+      expect(jevMock.askJev).toHaveBeenCalledTimes(6)
+      expect(Object.keys(jevMock.askJev.mock.calls[5]![1])).toEqual(['p32_team_damage', 'p32_team_range'])
+      expect(pick.partial.value).toBeNull()
+    }
+    finally {
+      jevMock.askJev.mockImplementation(answer)
+      jevMock.LOCAL_BATCH = 24
+      jevMock.jevModel.mockReturnValue('jev-test')
+      jevMock.jevProvider.value = 'typesafe'
+    }
+  })
+
+  it('waits for the player on a long read: stopped, no ranking is shown; gone on with, it answers', async () => {
+    const { useJevPick } = await import('~/composables/useJevPick')
+    const status = { set: true, hint: '', provider: 'local', ready: true, local: { generation: 1 } }
+    // Measured before on this computer: 100 s a question.
+    vi.stubGlobal('localStorage', { getItem: () => '100000', setItem: () => {} })
+    jevMock.jevModel.mockReturnValue('openjev-local')
+    jevMock.jevProvider.value = 'local'
+    jevMock.jevKeyStatus.mockResolvedValueOnce(status).mockResolvedValueOnce(status)
+    try {
+      const pick = useJevPick(ref(pickOn({ candidates: [{ championId: 41, score: 2 }, { championId: 42, score: 1 }] })))
+      const first = pick.ask()
+      await vi.waitFor(() => expect(pick.reading.value?.waiting).toBe(10))
+      pick.stop()
+      await first
+      expect(pick.status.value).toBe('idle')
+      expect(pick.ranked.value).toEqual([])
+      expect(jevMock.askJev).not.toHaveBeenCalled()
+
+      const second = pick.ask()
+      await vi.waitFor(() => expect(pick.reading.value?.waiting).toBe(10))
+      pick.resume()
+      await second
+      expect(pick.status.value).toBe('ready')
+      expect(jevMock.askJev).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      jevMock.jevModel.mockReturnValue('jev-test')
+      jevMock.jevProvider.value = 'typesafe'
+    }
   })
 })
 

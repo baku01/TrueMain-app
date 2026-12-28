@@ -171,6 +171,7 @@ async function deleteModel() {
     <template v-else-if="local">
       <p class="text-sm text-muted">{{ t('jev.settings.localDescription') }}</p>
       <p class="text-xs text-dimmed">{{ t('jev.settings.localModel', { model: local.model }) }}</p>
+      <p class="text-xs text-dimmed">{{ t('jev.settings.localSpeed') }}</p>
 
       <div v-if="downloading" class="space-y-1.5">
         <UProgress :model-value="percent" size="sm" />
