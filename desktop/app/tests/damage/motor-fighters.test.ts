@@ -29,15 +29,41 @@ it('Garen shreds armor only after six hits and channels until the last spin', ()
   // Nearest: (4+40)*1.25=55 per spin. Six at 100 armor, seventh at 75.
   const normal = 6 * 55 / 2 + 55 / 1.75
   expect(run('E').combo.total).toBeCloseTo(normal)
-  expect(run('E', 'AA').combo.reason).toBe('timing')
+  // Without a delay the attack waits for the last spin. A stated delay inside the spin stays refused.
+  expect(run('E', 'AA').combo.total).toBeCloseTo(normal + 100 / 1.75)
   scenario.combo = [{ key: 'E' }, { key: 'AA', delay: 3 }]
   expect(run().combo.total).toBeCloseTo(normal + 100 / 1.75)
+  expect(run().combo.assumptions).not.toContain('channelWait')
+  scenario.combo = [{ key: 'E' }, { key: 'AA', delay: 2.9 }]
+  expect(run().combo.reason).toBe('timing')
   scenario.crit = 'always'
   expect(run('E').combo.total).toBeCloseTo(normal * 1.3)
   // Level 18 at 2% growth adds 34%, one additional spin.
   stats.attackspeedperlevel = 2
   scenario.attacker.level = 18
   expect(run('E').combo.events).toHaveLength(8)
+})
+
+it('Garen waits for the whole spin before R when no delay is stated', () => {
+  const { scenario, run } = setup(86, [
+    spell('GarenE', { TotalDamage: linear(4, 0, 0.4), CriticalDamage: modified('TotalDamage', num(1.3)) }, {
+      NumTicks: 7, ASPerTick: 0.25, Duration: 3, StacksToShred: 6,
+      ShredDuration: 6, ShredAmount: 0.25, NearestEnemyBonus: 0.25,
+    }),
+    spell('GarenR', {}, { BaseDamage: 125, ExecuteDamage: 0.25 }),
+  ])
+  // E = 7 x 55 = 385. R = 125 + 25% of the 385 already missing.
+  const { combo } = run('E', 'R')
+  expect(combo.total).toBeCloseTo(385 + 125 + 385 / 4)
+  expect(combo.events.at(-1)).toMatchObject({ source: 'R', time: 3 })
+  expect(combo.assumptions).toContain('channelWait')
+  // The wait moves the clock of every later step.
+  scenario.combo = [{ key: 'AA', delay: 0.5 }, { key: 'E' }, { key: 'R' }, { key: 'AA', delay: 1 }]
+  expect(run().combo.events.filter(event => event.source !== 'E').map(event => event.time)).toEqual([0.5, 3.5, 4.5])
+  for (const delay of [0, 1, 2.9]) {
+    scenario.combo = [{ key: 'E' }, { key: 'R', delay }]
+    expect(run().combo).toMatchObject({ total: null, reason: 'timing' })
+  }
 })
 
 it('Darius applies E penetration, distinguishes Q edges and rejects unmodeled Might', () => {

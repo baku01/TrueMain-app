@@ -66,6 +66,7 @@ const reasons: Record<string, [string, string]> = {
   'finalHour': ['Base duration only, no takedown extensions', 'Só duração base, sem extensão por abates'],
   'newTarget': ['First attack on a new target', 'Primeiro ataque a um alvo novo'],
   'first': ['First target only, no bounce', 'Só o primeiro alvo, sem ricochete'],
+  'channelWait': ['A step without a delay waits for the channel before it to end', 'Uma ação sem pausa informada espera o fim da canalização anterior'],
   'zone': ['Target stays in the area for its full duration', 'O alvo fica na área por toda a duração'],
   'dot': ['Full duration, damage grouped by second', 'Duração completa, dano agrupado por segundo'],
   'detonation': ['Passive damage on activation only', 'Só dano da passiva ao ser ativada'],

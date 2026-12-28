@@ -80,7 +80,9 @@ it('Miss Fortune applies Love Tap on the first target, ticks the zone and schedu
   expect(line('W').state).toBe('noDamage')
   expect(line('E').events).toHaveLength(8)
   expect(line('R').events).toHaveLength(14)
-  expect(run('R', 'AA').combo.reason).toBe('timing')
+  // The attack waits for the 3 s of the channel.
+  expect(run('R', 'AA').combo.total).toBeCloseTo(1470 + 190)
+  expect(run('R', 'AA').combo.events.find(event => event.key === 'AA')?.time).toBe(3)
   scenario.crit = 'always'
   expect(run('R').combo.total).toBeCloseTo(1470 * (1 + 0.45 * (2 - 1)))
 })
