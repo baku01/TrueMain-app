@@ -77,7 +77,7 @@ const shareOf = (map: Map<number, { pickRate: number }> | undefined, id: number)
     <div v-if="primary && page" class="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2.5">
       <!-- The primary tree: its name, its keystones, its three rows. -->
       <div class="space-y-3 rounded-xl bg-white/[0.03] px-2 pb-3 pt-2" :style="ringOf(primary.styleId)">
-        <p class="flex items-center justify-center gap-1.5 text-xs font-semibold" :style="{ color: 'var(--rune)' }">
+        <p class="flex items-center justify-center gap-1.5 text-xs font-semibold text-(--tm-rune-title)">
           <img :src="primary.iconUrl" alt="" width="16" height="16" class="size-4">{{ primary.name }}
         </p>
         <div class="flex justify-center gap-1">
@@ -94,7 +94,7 @@ const shareOf = (map: Map<number, { pickRate: number }> | undefined, id: number)
       <!-- The secondary tree and, under it, the shards. -->
       <div class="space-y-3 rounded-xl bg-white/[0.03] px-2 pb-3 pt-2" :style="ringOf(secondary?.styleId)">
         <template v-if="secondary">
-          <p class="flex items-center justify-center gap-1.5 text-xs font-semibold" :style="{ color: 'var(--rune)' }">
+          <p class="flex items-center justify-center gap-1.5 text-xs font-semibold text-(--tm-rune-title)">
             <img :src="secondary.iconUrl" alt="" width="16" height="16" class="size-4">{{ secondary.name }}
           </p>
           <div v-for="(row, index) in secondary.subRows" :key="index" class="flex justify-center gap-1.5">

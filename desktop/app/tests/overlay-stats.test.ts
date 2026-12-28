@@ -49,6 +49,25 @@ describe('OverlayStats', () => {
     expect(wrapper.find('.pace-gain').exists()).toBe(false)
   })
 
+  it.each([181, 600])('keeps the largest last-hit ring inside the curve at %i seconds', async (gameTime) => {
+    const at = (score: number) => {
+      const state = game(score, gameTime)
+      return { ...state, pace: { ...state.pace, samples: state.pace.samples.filter(sample => sample.minute * 60 <= gameTime) } }
+    }
+    const score = Math.floor(gameTime / 60) * 7
+    const wrapper = mount(OverlayStats, { props: { game: at(score), sync: { gameTime, at: NOW } }, global })
+    await wrapper.setProps({ game: at(score + 1) })
+    const plot = wrapper.get('svg')
+    const ring = plot.get('.pace-ping')
+    const radius = (Number(ring.attributes('r')) + 0.5) * 3.5
+    for (const [axis, size] of [['cx', 'width'], ['cy', 'height']] as const) {
+      const center = Number(ring.attributes(axis))
+      expect(center - radius).toBeGreaterThanOrEqual(0)
+      expect(center + radius).toBeLessThanOrEqual(Number(plot.attributes(size)))
+    }
+    wrapper.unmount()
+  })
+
   it('sinks while the farm waits, the clock running on between readings', async () => {
     const wrapper = mount(OverlayStats, { props: { game: game(80), sync: { gameTime: 600, at: NOW - 2000 } }, global })
     // 2 s past the reading: 80 CS over 10:02.

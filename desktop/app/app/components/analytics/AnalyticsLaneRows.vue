@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { winRateTone } from '#common/utils/rate-tone'
 import { formatCount } from '#shared/utils/counts'
 import { formatFixed } from '#shared/utils/number-locale'
 import type { LaneRows } from '~/utils/sources/analytics'
@@ -33,7 +34,6 @@ const sorts = computed<Sort[]>(() => (hasDelta.value ? ['common', 'easiest', 'ha
 /** The same sorts, worded for allies: the best teammate is the "easiest" one. */
 const SYNERGY: Record<Sort, string> = { common: 'synergy.common', easiest: 'synergy.good', hardest: 'synergy.bad', delta: 'synergy.delta' }
 const sortLabel = (option: Sort) => t(props.kind === 'synergy' ? `analytics.${SYNERGY[option]}` : `analytics.matchups.sort.${option}`)
-const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ? 'text-error' : 'text-highlighted')
 const delta = (value: number) => `${value >= 0 ? '+' : ''}${formatFixed(value, 2)}`
 </script>
 
@@ -55,7 +55,7 @@ const delta = (value: number) => `${value >= 0 ? '+' : ''}${formatFixed(value, 2
             @click="lane.position === pickable && emit('pick', row.championId)"
           >
             <img v-if="portraitOf(row.championId)" :src="portraitOf(row.championId)!" :alt="nameOf(row.championId)" width="36" height="36" class="img-skeleton size-9 rounded-md">
-            <span class="text-compact font-semibold tabular-nums" :class="tone(row.winRate)">{{ formatPercentage(row.winRate, 1) }}</span>
+            <span class="text-compact font-semibold tabular-nums" :class="winRateTone(row.winRate)">{{ formatPercentage(row.winRate, 1) }}</span>
             <span v-if="row.delta1 !== undefined" class="whitespace-nowrap text-2xs tabular-nums text-muted">{{ t('analytics.delta1') }} {{ delta(row.delta1) }}</span>
             <span v-if="row.delta2 !== undefined" class="whitespace-nowrap text-2xs tabular-nums text-muted">{{ t('analytics.delta2') }} {{ delta(row.delta2) }}</span>
             <span class="whitespace-nowrap text-2xs tabular-nums text-dimmed"><template v-if="row.pickRate !== null">{{ formatPercentage(row.pickRate, 1) }} · </template>{{ formatCount(row.games) }}</span>

@@ -87,7 +87,9 @@ const comparisons = computed(() => {
 /** The curve leaves out the first minutes, when no minion has reached a lane yet and every value is a ramp. */
 const CURVE_FROM = 3
 const WIDTH = 72
-const HEIGHT = 26
+const HEIGHT = 34
+// The end ring reaches (2.2 + half a stroke) × 3.5 during a last hit.
+const HALO = 10
 
 const curve = computed(() => {
   const points = samples.value
@@ -102,23 +104,25 @@ const curve = computed(() => {
   const lastMinute = points.at(-1)!.minute
   const median = (props.reference?.csCurve ?? [])
     .filter(point => point.minute >= first && point.minute <= lastMinute)
-  const span = Math.max(1, lastMinute - first)
+  // Even the first live point, seconds after minute three, needs room for the ring.
+  const span = lastMinute - first
+  if (span <= 0) return null
   // One scale for both lines, so the reference sits where its values are.
   const values = [...points, ...median].map(point => point.value)
   const low = Math.min(...values)
   const high = Math.max(...values)
   const range = high - low || 1
   const toLine = (line: { minute: number, value: number }[]) => line.map(point => ({
-    x: ((point.minute - first) / span) * WIDTH,
+    x: ((point.minute - first) / span) * (WIDTH - HALO),
     // A flat curve sits in the middle; otherwise it fills the height with a margin for the stroke.
-    y: high === low ? HEIGHT / 2 : 2 + (1 - (point.value - low) / range) * (HEIGHT - 4),
+    y: high === low ? HEIGHT / 2 : HALO + (1 - (point.value - low) / range) * (HEIGHT - 2 * HALO),
   }))
   const join = (xy: { x: number, y: number }[]) => xy.map(point => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ')
   const xy = toLine(points)
   const line = join(xy)
   return {
     line,
-    area: `0,${HEIGHT} ${line} ${WIDTH},${HEIGHT}`,
+    area: `0,${HEIGHT} ${line} ${xy.at(-1)!.x},${HEIGHT}`,
     end: xy.at(-1)!,
     median: median.length >= 2 ? join(toLine(median)) : null,
   }
@@ -129,23 +133,17 @@ const gradient = `pace-${useId()}`
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="flex items-end justify-between gap-3">
-      <div class="flex flex-col">
-        <span class="flex items-baseline gap-1.5 text-2xs font-semibold uppercase tracking-wider text-dimmed">
-          CS/min
-          <span v-if="cs > 0" class="font-medium normal-case tracking-normal tabular-nums text-muted">{{ cs }} CS</span>
-        </span>
-        <span class="relative">
-          <span class="stat-value text-xl leading-none tabular-nums transition-[color,text-shadow] duration-300" :class="gain ? 'text-primary pace-glow' : 'text-highlighted'">{{ csPerMinute === null ? '–' : formatFixed(csPerMinute) }}</span>
-          <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
-            <span v-if="gain" :key="gain.id" class="pace-gain pointer-events-none absolute -top-1 left-full ml-1 text-mini font-semibold tabular-nums text-primary">+{{ gain.amount }}</span>
-          </Transition>
-        </span>
-        <span v-if="recent" class="mt-1 flex items-center gap-1 whitespace-nowrap text-2xs leading-none tabular-nums text-muted">
-          <UIcon :name="recent.icon" :class="['size-2.5 shrink-0', recent.tone]" />
-          {{ formatFixed(recent.value) }} {{ t('overlay.stats.now') }}
-        </span>
-      </div>
+    <span class="flex flex-wrap items-baseline gap-x-1.5 text-2xs font-semibold uppercase tracking-wider text-dimmed">
+      CS/min
+      <span v-if="cs > 0" class="font-medium normal-case tracking-normal tabular-nums text-muted">{{ cs }} CS</span>
+    </span>
+    <div class="-mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
+      <span class="relative w-fit">
+        <span class="stat-value text-xl leading-none tabular-nums transition-[color,text-shadow] duration-300" :class="gain ? 'text-primary pace-glow' : 'text-highlighted'">{{ csPerMinute === null ? '–' : formatFixed(csPerMinute) }}</span>
+        <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
+          <span v-if="gain" :key="gain.id" class="pace-gain pointer-events-none absolute -top-1 left-full ml-1 text-mini font-semibold tabular-nums text-primary">+{{ gain.amount }}</span>
+        </Transition>
+      </span>
       <svg v-if="curve" :width="WIDTH" :height="HEIGHT" :viewBox="`0 0 ${WIDTH} ${HEIGHT}`" class="overflow-visible text-primary" aria-hidden="true">
         <defs>
           <linearGradient :id="gradient" x1="0" y1="0" x2="0" y2="1">
@@ -161,14 +159,18 @@ const gradient = `pace-${useId()}`
         <circle v-if="gain" :key="gain.id" :cx="curve.end.x" :cy="curve.end.y" r="2.2" fill="none" stroke="currentColor" class="pace-ping" />
       </svg>
     </div>
-    <span v-if="tier && comparisons.cs" class="-mt-1 flex items-center gap-1 whitespace-nowrap text-2xs leading-none tabular-nums text-muted">
+    <span v-if="recent" class="-mt-1 flex items-center gap-1 text-2xs leading-none tabular-nums text-muted">
+      <UIcon :name="recent.icon" :class="['size-2.5 shrink-0', recent.tone]" />
+      {{ formatFixed(recent.value) }} {{ t('overlay.stats.now') }}
+    </span>
+    <span v-if="tier && comparisons.cs" class="-mt-1 flex items-center gap-1 text-2xs leading-none tabular-nums text-muted">
       <UIcon :name="comparisons.cs.icon" :class="['size-2.5 shrink-0', comparisons.cs.tone]" />
       {{ tier }} {{ comparisons.cs.median }}
     </span>
     <div class="flex flex-col border-t border-default pt-2">
       <span class="text-2xs font-semibold uppercase tracking-wider text-dimmed">{{ t('overlay.stats.goldPerMinute') }}</span>
       <span class="stat-value text-xl leading-none tabular-nums text-stat-gold">{{ last ? goldPerMinute : '–' }}</span>
-      <span v-if="tier && comparisons.gold" class="mt-1 flex items-center gap-1 whitespace-nowrap text-2xs leading-none tabular-nums text-muted">
+      <span v-if="tier && comparisons.gold" class="mt-1 flex items-center gap-1 text-2xs leading-none tabular-nums text-muted">
         <UIcon :name="comparisons.gold.icon" :class="['size-2.5 shrink-0', comparisons.gold.tone]" />
         {{ tier }} {{ comparisons.gold.median }}
       </span>

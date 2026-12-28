@@ -19,7 +19,7 @@ const props = defineProps<{ game: GameState, sync: ClockSync }>()
 const clock = useGameClock(() => props.sync)
 
 const ours = computed(() => Math.round(winProbability(props.game, clock.value) * 100))
-/** The side ahead reads at full strength, the other steps back; an even game keeps both. */
+/** Weight marks the lead without fading either figure into the pane. */
 const leading = computed(() => (ours.value > 50 ? 'ours' : ours.value < 50 ? 'theirs' : null))
 </script>
 
@@ -31,12 +31,12 @@ const leading = computed(() => (ours.value > 50 ? 'ours' : ours.value < 50 ? 'th
     </p>
     <div class="flex items-end justify-between gap-3">
       <span
-        class="stat-value text-2xl leading-none tabular-nums text-ally transition-opacity duration-500"
-        :class="leading === 'theirs' ? 'opacity-50' : ''"
+        class="stat-value text-2xl leading-none tabular-nums text-ally"
+        :class="leading === 'theirs' ? 'font-medium' : 'font-bold'"
       >{{ ours }}<span class="text-sm">%</span></span>
       <span
-        class="stat-value text-2xl leading-none tabular-nums text-enemy transition-opacity duration-500"
-        :class="leading === 'ours' ? 'opacity-50' : ''"
+        class="stat-value text-2xl leading-none tabular-nums text-enemy"
+        :class="leading === 'ours' ? 'font-medium' : 'font-bold'"
       >{{ 100 - ours }}<span class="text-sm">%</span></span>
     </div>
     <!--

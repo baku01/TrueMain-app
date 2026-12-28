@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { winRateTone } from '#common/utils/rate-tone'
 import { formatCount } from '#shared/utils/counts'
 import type { RuneTreeResponse } from '#shared/types/static-data'
 import type { RuneStat } from '~/utils/sources/analytics'
@@ -56,7 +57,6 @@ const dim = (id: number, _row: number[], flex = false, shardRow?: number) => {
   if (!page) return !of(id, flex)?.games
   return shardRow === undefined ? !page.runes.has(id) : page.shards[shardRow] !== id
 }
-const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ? 'text-error' : 'text-highlighted')
 </script>
 
 <template>
@@ -75,7 +75,7 @@ const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ?
           <div v-for="id in row" :key="id" class="w-14 text-center leading-tight">
             <GameTooltipPerkIcon :perk="tree.perks[id] ?? null" :width="30" :height="30" class="mx-auto size-[30px] rounded-full transition" :class="dim(id, row) ? 'opacity-35 grayscale' : focus !== 'overview' ? 'selected-perk' : ''" />
             <template v-if="of(id)">
-              <span class="block text-mini font-semibold tabular-nums" :class="litPage && dim(id, row) ? 'text-dimmed opacity-60' : tone(of(id)!.winRate)">{{ formatPercentage(of(id)!.winRate, 1) }}</span>
+              <span class="block text-mini font-semibold tabular-nums" :class="[winRateTone(of(id)!.winRate), litPage && dim(id, row) && 'opacity-60']">{{ formatPercentage(of(id)!.winRate, 1) }}</span>
               <span class="block text-2xs tabular-nums" :class="litPage && dim(id, row) ? 'text-dimmed opacity-60' : 'text-muted'">{{ formatPercentage(of(id)!.pickRate, 1) }}</span>
               <span class="block text-2xs tabular-nums text-dimmed" :class="litPage && dim(id, row) ? 'opacity-60' : ''">{{ formatCount(of(id)!.games) }}</span>
             </template>
@@ -88,7 +88,7 @@ const tone = (value: number) => (value >= 0.52 ? 'text-primary' : value < 0.48 ?
           <div v-for="id in row" :key="id" class="w-14 text-center leading-tight">
             <GameTooltipPerkIcon :perk="tree.perks[id] ?? null" :width="22" :height="22" class="mx-auto size-[22px] rounded-full transition" :class="dim(id, row, index === 1, index) ? 'opacity-35 grayscale' : focus !== 'overview' ? 'selected-perk' : ''" />
             <template v-if="of(id, index === 1)">
-              <span class="block text-mini font-semibold tabular-nums" :class="litPage && dim(id, row, index === 1, index) ? 'text-dimmed opacity-60' : tone(of(id, index === 1)!.winRate)">{{ formatPercentage(of(id, index === 1)!.winRate, 1) }}</span>
+              <span class="block text-mini font-semibold tabular-nums" :class="[winRateTone(of(id, index === 1)!.winRate), litPage && dim(id, row, index === 1, index) && 'opacity-60']">{{ formatPercentage(of(id, index === 1)!.winRate, 1) }}</span>
               <span class="block text-2xs tabular-nums" :class="litPage && dim(id, row, index === 1, index) ? 'text-dimmed opacity-60' : 'text-muted'">{{ formatPercentage(of(id, index === 1)!.pickRate, 1) }}</span>
             </template>
           </div>

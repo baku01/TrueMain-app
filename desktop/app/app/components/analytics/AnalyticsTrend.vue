@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { winRateTone } from '#common/utils/rate-tone'
 import { formatCount } from '#shared/utils/counts'
 import type { TrendSeries } from '~/utils/sources/analytics'
 import { formatPercentage } from '#shared/utils/ddragon'
@@ -51,7 +52,7 @@ const brackets = computed(() => [...new Set(props.trend.winRate.map(line => line
     <div class="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-4">
       <div v-for="chart in charts" :key="chart.key" class="rounded-xl bg-accented/15 p-3">
         <p class="stat-label">{{ t(`analytics.trend.${chart.key}`) }}</p>
-        <p class="text-lg font-semibold tabular-nums text-highlighted">{{ chart.last }}</p>
+        <p class="text-lg font-semibold tabular-nums" :class="chart.key === 'winRate' ? winRateTone(chart.series[0]?.points.at(-1)?.value) : 'text-highlighted'">{{ chart.last }}</p>
         <svg v-if="!chart.single" :viewBox="`0 0 ${W} ${H}`" class="mt-1 h-28 w-full" preserveAspectRatio="none" role="img" :aria-label="t(`analytics.trend.${chart.key}`)">
           <path v-for="line in [...chart.series].reverse()" :key="line.label" :d="chart.path(line)" fill="none" :style="{ stroke: colorOf(line.label) }" :stroke-width="line.label === 'all' ? 2.5 : 1.25" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
           <g v-if="chart.series[0]">

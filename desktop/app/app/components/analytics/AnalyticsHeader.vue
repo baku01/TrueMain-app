@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { winRateTone } from '#common/utils/rate-tone'
 import { formatCount } from '#shared/utils/counts'
 import { formatFixed } from '#shared/utils/number-locale'
 import type { ChampionAnalytics } from '~/utils/sources/analytics'
@@ -55,7 +56,7 @@ const DAMAGE = [
     <div class="grid grid-cols-2 gap-3 @2xl:grid-cols-5">
       <div v-for="tile in tiles" :key="tile.key" class="surface rounded-2xl px-4 py-3">
         <p class="stat-label">{{ t(`analytics.header.${tile.key}`) }}</p>
-        <p class="mt-1 text-xl font-semibold tabular-nums text-highlighted">{{ tile.value }}</p>
+        <p class="mt-1 text-xl font-semibold tabular-nums" :class="tile.key === 'winRate' ? winRateTone(header.winRate) : 'text-highlighted'">{{ tile.value }}</p>
         <p v-if="tile.delta" class="text-mini tabular-nums" :class="tone(tile.delta.value)">{{ tile.delta.text }}</p>
       </div>
     </div>

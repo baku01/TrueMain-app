@@ -32,7 +32,7 @@ const portrait = (participantId: number) => ({ ...props.champion(participantId),
 <template>
   <div
     role="tooltip"
-    class="pointer-events-none absolute z-30 w-max min-w-40 rounded-md bg-ink-950/95 px-2 py-1.5 text-xs shadow-lg ring-1 ring-default backdrop-blur"
+    class="tm-event-tip pointer-events-none absolute z-30 w-max min-w-40 rounded-md bg-ink-950/95 px-2 py-1.5 text-xs shadow-lg ring-1 ring-default backdrop-blur"
     :class="ours ? 'bottom-full mb-1.5' : 'top-full mt-1.5'"
     :style="{ left: `${x}%`, transform: shift }"
   >

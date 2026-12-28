@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NAV_FOOT, NAV_GROUPS, navMatches } from '~/utils/nav'
+import { NAV_FOOT, NAV_GROUPS, navMatches, railDestination } from '~/utils/nav'
 import type { NavEntry } from '~/utils/nav'
 
 /**
@@ -44,6 +44,8 @@ const listQuery = computed(() => {
   return qs ? `?${qs}` : ''
 })
 
+const sectionPath = computed(() => railDestination(route.path))
+
 function toTab(entry: NavEntry): Tab {
   const base = { label: t(entry.label), icon: entry.icon }
   switch (entry.to) {
@@ -52,8 +54,8 @@ function toTab(entry: NavEntry): Tab {
     // champion select (Swiftplay) picks in its lobby, so there it is the lobby builds.
     case '/draft':
       return screen.value === 'lobby'
-        ? { ...base, to: '/lobby', active: navMatches(route.path, '/lobby'), lit: live.value }
-        : { ...base, to: '/draft', active: navMatches(route.path, '/draft'), lit: screen.value === 'draft' ? live.value : undefined }
+        ? { ...base, to: '/lobby', active: navMatches(sectionPath.value, '/draft'), lit: live.value }
+        : { ...base, to: '/draft', active: navMatches(sectionPath.value, '/draft'), lit: screen.value === 'draft' ? live.value : undefined }
     // Lit while a game runs, wherever the player is.
     case '/game':
       return { ...base, to: '/game', active: navMatches(route.path, '/game'), lit: screen.value === 'in-game' ? live.value : undefined }
@@ -61,7 +63,7 @@ function toTab(entry: NavEntry): Tab {
     case '/overlay':
       return { ...base, to: '/overlay', active: route.path === '/overlay' }
     default:
-      return { ...base, to: LIST_PAGES.has(entry.to) ? `${entry.to}${listQuery.value}` : entry.to, active: navMatches(route.path, entry.to) }
+      return { ...base, to: LIST_PAGES.has(entry.to) ? `${entry.to}${listQuery.value}` : entry.to, active: navMatches(sectionPath.value, entry.to) }
   }
 }
 

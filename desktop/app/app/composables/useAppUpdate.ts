@@ -1,5 +1,6 @@
 import type { Update } from '@tauri-apps/plugin-updater'
 import type { Screen } from '~/types/lcu'
+import { formatFixed } from '#shared/utils/number-locale'
 import { tr } from '#common/utils/i18n'
 
 /**
@@ -38,7 +39,7 @@ import { tr } from '#common/utils/i18n'
 
 const POLL_INTERVAL_MS = 15 * 60 * 1000
 /** Bytes as the progress line writes them: `12.3`. */
-const megabytes = (bytes: number) => (bytes / 1024 / 1024).toFixed(1)
+export const megabytes = (bytes: number) => formatFixed(bytes / 1024 / 1024, 1)
 // How long the launch check waits for the shell's first state before treating the phase as unknown.
 const STATE_WAIT_MS = 10 * 1000
 const BUSY_SCREENS: Screen[] = ['draft', 'in-game']

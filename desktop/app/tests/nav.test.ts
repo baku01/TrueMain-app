@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { translate } from '#common/utils/i18n'
-import { NAV_FOOT, NAV_GROUPS, navMatches, navSection } from '~/utils/nav'
+import { NAV_FOOT, NAV_GROUPS, navMatches, navSection, railDestination } from '~/utils/nav'
 
 /**
  * The side rail's tree (`utils/nav.ts`) and the native menu's Go menu
@@ -44,10 +44,20 @@ describe('the rail', () => {
     expect(navSection('/champions/266')).toBe('nav.group.champions')
     expect(navSection('/lobby')).toBe('nav.group.live')
     expect(navSection('/analytics')).toBe('nav.group.champions')
-    expect(navSection('/nerd-stats')).toBe('nav.group.you')
+    expect(navSection('/unknown')).toBeNull()
     expect(navSection('/')).toBe('nav.group.you')
     expect(navSection('/settings')).toBeNull()
     expect(navSection('/player/abc')).toBeNull()
+  })
+
+  it('marks just the owning entry on an indirect page', () => {
+    const selected = (path: string) => railRoutes.filter(route => navMatches(railDestination(path), route))
+    for (const path of ['/analytics', '/classes', '/matchup', '/probuild', '/stats', '/champions/103']) {
+      expect(selected(path), path).toEqual(['/champions'])
+    }
+    expect(selected('/unknown')).toEqual([])
+    expect(selected('/lobby')).toEqual(['/draft'])
+    expect(selected('/analytics-extra')).toEqual([])
   })
 
   it('matches the dashboard only on itself', () => {

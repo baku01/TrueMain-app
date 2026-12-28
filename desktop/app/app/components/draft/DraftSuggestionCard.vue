@@ -65,12 +65,6 @@ const rowRate = computed(() => props.projected ?? props.entry?.winRate ?? null)
 const texts = computed(() => props.reasons.map(reason => describeReason(reason, nameOf, props.position)))
 const lead = computed(() => texts.value[0] ?? null)
 
-const tone = computed(() => {
-  if (!lead.value) return winRateTone(props.entry?.winRate ?? null)
-  if (props.thin) return 'text-dimmed'
-  return { good: 'text-data-good', bad: 'text-data-bad', neutral: 'text-highlighted' }[lead.value.tone]
-})
-
 /** Every reason, one per line — the hover says what the line under the name only starts. */
 const why = computed(() => {
   const note = props.note?.text ?? null
@@ -212,8 +206,8 @@ const risk = computed(() => {
           </div>
         </template>
       </UTooltip>
-      <span v-else-if="lead" class="block rounded-md bg-ink-950/70 px-1.5 py-1 font-display text-xs font-bold tabular-nums ring-1 ring-white/10 backdrop-blur" :class="tone">{{ lead.headline }}<span class="text-3xs"> {{ lead.unit }}</span></span>
-      <span v-else-if="entry" class="block rounded-md bg-ink-950/70 px-1.5 py-1 font-display text-xs font-bold tabular-nums ring-1 ring-white/10 backdrop-blur" :class="tone">{{ formatPercentage(entry.winRate) }}</span>
+      <span v-else-if="lead" class="block rounded-md bg-[#080c14]/85 px-1.5 py-1 font-display text-xs font-bold tabular-nums text-white ring-1 ring-white/10 backdrop-blur">{{ lead.headline }}<span class="text-3xs"> {{ lead.unit }}</span></span>
+      <span v-else-if="entry" class="block rounded-md bg-[#080c14]/85 px-1.5 py-1 font-display text-xs font-bold tabular-nums text-white ring-1 ring-white/10 backdrop-blur">{{ formatPercentage(entry.winRate) }}</span>
     </div>
     <div v-if="$slots.action" class="absolute left-2 top-2 z-10">
       <slot name="action" />

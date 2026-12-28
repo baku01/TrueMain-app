@@ -134,7 +134,7 @@ watch(sections, (list) => {
           :style="{ background: `linear-gradient(135deg, color-mix(in srgb, ${selectedSection?.color ?? SHARD_COLOR} 22%, transparent), transparent 70%)` }"
         >
           <SkeletonImage :src="selected.iconUrl" transparent :alt="selected.name" :width="64" :height="64" class="size-16 shrink-0 rounded-full" />
-          <div class="min-w-0" :style="{ '--tree': selectedSection?.color ?? SHARD_COLOR }">
+          <div class="min-w-0">
             <h2 class="text-xl font-semibold leading-tight tracking-tight text-highlighted">{{ selected.name }}</h2>
             <p v-if="selectedSection" class="tree-title mt-1 text-xs font-semibold uppercase tracking-wider">{{ selectedSection.name }}</p>
           </div>
@@ -150,9 +150,6 @@ watch(sections, (list) => {
 
 <style scoped>
 .tree-title {
-  color: var(--tree);
-}
-:root:not(.dark) .tree-title {
-  color: color-mix(in oklch, var(--tree) 62%, black);
+  color: var(--tm-rune-title);
 }
 </style>

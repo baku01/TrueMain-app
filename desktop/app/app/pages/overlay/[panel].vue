@@ -110,7 +110,7 @@ useHead({
 </script>
 
 <template>
-  <div v-if="plates" class="origin-top-left" :style="{ transform: `scale(${scale})`, height: `${100 / scale}vh` }">
+  <div v-if="plates" class="overlay-window origin-top-left" :style="{ transform: `scale(${scale})`, height: `${100 / scale}vh` }">
     <div ref="content" class="relative h-full" :style="{ width: `${PANEL_WIDTHS[panel]}px` }">
       <OverlayLaneGold v-if="playing || preview" :game="playing ?? sample" />
       <!-- In the preview, marked but not draggable: it goes where the scoreboard is. -->
@@ -120,7 +120,7 @@ useHead({
       </span>
     </div>
   </div>
-  <div v-else class="origin-top-left" :style="{ transform: `scale(${scale})` }">
+  <div v-else class="overlay-window origin-top-left" :style="{ transform: `scale(${scale})` }">
     <div ref="content" class="relative isolate text-default" :class="!clear && 'px-3 py-2.5'" :style="{ width: `${PANEL_WIDTHS[panel]}px` }">
       <!-- The pane's material, under the content and exactly the window's size: the content box is the window. -->
       <span v-if="!clear" class="overlay-pane pointer-events-none absolute inset-0 -z-10" aria-hidden="true" />

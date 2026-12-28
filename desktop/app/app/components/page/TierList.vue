@@ -159,7 +159,7 @@ await tierListFetch
               <li v-for="entry in group.entries" :key="`${entry.championId}-${entry.position}`">
                 <NuxtLink
                   :to="championDestination(entry)"
-                  class="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-accented/60"
+                  class="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:ring-1 hover:ring-inset hover:ring-accented"
                   :title="`${entry.name} · ${t('champion.pickRate')} ${formatPercentage(entry.pickRate, 1)}`"
                 >
                   <span class="relative shrink-0">
@@ -192,7 +192,13 @@ await tierListFetch
   background: linear-gradient(180deg, color-mix(in oklch, var(--metal) 26%, var(--tm-pane)), color-mix(in oklch, var(--metal) 8%, var(--tm-pane)));
 }
 .tier-body {
-  background: linear-gradient(90deg, color-mix(in oklch, var(--metal) 7%, var(--tm-pane)), var(--tm-pane) 40%);
+  /* End the wash under the first portrait. The rates read on the pane even on hover. */
+  background: linear-gradient(90deg, color-mix(in oklch, var(--metal) 7%, var(--tm-pane)), var(--tm-pane) 3rem);
+  --color-data-good: var(--tm-rate-good);
+  --color-data-good-dim: var(--tm-rate-good-dim);
+  --color-data-mid: var(--tm-rate-mid);
+  --color-data-bad-dim: var(--tm-rate-bad-dim);
+  --color-data-bad: var(--tm-rate-bad);
 }
 .tier-portrait {
   box-shadow: 0 0 0 1.5px color-mix(in oklch, var(--metal) 70%, transparent);

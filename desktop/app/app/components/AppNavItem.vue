@@ -7,12 +7,12 @@ defineProps<{
 </script>
 
 <template>
+  <!-- NuxtLink sets aria-current on the exact page. A parent section only gets the rail marker. -->
   <UTooltip :text="tab.label" :disabled="!compact" :content="{ side: 'right' }">
     <NuxtLink
       :to="tab.to"
       class="rail-item"
       :data-active="tab.active || undefined"
-      :aria-current="tab.active ? 'page' : undefined"
       :aria-label="tab.lit ? `${tab.label} · ${tab.lit.label}` : compact ? tab.label : undefined"
     >
       <span class="relative flex shrink-0">

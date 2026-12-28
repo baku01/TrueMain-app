@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { winRateTone } from '#common/utils/rate-tone'
 import type { Measure } from '~/utils/sources/model'
 import { formatPercentage } from '#shared/utils/ddragon'
 
@@ -23,8 +24,8 @@ const height = (value: number) => `${Math.max(6, ((value - range.value.min) / (r
   <div>
     <div class="flex h-36 items-end gap-2">
       <div v-for="(band, index) in bands" :key="index" class="flex h-full flex-1 flex-col justify-end text-center">
-        <span class="mb-1 text-mini font-semibold tabular-nums" :class="band.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ formatPercentage(band.winRate, 1) }}</span>
-        <div class="rounded-t-md" :class="band.winRate >= 0.5 ? 'bg-primary/60' : 'bg-error/50'" :style="{ height: height(band.winRate) }" />
+        <span class="mb-1 text-mini font-semibold tabular-nums" :class="winRateTone(band.winRate)">{{ formatPercentage(band.winRate, 1) }}</span>
+        <div class="rounded-t-md bg-current/60" :class="winRateTone(band.winRate)" :style="{ height: height(band.winRate) }" />
         <span v-if="timed" class="mt-1 text-mini font-medium tabular-nums text-muted">{{ minutes(band) }}</span>
         <span v-if="band.pickRate" class="text-2xs tabular-nums text-dimmed" :title="t('analytics.gameLength.share')">{{ formatPercentage(band.pickRate, 1) }}</span>
       </div>
