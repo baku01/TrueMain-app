@@ -422,6 +422,7 @@ remain here as historical context for the original project.
 
 ## Desktop companion — [`decisions/desktop.md`](decisions/desktop.md)
 
+- The damage calculator uses our own engine, shows the unknown as "not calculated", stays outside the match (no overlay, live read or kill signal, per Riot's policy) and copies nothing from itemize.lol (2026-12-28) — #27
 - Retire the standalone Stats for nerds page and keep Dashboard Insights, including chart details and tooltips (2026-12-28) — #26
 - Overlay colours are independent of the main theme and both win probabilities stay fully opaque (2026-12-28) — #26
 - Small tier-list win rates retain the #1096 bands and at least 4.5∶1 contrast, including on hover (2026-12-28) — #26

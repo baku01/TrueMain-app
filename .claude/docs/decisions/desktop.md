@@ -2,6 +2,8 @@
 
 Part of the [decision log](../decisions.md). Format: **Decision** — why — `source`.
 
+**The damage calculator runs on TrueMain's own engine, outside the match only.** Champion rules are checked against the patch's game files (item, rune and spell rules cite the League wiki), and what the engine does not know is "not calculated", never a guess: a wrong number shown as certain is the worst outcome. No overlay, no live read and no kill signal, because [Riot's policy](https://developer.riotgames.com/docs/lol) lists this among unapproved uses: "Products may not provide any game-session-specific information that would be previously unknown to the player." Nothing from itemize.lol is copied: no code, data, text or art. (2026-12-28) — #27.
+
 **Retire the standalone Stats for nerds page and keep Dashboard Insights.** Players can review coaching, duration, streaks and play times in one place on their own profile. Keep chart tooltips and expandable details. (2026-12-28) — #26.
 
 **Overlay panels use their own foreground colours for dark surfaces.** Both win probabilities stay fully opaque for readability across main-window themes. Font weight marks the leading side. (2026-12-28) — #26.

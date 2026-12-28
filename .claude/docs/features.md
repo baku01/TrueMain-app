@@ -313,6 +313,22 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   subclasses as panels side by side; class tabs (counting the whole roster) stay pinned at the top while scrolling,
   and a filter beside the title narrows by name. A champion in two subclasses shows in both, its tooltip naming the
   other; a click opens its page.
+- **Damage calculator** (`/damage`, "Calculadora de dano" under Champions; `pages/damage.vue`,
+  `components/damage-calc/`, engine in `utils/damage/`, #27) — an estimate for Summoner's Rift from a scenario the
+  player builds by hand, outside the match. It reads static patch files only (Data Dragon, Community Dragon).
+  - **Does:** attacker champion, level, ability ranks, items, runes, summoner spells, starting state and mana; up to
+    six targets (dummy, three editable profiles, or a champion with its build); a combo of up to 32 steps, reordered
+    by drag or keyboard; damage by type and health lost per ability, attack and combo; basic-attack-only DPS and time
+    to kill over a set window; A against B; build search over up to ten candidate items; 25 local scenarios, a
+    `truemain://damage/v1#` link pasted into the tab, and JSON file export and import.
+  - **Refuses** ("not calculated", with the reason): any patch but 16.24; champions without rules (56 have them, and
+    some of their buttons are still refused); items with an unreviewed effect, and Imperial Mandate on the attacker;
+    some runes, among them Conqueror, Lethal Tempo, Hail of Blades and First Strike on the attacker and Bone Plating
+    and Unflinching on the target; hit timings it cannot order; a result that depends on how long control lasts on a
+    target with tenacity; health lost and time to kill when average critical strikes make them random.
+  - **Partial:** a line that covers only an ability's impact says so.
+  - **Not modelled:** movement, ability cooldowns and resource use (too little mana is only a warning).
+  - **Not present:** overlay, live match read, kill signal, opening a scenario link from outside the app.
 - **Confronto · Jev** (`/jev`, `pages/jev.vue`, key in `/settings` → `SettingsJev.vue`, kept by the shell in
   `src-tauri/src/jev.rs`, file mode 0600, never returned to the webview) — the matchup board with a build ranked by
   TypeSafe's Jev (`POST api.typesafe.ai/v1/systemone`, pinned to `jev-1.14.0`, the version its constants were measured on — `desktop/tools/jev-calibrate.mjs` re-measures them) and statistics. Jev only reads texts, never

@@ -195,6 +195,7 @@ importação; os conjuntos que você criou não são tocados, e o TrueMain confe
   itens, filtro de amostras mínimas e selo de *Baixa amostra*), counters, sinergias, rotas da selva e habilidades;
   tier list, **Confronto · Jev**, **Guias** (MOBAFire, isolado), **Itens e runas**, **Notas da atualização** e
   **Meus kits** (suas próprias builds, usadas no draft e no overlay).
+- **Calculadora de dano:** simulação manual, fora da partida. A cobertura de campeões, itens e runas é parcial.
 
 ### Temas e idioma
 
