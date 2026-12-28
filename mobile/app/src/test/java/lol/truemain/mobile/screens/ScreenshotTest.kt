@@ -133,7 +133,7 @@ class ScreenshotTest {
     @Test
     fun connect() {
         show()
-        settle()
+        awaitFrames("scan button") { hasText(app.getString(R.string.connect_scan)).exists() }
         capture("01-connect")
     }
 
@@ -141,7 +141,7 @@ class ScreenshotTest {
     fun home() {
         connected("None")
         show()
-        settle { hasText("Faker#KR1").exists() && hasText("Victory").exists() }
+        settle(hasText("Faker#KR1"), hasText("Victory"))
         capture("02-home")
     }
 
@@ -150,7 +150,7 @@ class ScreenshotTest {
     fun homeLatte() {
         connected("None", Session.THEME to Fixtures.latte)
         show()
-        settle { hasText("Faker#KR1").exists() && hasText("Victory").exists() }
+        settle(hasText("Faker#KR1"), hasText("Victory"))
         capture("02b-home-latte")
     }
 
@@ -159,7 +159,7 @@ class ScreenshotTest {
     fun draftMocha() {
         connected("ChampSelect", Session.THEME to Fixtures.mocha, *draft(locked = false))
         show()
-        settle { hasText("Lock in Ahri").exists() }
+        settle(hasText("Lock in Ahri"))
         capture("07b-draft-pick-mocha")
     }
 
@@ -169,7 +169,7 @@ class ScreenshotTest {
         show()
         settle()
         compose.onNode(hasText("Play")).performClick()
-        settle { hasText("Ranked Solo/Duo").exists() }
+        awaitFrames("Ranked Solo/Duo queue") { hasText("Ranked Solo/Duo").exists() }
         capture("03-play-queues")
     }
 
@@ -177,7 +177,7 @@ class ScreenshotTest {
     fun playLobby() {
         connected("Matchmaking", Session.LOBBY to Fixtures.lobby, Session.SEARCH to Fixtures.searching)
         show()
-        settle { hasText("Ranked Flex").exists() }
+        settle(hasText("Ranked Flex"))
         capture("04-play-lobby")
         scrollTo(hasText("Leave the queue"))
         capture("05-play-lobby-queue")
@@ -201,7 +201,7 @@ class ScreenshotTest {
         recordReadyCheck("06c-ready-check-360dp")
         compose.onNode(hasText("Accept")).performClick()
         val error = hasText(app.getString(R.string.error_generic))
-        settle { error.exists() }
+        awaitFrames("ready check error after failed accept") { error.exists() }
         captureScreen("06d-ready-check-360dp-error")
         compose.onNode(error).assertIsDisplayed()
         assertReadyActions()
@@ -214,10 +214,10 @@ class ScreenshotTest {
         answers["/lol-match-history/v1/games/${detail.long("gameId")}"] = detail
         show()
         val victory = hasText("Victory") and hasClickAction()
-        settle { victory.exists() }
+        settle(victory)
         compose.onAllNodes(victory).onFirst().performClick()
         val close = hasContentDescription(app.getString(R.string.history_close))
-        settle { close.exists() }
+        settle(close)
         compose.onNode(close).assertIsDisplayed()
 
         showReadyCheck()
@@ -228,7 +228,8 @@ class ScreenshotTest {
         answers[Session.GAMEFLOW_PHASE] = Fixtures.phase("Matchmaking")
         answers.remove(Session.READY_CHECK)
         runBlocking { graph.session.refresh(Session.GAMEFLOW_PHASE) }
-        settle { !hasText("Accept").exists() && close.exists() }
+        awaitFrames("ready check dismissed") { !hasText("Accept").exists() }
+        settle(close)
         compose.onNode(hasText("Accept")).assertDoesNotExist()
         compose.onNode(close).assertIsDisplayed()
         captureScreen("06f-history-restored")
@@ -256,7 +257,7 @@ class ScreenshotTest {
             graph.session.refresh(Session.GAMEFLOW_PHASE)
             graph.session.refresh(Session.READY_CHECK)
         }
-        settle { hasText("Accept").exists() }
+        awaitFrames("ready check Accept button") { hasText("Accept").exists() }
     }
 
     private fun assertReadyActions() {
@@ -271,7 +272,7 @@ class ScreenshotTest {
     fun draftPick() {
         connected("ChampSelect", *draft(locked = false))
         show()
-        settle { hasText("Lock in Ahri").exists() }
+        settle(hasText("Lock in Ahri"))
         capture("07-draft-pick")
         scrollTo(hasText("Your team", ignoreCase = true))
         capture("08-draft-pick-teams")
@@ -284,17 +285,18 @@ class ScreenshotTest {
         connected("ChampSelect", *draft(locked = true))
         answers["/lol-champ-select/v1/skin-carousel-skins"] = Fixtures.skinCarousel
         show()
-        settle(timeout = 60_000) { hasText("Apply these runes").exists() }
+        settle(hasText("Apply these runes"), timeout = 60_000)
         capture("09-draft-locked")
         scrollTo(hasText("Choose a skin"))
         compose.onNode(hasText("Choose a skin")).performClick()
-        settle { hasText("K/DA Ahri").exists() }
+        settle(hasText("K/DA Ahri"))
         captureScreen("10-draft-skins")
         compose.onNode(hasText("K/DA Ahri") and hasClickAction()).assertExists()
         answers[Session.CHAMP_SELECT] = Fixtures.champSelect(locked = true, skin = 103085)
         runBlocking { graph.session.refresh(Session.CHAMP_SELECT) }
-        settle()
-        compose.onNode(hasText("Ruby") and hasClickAction()).assertIsSelected()
+        val ruby = hasText("Ruby") and hasClickAction()
+        awaitFrames("Ruby chroma selected") { (ruby and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).exists() }
+        compose.onNode(ruby).assertIsSelected()
         val locked = hasStateDescription(app.getString(R.string.draft_skin_locked))
         compose.onNode(hasText("Obsidian") and hasClickAction() and locked).assertIsNotSelected()
     }
@@ -313,12 +315,13 @@ class ScreenshotTest {
         compose.setContent {
             TrueMainTheme { BenchPanel(draft, catalogue.value, rememberDraftActions(snackbar)) }
         }
-        settle { (hasText(fallback) and hasClickAction()).exists() }
+        awaitFrames("clickable $fallback on bench") { (hasText(fallback) and hasClickAction()).exists() }
         compose.onNode(hasText(fallback) and hasClickAction()).assertIsDisplayed()
         val loaded = checkNotNull(graph.staticData.data.value)
         check(loaded.championName(103) == "Ahri") { "Missing Ahri in the loaded catalogue" }
         compose.runOnIdle { catalogue.value = loaded }
-        settle { (hasText("Ahri") and hasClickAction()).exists() && !hasText(fallback).exists() }
+        awaitFrames("clickable Ahri on bench") { (hasText("Ahri") and hasClickAction()).exists() }
+        awaitFrames("$fallback removed from bench") { !hasText(fallback).exists() }
         compose.onNode(hasText("Ahri") and hasClickAction()).assertIsDisplayed()
         compose.onNode(hasText(fallback)).assertDoesNotExist()
     }
@@ -334,7 +337,7 @@ class ScreenshotTest {
             Session.RUNE_PAGES to pages,
         )
         show()
-        settle { hasText("Pages").exists() }
+        settle(hasText("Pages"))
         for (action in listOf("Accept", "Decline")) {
             compose.onNode(hasContentDescription("$action, Trade champions, Oner (Lee Sin)") and hasClickAction()).assertExists()
         }
@@ -343,7 +346,8 @@ class ScreenshotTest {
         compose.onNode(hasText("Pages")).performClick()
         val first = hasContentDescription("Default, Domination, Electrocute", substring = true) and hasClickAction()
         val second = hasContentDescription("Default, Sorcery, Arcane Comet", substring = true) and hasClickAction()
-        settle { first.exists() && second.exists() }
+        awaitFrames("Domination page") { first.exists() }
+        awaitFrames("Sorcery page") { second.exists() }
         compose.onNode(first).assertIsSelected()
         compose.onNode(second).assertIsNotSelected()
     }
@@ -358,7 +362,7 @@ class ScreenshotTest {
         val f = compose.onNode(keyF)
         d.assertIsSelected()
         f.assertIsNotSelected().performClick()
-        settle { (keyF and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).exists() }
+        awaitFrames("F selected") { (keyF and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).exists() }
         f.assertIsSelected()
         d.assertIsNotSelected()
     }
@@ -372,21 +376,23 @@ class ScreenshotTest {
         val range = sheet.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
         assertTrue(range.maxValue() > 0f)
         sheet.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, range.maxValue()) }
-        settle()
+        awaitFrames("bottom of spell list") { range.value() == range.maxValue() }
         val last = spellsFor(checkNotNull(graph.staticData.data.value), "CLASSIC").last()
         compose.onNode(hasText(last.name) and hasClickAction()).assertIsDisplayed()
         captureScreen("10c-spells-last")
 
         val bottom = range.value()
         sheet.performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.4f, durationMillis = 450L) }
-        settle()
+        awaitFrames("spell list scrolled back from the bottom") { range.value() < bottom }
+        // Let the swipe finish before checking that it did not dismiss the sheet.
+        compose.mainClock.advanceTimeBy(500)
         sheet.assertIsDisplayed()
         assertTrue(range.value() < bottom)
         sheet.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -range.maxValue()) }
-        settle()
+        awaitFrames("top of spell list") { range.value() == 0f }
         compose.onNode(key).assertIsDisplayed()
         sheet.performTouchInput { swipeDown(durationMillis = 150L) }
-        settle { !key.exists() }
+        awaitFrames("spell sheet dismissed") { !key.exists() }
         compose.onNode(key).assertDoesNotExist()
     }
 
@@ -394,17 +400,17 @@ class ScreenshotTest {
         connected("ChampSelect", *draft(locked = true))
         show()
         val change = hasText("Change spells")
-        settle { change.exists() }
+        settle(change)
         scrollTo(change)
         compose.onNode(change).performClick()
-        settle { hasText("Flash").exists() }
+        settle(hasText("Flash"))
     }
 
     @Test
     fun game() {
         connected("InProgress", Session.GAME to Fixtures.game)
         show()
-        settle { hasText("Faker").exists() }
+        settle(hasText("Faker"))
         capture("11-game")
         scrollTo(hasText("Lehends"))
         capture("12-game-red-side")
@@ -417,7 +423,7 @@ class ScreenshotTest {
         show()
         settle()
         compose.onNode(hasText("Builds")).performClick()
-        settle(timeout = 60_000) { hasText("Patch", substring = true).exists() }
+        settle(hasText("Patch", substring = true), timeout = 60_000)
         capture("13b-builds-320dp-font-1.3")
         assertTabLabelsFit()
         val row = hasClickAction() and hasText("Win") and hasText("Pick") and hasText("Ban")
@@ -439,13 +445,14 @@ class ScreenshotTest {
         show()
         settle()
         compose.onNode(hasText("Builds")).performClick()
-        settle(timeout = 60_000) { hasText("Patch", substring = true).exists() }
+        settle(hasText("Patch", substring = true), timeout = 60_000)
         capture("13-builds-tier-list")
         compose.onNode(hasSetTextAction()).performTextInput("Ahri")
-        settle { hasText("Ahri").exists() }
         // The tier row, not the search field that also reads "Ahri".
-        compose.onAllNodes(hasText("games", substring = true) and hasClickAction()).onFirst().performClick()
-        settle(timeout = 60_000) { hasText("Games analysed").exists() }
+        val ahri = hasText("Ahri") and hasText("games", substring = true) and hasClickAction()
+        awaitFrames("filtered Ahri tier row") { ahri.exists() }
+        compose.onAllNodes(ahri).onFirst().performClick()
+        settle(hasText("Games analysed"), timeout = 60_000)
         capture("14-builds-champion")
         scrollTo(hasText("Core build", ignoreCase = true))
         capture("15-builds-champion-items")
@@ -469,8 +476,9 @@ class ScreenshotTest {
         state.forEach { (uri, body) -> answers[uri] = body }
         graph.link.showState(pc)
         runBlocking { Session.FOLLOWED.forEach { graph.session.refresh(it) } }
-        val deadline = System.currentTimeMillis() + 10_000
-        while (graph.session.phase.value != phase && phase != "None" && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        // The fake GET has already returned, and there is no composition yet.
+        val actual = graph.session.phase.value
+        assertTrue("Expected fixture phase $phase, got $actual", actual == phase)
     }
 
     /**
@@ -502,25 +510,38 @@ class ScreenshotTest {
     private fun SemanticsMatcher.exists(): Boolean =
         compose.onAllNodes(this).fetchSemanticsNodes().isNotEmpty()
 
-    /**
-     * Runs frames until [ready] holds and no image has been loading for a
-     * while: the clock is driven by hand, since the screens' timers never let
-     * Compose idle on its own.
-     */
-    private fun settle(timeout: Long = 30_000, ready: () -> Boolean = { true }) {
-        val deadline = System.currentTimeMillis() + timeout
+    // Local transitions need only the manually driven Compose clock.
+    private fun awaitFrames(condition: String, ready: () -> Boolean) {
+        val limit = 120
+        var stable = 0
+        repeat(limit) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            stable = if (ready()) stable + 1 else 0
+            if (stable == 2) return
+        }
+        throw AssertionError("Still waiting for $condition after $limit Compose frames (stable=$stable/2)")
+    }
+
+    // Real network requests and Coil need wall time as well as Compose frames.
+    private fun settle(vararg expected: SemanticsMatcher, timeout: Long = 30_000) {
+        val deadline = System.nanoTime() + timeout * 1_000_000L
         var quiet = 0
-        while (System.currentTimeMillis() < deadline) {
+        while (System.nanoTime() < deadline) {
             compose.mainClock.advanceTimeBy(100)
             compose.waitForIdle()
             Thread.sleep(30)
-            if (images.loading.get() == 0 && ready()) {
+            if (images.loading.get() == 0 && expected.all { it.exists() }) {
                 if (++quiet >= 20) return
             } else {
                 quiet = 0
             }
         }
-        println("settle: timed out (ready=${ready()}, images loading=${images.loading.get()}, failed=${images.failed})")
+        val missing = expected.filterNot { it.exists() }.map { it.description }
+        throw AssertionError(
+            "After $timeout ms: missing=$missing, images loading=${images.loading.get()}, " +
+                "stable checks=$quiet/20, failed images=${images.failed}",
+        )
     }
 
     private fun file(name: String): String =
