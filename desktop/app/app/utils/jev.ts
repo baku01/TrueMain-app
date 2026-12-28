@@ -143,8 +143,8 @@ export const jevModel = () => (provider.value === 'local' ? LOCAL_MODEL : JEV_MO
 /** A text that says what an ask costs, in its local model's version (`<key>Local`: free, read on this computer) when that one answers. */
 export const jevText = <K extends string>(key: K): K | `${K}Local` => (provider.value === 'local' ? `${key}Local` as const : key)
 
-/** The local reader processes one batch at a time. Queue time counts towards its deadline. */
-export const LOCAL_BATCH = 24
+/** One pass of the local model: it takes 4096 tokens and no row passes 1024 (`gliclass.rs`), so four questions always fit in one. */
+export const LOCAL_BATCH = 4
 export const LOCAL_TIMEOUT_MS = 120_000
 
 /** Whether a call can go out, the provider noted for `jevModel`. */

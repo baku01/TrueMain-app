@@ -2,6 +2,8 @@
 
 Part of the [decision log](../decisions.md). Format: **Decision** — why — `source`.
 
+**The damage calculator runs on TrueMain's own engine, outside the match only.** Champion rules are checked against the patch's game files (item, rune and spell rules cite the League wiki), and what the engine does not know is "not calculated", never a guess: a wrong number shown as certain is the worst outcome. No overlay, no live read and no kill signal, because [Riot's policy](https://developer.riotgames.com/docs/lol) lists this among unapproved uses: "Products may not provide any game-session-specific information that would be previously unknown to the player." Nothing from itemize.lol is copied: no code, data, text or art. (2026-12-28) — #27.
+
 **Retire the standalone Stats for nerds page and keep Dashboard Insights.** Players can review coaching, duration, streaks and play times in one place on their own profile. Keep chart tooltips and expandable details. (2026-12-28) — #26.
 
 **Overlay panels use their own foreground colours for dark surfaces.** Both win probabilities stay fully opaque for readability across main-window themes. Font weight marks the leading side. (2026-12-28) — #26.
@@ -13,6 +15,8 @@ Part of the [decision log](../decisions.md). Format: **Decision** — why — `s
 **Each profile refresh starts a new read generation, even for the same Riot ID.** LP history and profile insights share fresh provider reads within it. Late results and failures cannot overwrite the current profile or evict newer reads. (2026-12-28) — #26.
 
 **Bind local Jev work to the request and provider selected at click time.** Cancel it when the request ends or the provider changes. A Local click must never reach the paid TypeSafe API. (2026-12-28) — #26.
+
+**A long local read waits for the player.** Verdict reads four questions a batch, one pass of the model, and one batch at a time, so each has its own time limit. A read projected past a minute on this computer asks before going on, can be stopped from the button, and shows no partial ranking when stopped: a stopped Ask again keeps the previous ranking, marked as such, only while the draft is the same. The paid API is never offered as the way out: the player chose Local. Without a compatible graphics card a whole pick takes longer than a champion select leaves. (2026-12-28) — #22.
 
 **Share one Teacher download per session.** Only the current session with a waiting request may save the model, so a late download cannot undo removal. (2026-12-28) — #26.
 

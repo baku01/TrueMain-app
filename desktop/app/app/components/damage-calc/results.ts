@@ -1,0 +1,94 @@
+import { getActiveLocale, tr } from '#common/utils/i18n'
+import type { ChampionStaticData } from '#shared/types/static-data'
+import type { ActionKey, DamageLine, DamageSplit, DamageType, FightResult, TargetResult } from '~/utils/damage/types'
+import { reasonText } from './reasons'
+import type { Catalogue } from './scenario'
+
+export const typeColors: Record<DamageType, string> = {
+  physical: 'var(--color-stat-ad)', magic: 'var(--color-stat-ap)', true: 'var(--color-stat-true)',
+}
+const damageTypes = Object.keys(typeColors) as DamageType[]
+
+function number(value: number | null | undefined, digits: number, signDisplay: 'auto' | 'exceptZero' = 'auto') {
+  if (value == null || !Number.isFinite(value)) return '—'
+  return new Intl.NumberFormat(getActiveLocale(), { maximumFractionDigits: digits, signDisplay }).format(value)
+}
+
+// Damage, mana and health are whole numbers. Percentages and DPS keep one decimal.
+export const whole = (value?: number | null) => number(value, 0)
+export const tenth = (value?: number | null) => number(value, 1)
+export const seconds = (value?: number | null) => number(value, 2)
+export const signed = (value: number | null | undefined, digits: number) => number(value, digits, 'exceptZero')
+export const percent = (fraction?: number | null) =>
+  fraction == null || !Number.isFinite(fraction) ? '—' : number(fraction * 100, 1) + '%'
+
+/** Only the types that deal something: a column of zeros says nothing. */
+export function typeParts(split: DamageSplit | null) {
+  return split ? damageTypes.filter(type => Math.round(split[type]) > 0).map(type => ({ type, value: split[type] })) : []
+}
+
+/** What a line cannot say, or says only partly. Empty when its number stands on its own. */
+export function explanation(line: DamageLine, catalogue: Catalogue) {
+  if (line.reason) {
+    const text = reasonText(line.reason, catalogue)
+    return line.state === 'unsupported' ? tr('dc.unsupported') + ' · ' + text : text
+  }
+  if (line.coverage === 'impact') return tr('dc.impactOnly')
+  return line.state === 'estimated' ? '' : tr('dc.' + line.state)
+}
+
+/** Health lost, only where it is not simply the damage. */
+export function lostText(line: DamageLine) {
+  if (line.total == null || line.healthLost == null || Math.round(line.total) === Math.round(line.healthLost)) return ''
+  return tr('dc.healthLost', { value: whole(line.healthLost) })
+}
+
+const allLines = (result: TargetResult) => [...result.lines, result.combo, result.fight]
+
+/** The one reason every line was refused for, when there is one. */
+export function commonReason(result: TargetResult, catalogue: Catalogue) {
+  const code = result.combo.reason
+  return code && allLines(result).every(line => line.reason === code && line.state === 'unsupported')
+    ? reasonText(code, catalogue)
+    : ''
+}
+
+export function resultState(result: TargetResult) {
+  const rows = allLines(result).filter(row => row.state !== 'unlearned')
+  const supported = rows.filter(row => row.state !== 'unsupported')
+  if (!supported.length) return 'unsupported'
+  return supported.length === rows.length && rows.every(row => row.coverage !== 'impact') ? 'estimated' : 'partial'
+}
+
+/** Champion targets carry no health of their own: the combo's percentage gives it back. */
+export function maxHealth({ target, combo }: TargetResult) {
+  return target.health ?? (combo.healthLost && combo.healthLostPercent ? combo.healthLost / combo.healthLostPercent : null)
+}
+
+export function timeToKillText(fight: FightResult, catalogue: Catalogue) {
+  if (fight.timeToKill != null) return seconds(fight.timeToKill) + ' s'
+  if (fight.reason === 'horizon') return tr('dc.survives', { seconds: seconds(fight.duration) })
+  return explanation(fight, catalogue) || tr('dc.noTime')
+}
+
+export interface ActionSource {
+  catalogue: Catalogue
+  statics?: ChampionStaticData | null
+  /** Summoner spell ids, D then F. */
+  spells?: number[]
+}
+
+/** The name and picture a player knows an action by. */
+export function action(key: ActionKey, { catalogue, statics, spells }: ActionSource, itemId?: number) {
+  if (key === 'item') {
+    const item = itemId ? catalogue.items[itemId] : undefined
+    return { short: '', name: item?.name || '#' + itemId, iconUrl: item?.iconUrl ?? '', attack: false }
+  }
+  if (key === 'AA') return { short: '', name: tr('dc.AA'), iconUrl: '', attack: true }
+  if (key === 'D' || key === 'F') {
+    const spell = catalogue.spells[spells?.[key === 'D' ? 0 : 1] ?? 0]
+    return { short: key, name: spell?.name || key, iconUrl: spell?.iconUrl ?? '', attack: false }
+  }
+  const ability = statics?.championSpells[key]
+  return { short: key, name: ability?.name || (key === 'P' ? tr('dc.passive') : key), iconUrl: ability?.iconUrl ?? '', attack: false }
+}

@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest'
+import { createResolveBuild } from '~/utils/damage/build'
+import { runeTenacity } from '~/utils/damage/build/runes'
+import type { ComboStep, DamageBuild } from '~/utils/damage/types'
+import { item, RUNE_TREE } from '../kit-fixtures'
+import { calc, num, setup, spell, stat } from './motor-fixtures'
+
+const tree = {
+  ...RUNE_TREE,
+  styles: [...RUNE_TREE.styles, {
+    styleId: 8400, name: 'Resolve', iconUrl: '', keystones: [8437, 8439, 8465],
+    subRows: [[8401], [8473], [8242, 8453]],
+  }, {
+    styleId: 8300, name: 'Inspiration', iconUrl: '', keystones: [8351, 8360, 8369],
+    subRows: [[8306, 8304, 8321], [8313, 8352, 8345], [8347, 8410, 8316]],
+  }],
+}
+const items = {
+  3111: item(3111, {
+    totalGold: 1250, tags: ['Boots'], description: '<stats>20 Magic Resist<br>45 Move Speed<br>30% Tenacity</stats>',
+  }),
+  3152: item(3152, {
+    totalGold: 2650, description: '<stats>60 Ability Power<br>350 Health<br>10 Ability Haste</stats><active>Supersonic</active>',
+  }),
+  3116: item(3116, {
+    totalGold: 2600, description: '<stats>65 Ability Power<br>400 Health</stats><passive>Rimefrost</passive>',
+  }),
+  6655: item(6655, {
+    totalGold: 2750, description: '<stats>100 Ability Power<br>600 Mana<br>10 Ability Haste</stats><passive>Echo</passive>',
+  }),
+}
+const aa = (delay = 0): ComboStep => ({ key: 'AA', delay })
+const q = (delay = 0): ComboStep => ({ key: 'Q', delay })
+const d: ComboStep = { key: 'D' }
+
+// 16.24 MorganaQ rank 1, 56 base AD + 3.5 per level from the champion bin.
+function morgana(build: Partial<DamageBuild>, combo: ComboStep[], level = 1) {
+  const fixture = setup(25, [spell('MorganaQ', { TotalDamage: calc(num(80), stat(0.9)) }, { RootDuration: 2 })])
+  const { scenario, data, stats } = fixture
+  Object.assign(stats, { attackdamage: 56, attackdamageperlevel: 3.5, hp: 630, hpperlevel: 104 })
+  scenario.attacker = { ...scenario.attacker, level, ranks: { Q: 1, W: 0, E: 0, R: 0 }, ...build }
+  scenario.combo = combo
+  data.resolveBuild = createResolveBuild(data.patch, items, tree, data.champions, 'en')
+  return fixture
+}
+
+// Level-1 base AD from the 16.24 champion bins.
+function solo(championId: number, attackdamage: number, cast: unknown, build: Partial<DamageBuild>, combo: ComboStep[]) {
+  const fixture = setup(championId, [cast])
+  const { scenario, data, stats } = fixture
+  stats.attackdamage = attackdamage
+  scenario.attacker = { ...scenario.attacker, level: 1, ...build }
+  scenario.combo = combo
+  data.resolveBuild = createResolveBuild(data.patch, items, tree, data.champions, 'en')
+  return fixture
+}
+
+describe('rune triggers on a real build resolver', () => {
+  it('rejects a duration-dependent proc until control supports target tenacity', () => {
+    const input = morgana({ runes: [{ id: 8126 }] }, [q(), aa(1.9)])
+    const { scenario, run } = input
+    expect(run().combo.total).toBe(146) // 80 + 56 + 10
+    const target = scenario.targets[0]!
+    target.runes = [{ id: 5013 }]
+    expect(runeTenacity(target.runes)).toBe(0.15)
+    // 2 * .85 = 1.70 s. The real answer at 1.9 s is 136, never 146.
+    expect(run().combo.total).toBeNull()
+    expect(run().combo.reason).toMatch(/tenaci/i)
+    scenario.combo = [q(), aa(1.5)]
+    target.items = [{ id: 3111 }] // 2 * .85 * .70 = 1.19 s
+    expect(run().combo.total).toBeNull()
+    expect(run().combo.reason).toMatch(/tenaci/i)
+  })
+
+  it('uses Exhaust before the first hit and lets its slow expire', () => {
+    const { scenario, run } = morgana({ runes: [{ id: 8126 }], spells: [3] }, [d, q(0.5)])
+    expect(run().combo.total).toBe(80 + 10)
+    scenario.combo = [d, q(4)]
+    expect(run().combo.total).toBe(80)
+    scenario.combo = [d, q(0.5)]
+    scenario.targets[0]!.runes = [{ id: 5013 }]
+    expect(run().combo.reason).toMatch(/tenaci/i)
+  })
+
+  it('starts a new window at Teleport arrival after an earlier Flash', () => {
+    const build = { runes: [{ id: 8143 }], spells: [4, 12] }
+    const { run } = morgana(build, [d, aa(), { key: 'F', delay: 12 }, aa(0.5)], 18)
+    expect(run().combo.byType).toEqual({ physical: 231, magic: 0, true: 160 })
+  })
+
+  it('does not prime Sudden Impact from a dash during cooldown', () => {
+    const build = { items: [{ id: 3152 }], spells: [4], runes: [{ id: 8143 }] }
+    const rocket = (delay: number): ComboStep => ({ key: 'item', itemId: 3152, delay })
+    const { scenario, run } = morgana(build, [d, aa(), rocket(9), aa(2)], 18)
+    expect(run().combo.total).toBe(2 * 115.5 + 144 + 80)
+    scenario.combo = [d, aa(), rocket(11), aa(1)]
+    const combo = run().combo
+    expect(combo.total).toBe(2 * 115.5 + 144 + 160)
+    expect(combo.events.filter(h => h.source === '8143').map(h => h.time)).toEqual([0, 11])
+  })
+
+  it('consumes a final shield once and never guesses Barrier strength', () => {
+    const build = {
+      spells: [21], runes: [{ id: 8401, active: false }, { id: 8453 }],
+      conditions: { adaptive: 'magic' },
+    }
+    const { scenario, run } = morgana(build, [d, aa()])
+    expect(run().combo.total).toBeNull()
+    // The supplied value already includes Revitalize (100 * 1.05).
+    const barrier: ComboStep = { key: 'D', conditions: { newShield: 105, shieldDuration: 2.5 } }
+    scenario.combo = [barrier, aa(), aa()]
+    expect(run().combo.total).toBeCloseTo(112 + 5 + 0.15 * 105)
+    scenario.combo = [barrier, aa(4.5)]
+    expect(run().combo.total).toBe(56)
+  })
+
+  it('never assumes the size of a champion shield', () => {
+    const build = { runes: [{ id: 8401, active: false }], conditions: { adaptive: 'magic' } }
+    const { scenario, run } = morgana(build, [{ key: 'E' }, aa()], 3)
+    scenario.attacker.ranks = { Q: 1, W: 0, E: 1, R: 0 }
+    expect(run().combo.total).toBeNull()
+    scenario.combo = [{ key: 'E', conditions: { newShield: 100, shieldDuration: 5 } }, aa()]
+    // Attack 56 + 3.5 * 1.475, then 5 + 25 * 2 / 17 + 15% of the shield.
+    expect(run().combo.total).toBeCloseTo(61.1625 + 5 + 50 / 17 + 15)
+  })
+
+  it('refuses Cheap Shot when an echo lands after an untimed root', () => {
+    const { run } = morgana({ items: [{ id: 6655 }], runes: [{ id: 8126 }] }, [q()])
+    expect(run().combo.total).toBeNull()
+    expect(run().combo.reason).toMatch(/Cheap Shot|Golpe Desleal/)
+  })
+
+  it('sees an item slow before calling the next attack free of control', () => {
+    const annieQ = spell('AnnieQ', { TotalDamage: calc(num(80), stat(0.8)) })
+    const build = { items: [{ id: 3116 }], runes: [{ id: 8126, active: false }] }
+    const { scenario, run } = solo(1, 50, annieQ, build, [q(), aa(0.5)])
+    scenario.attacker.ranks = { Q: 1, W: 0, E: 0, R: 0 }
+    expect(run().combo.total).toBeNull()
+    scenario.combo = [q(), { ...aa(0.5), conditions: { impaired: true } }]
+    expect(run().combo.total).toBeCloseTo(80 + 0.8 * 65 + 50 + 10)
+    scenario.combo = [q(), aa(1.5)]
+    expect(run().combo.total).toBeCloseTo(80 + 0.8 * 65 + 50)
+  })
+
+  it('counts Glacial Augment rays for three seconds after a root', () => {
+    const { scenario, run } = morgana({ runes: [{ id: 8351 }, { id: 8126 }] }, [q(), aa(2.5)])
+    expect(run().combo.total).toBeNull()
+    scenario.combo = [q(), aa(5.5)]
+    expect(run().combo.total).toBe(80 + 56)
+  })
+
+  it('asks whether a movement ability moved before Sudden Impact', () => {
+    const ezrealE = spell('EzrealE', { Damage: calc(num(80), stat(0.75)) })
+    const e = (mobility?: boolean): ComboStep => ({ key: 'E', conditions: mobility == null ? {} : { mobility } })
+    const { scenario, run } = solo(81, 60, ezrealE, { runes: [{ id: 8143, active: false }] }, [e(), aa()])
+    scenario.attacker.ranks = { Q: 0, W: 0, E: 1, R: 0 }
+    expect(run().combo.total).toBeNull()
+    scenario.combo = [e(true), aa()]
+    expect(run().combo.total).toBe(80 + 20 + 60)
+    scenario.combo = [e(false), aa()]
+    expect(run().combo.total).toBe(80 + 60)
+  })
+})

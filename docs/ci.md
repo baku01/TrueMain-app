@@ -32,6 +32,26 @@ The separate screenshot job uses Robolectric and Roborazzi with live data and im
 failures do not block the build or publication. The job uploads available PNGs from
 `mobile/screenshots/` even after a partial run. Both artifacts are retained for 14 days.
 
+## Damage patch
+
+`.github/workflows/damage-patch.yml` compares the game files with what a person reviewed for the damage calculator. It
+installs nothing: Node 24 runs `desktop/app/scripts/damage-patch.mjs` directly.
+
+| Trigger | Job |
+| ------- | --- |
+| Push to any branch but `develop`/`master` that touches the fingerprints, the pins, the reviewed file, the script or the workflow | `check` uploads a candidate, then fails if the committed file does not match the patch it names |
+| Manual | `accept` compares a patch, accepts what you name and uploads the resulting file |
+| Every day at 09:17 UTC | `watch` compares the newest published patch and the test server, and keeps one issue per patch |
+
+- **Artifacts.** `damage-reviewed`, 14 days: `reviewed.json` to commit and `report.md` to read. `watch` keeps its own as
+  `damage-report-newest` and `damage-report-pbe`, 90 days, because an issue may hold only part of the report. No job commits.
+- **Permissions.** Read only, except `watch`, which writes issues. It uses the workflow's own token and no secret.
+- **Issues.** `watch` updates an open issue and leaves a closed one closed. It does not add issues to the project board.
+- **After the merge.** GitHub offers manual runs and schedules only for workflows on the default branch, so `accept` and
+  `watch` start working once this file is there. `check` runs on any branch.
+
+How to review a patch is in [damage-patch.md](damage-patch.md).
+
 ## Workflows that were removed
 
 The repository used to carry the original project's full pipeline: CI, CodeQL, SonarQube Cloud, the Claude review, image

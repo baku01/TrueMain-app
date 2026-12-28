@@ -1,0 +1,123 @@
+name: Damage patch
+
+on:
+  push:
+    branches-ignore: [develop, master]
+    paths:
+      - "desktop/app/app/utils/damage/fingerprint.ts"
+      - "desktop/app/app/utils/damage/pins.ts"
+      - "desktop/app/app/utils/damage/reviewed.json"
+      - "desktop/app/scripts/damage-patch*"
+      - ".github/workflows/damage-patch.yml"
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      patch:
+        description: "reviewed, newest, pbe or a folder such as 16.25"
+        default: newest
+      accept:
+        description: "all, or a list such as garen,item:3153,rune:8112"
+        default: ""
+      rules:
+        description: "The general rules were checked in this patch too"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: damage-patch-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Reviewed patch
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Candidate with every difference accepted
+        run: node scripts/damage-patch.mjs --patch reviewed --accept all --out "$RUNNER_TEMP/damage-patch"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: damage-reviewed
+          path: ${{ runner.temp }}/damage-patch
+          retention-days: 14
+      - name: The committed file matches the patch it names
+        run: node scripts/damage-patch.mjs --patch reviewed --strict --out "$RUNNER_TEMP/damage-check"
+
+  accept:
+    name: Accept
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Compare and accept
+        env:
+          PATCH: ${{ inputs.patch }}
+          ACCEPT: ${{ inputs.accept }}
+          RULES: ${{ inputs.rules && '--rules' || '' }}
+        run: node scripts/damage-patch.mjs --patch "$PATCH" --accept "$ACCEPT" $RULES --out "$RUNNER_TEMP/damage-patch"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: damage-reviewed
+          path: ${{ runner.temp }}/damage-patch
+          retention-days: 14
+
+  watch:
+    name: Watch ${{ matrix.patch }}
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        patch: [newest, pbe]
+    defaults:
+      run:
+        working-directory: desktop/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: compare
+        run: node scripts/damage-patch.mjs --patch "${{ matrix.patch }}" --out "$RUNNER_TEMP/damage-patch"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: damage-report-${{ matrix.patch }}
+          path: ${{ runner.temp }}/damage-patch
+          retention-days: 90
+      - name: Keep one issue per patch
+        if: steps.compare.outputs.pending != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: "Damage calculator: review patch ${{ steps.compare.outputs.version }} (${{ matrix.patch }})"
+        run: |
+          gh issue list --state all --limit 500 --json number,title,state > "$RUNNER_TEMP/issues.json"
+          found=$(jq -r --arg title "$TITLE" 'map(select(.title == $title)) | first // empty | "\(.number) \(.state)"' "$RUNNER_TEMP/issues.json")
+          if [ -z "$found" ]; then
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/damage-patch/issue.md"
+          elif [ "${found#* }" = "OPEN" ]; then
+            gh issue edit "${found% *}" --body-file "$RUNNER_TEMP/damage-patch/issue.md"
+          fi

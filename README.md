@@ -53,10 +53,13 @@ Para acompanhar ou controlar o cliente, instale o TrueMain no mesmo computador e
 | **Ao vivo** | Seleção de campeões · Partida · Overlay | Compare sugestões, veja o placar, a próxima compra e a ordem das habilidades. Ajuste os painéis do jogo. |
 | **Você** | Painel · Favoritos · Meus kits | Reveja partidas, campeões e LP, marque favoritos e monte seus kits. Em **Insights**, analise seus horários, sequências e duração das partidas. |
 | **Campeões** | Lista de campeões · Tier list · **Confronto · Jev** | Filtre por rota, elo e patch. Abra um campeão para comparar builds, counters e sinergias ou monte uma composição no Jev. |
+| **Campeões** | Calculadora de dano | Monte atacante, alvos e combo para estimar o dano e comparar duas builds. |
 | **Biblioteca** | Guias · Itens e runas · Notas da atualização | Leia guias do MOBAFire, consulte receitas e árvores de runas e confira as mudanças de cada patch. |
 
 **Configurações** fica no rodapé da barra. Na busca do topo, digite um campeão ou um Riot ID completo (`Nome#TAG`).
 Use **Ctrl+K** no Windows ou **⌘K** no Mac para abrir a busca. No Mac, **⌘1** a **⌘9** abrem os primeiros destinos da barra, na ordem acima.
+
+A **Calculadora de dano** é uma simulação feita fora da partida, com cobertura parcial de campeões, itens e runas.
 
 A página **Estatísticas para nerds** foi removida. A aba **Insights** continua no seu **Painel** e pode complementar o histórico do cliente com partidas do Blitz.
 

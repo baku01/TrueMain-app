@@ -39,6 +39,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { to: '/champions', icon: 'i-tabler-swords', label: 'nav.champions' },
     { to: '/tierlist', icon: 'i-tabler-chart-bar', label: 'nav.tierlist' },
     { to: '/jev', icon: 'i-tabler-chess-knight', label: 'nav.jev' },
+    { to: '/damage', icon: 'i-tabler-calculator', label: 'nav.damage' },
   ] },
   { label: 'nav.group.library', entries: [
     { to: '/guides', icon: 'i-tabler-book', label: 'nav.guides' },

@@ -1,6 +1,6 @@
 import type { JevAnswer, JevQuestion, JevReply } from '~/utils/jev'
 import type { Request } from '~/utils/jev-read'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BACKOFF_MS, MAX_WAIT_MS, RETRIES, answeredBy, askBatches, backoffOf, failureOf, keyFailure, mergeAsked, outcomeOf, retryAfterOf, retryable } from '~/utils/jev-ask'
 
 const model = vi.hoisted(() => ({ name: 'jev-test' }))
@@ -170,5 +170,71 @@ describe('askBatches', () => {
     expect(merged.coverage).toEqual({ asked: 2, answered: 1 })
     expect(Object.keys(merged.answers)).toEqual(['b'])
     expect(merged.failure).toMatchObject({ kind: 'http' })
+  })
+})
+
+describe('askBatches on this computer', () => {
+  beforeEach(() => { model.name = 'openjev-local' })
+  afterEach(() => { model.name = 'jev-test' })
+
+  /** Jev as a fake that answers a batch only when told to. */
+  const held = () => {
+    const sent: string[] = []
+    const release: (() => void)[] = []
+    const ask = vi.fn((_state: unknown, questions: Record<string, JevQuestion>) => new Promise<JevReply>((resolve) => {
+      sent.push(Object.keys(questions).join())
+      release.push(() => resolve(reply(Object.fromEntries(Object.keys(questions).map(name => [name, score])))))
+    }))
+    return { sent, release, ask }
+  }
+
+  it('sends one batch at a time, in order, across the asks made together', async () => {
+    const { sent, release, ask } = held()
+    const first = askBatches([part('a'), part('b')], { ask })
+    const second = askBatches([part('c')], { ask })
+    for (const count of [1, 2, 3]) {
+      await vi.waitFor(() => expect(sent).toHaveLength(count))
+      release[count - 1]!()
+    }
+    expect(Object.keys((await first).answers)).toEqual(['a', 'b'])
+    expect(Object.keys((await second).answers)).toEqual(['c'])
+    expect(sent).toEqual(['a', 'b', 'c'])
+  })
+
+  it('keeps the batches around a middle one that failed, and asks only that one again', async () => {
+    const memo = new Map<string, JevReply>()
+    const parts = [part('a'), part('b'), part('c')]
+    const steps: [number, number][] = []
+    const local = { count: (total: number, done: number) => steps.push([total, done]), turn: <T>(_questions: number, work: () => Promise<T>) => work() }
+    const asked = await askBatches(parts, { ask: jev(['b'], new Error('local Jev timed out')), wait, memo, local })
+    expect(Object.keys(asked.answers)).toEqual(['a', 'c'])
+    expect(asked.coverage).toEqual({ asked: 3, answered: 2 })
+    expect(asked.failure).toMatchObject({ kind: 'slow', retryable: true })
+    expect(steps).toEqual([[3, 0], [0, 1], [0, 1], [0, 1]])
+    const again = jev()
+    const second = await askBatches(parts, { ask: again, wait, memo })
+    expect(again).toHaveBeenCalledTimes(1)
+    expect(Object.keys(again.mock.calls[0]![1])).toEqual(['b'])
+    expect(Object.keys(second.answers)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('sends none of the batches left once the ask is cancelled', async () => {
+    const controller = new AbortController()
+    const ask = vi.fn(async () => {
+      controller.abort()
+      return reply({ a: score })
+    })
+    const asked = await askBatches([part('a'), part('b'), part('c')], { ask, signal: controller.signal })
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(asked.coverage).toEqual({ asked: 3, answered: 1 })
+  })
+
+  it('leaves TypeSafe\'s batches sent at once', async () => {
+    model.name = 'jev-test'
+    const { release, ask } = held()
+    const asked = askBatches([part('a'), part('b')], { ask })
+    expect(ask).toHaveBeenCalledTimes(2)
+    release.forEach(answer => answer())
+    expect((await asked).coverage).toEqual({ asked: 2, answered: 2 })
   })
 })

@@ -17,6 +17,29 @@ const SIZES = {
   full: { width: 1180, height: 2600 },
 }
 
+const button = (page, name) => page.getByRole('button', { name, exact: true }).click()
+
+/** Opens a saved damage scenario the way a player does: pasted into the library. */
+const damageScenario = (championId, attacker = {}) => async (page) => {
+  const board = {
+    version: 1,
+    patch: '16.24.1',
+    duration: 6,
+    targets: [{ kind: 'dummy', health: 1000, armor: 0, magicResist: 0 }],
+    b: null,
+    a: {
+      crit: 'never',
+      combo: [{ key: 'Q' }, { key: 'E' }, { key: 'R' }],
+      attacker: { championId, level: 11, ranks: { Q: 3, W: 1, E: 5, R: 2 }, items: [], runes: [], spells: [], ...attacker },
+    },
+  }
+  await button(page, 'Cenários')
+  await page.getByRole('textbox', { name: 'Cole o link ou o JSON do cenário' }).fill(JSON.stringify(board))
+  await button(page, 'Prévia')
+  await button(page, 'Abrir e substituir o cenário atual')
+  await button(page, 'Atacante')
+}
+
 /** name, scenario, route, and a step to take on the page before the photograph. */
 const SCREENS = [
   ['home-closed', 'no-client', '/'],
@@ -44,6 +67,16 @@ const SCREENS = [
   ['tierlist', 'lobby', '/tierlist'],
   ['matchup', 'lobby', '/matchup'],
   ['jev', 'lobby', '/jev'],
+  ['damage', 'no-client', '/damage'],
+  ['damage-compare', 'no-client', '/damage', page => button(page, 'Comparar A e B')],
+  // Luden's, Rabadon's and Sorcerer's Shoes with Electrocute: a build with items and runes.
+  ['damage-build', 'no-client', '/damage', damageScenario(99, {
+    items: [{ id: 6655 }, { id: 3089 }, { id: 3020 }],
+    runes: [{ id: 8112 }, { id: 5008 }],
+  })],
+  // Corki's E is one the engine refuses: what "not calculated" looks like.
+  ['damage-refused', 'no-client', '/damage', damageScenario(42)],
+  ['damage-combo', 'no-client', '/damage', page => button(page, 'Combo')],
   ['guides', 'lobby', '/guides'],
   ['items', 'lobby', '/items'],
   ['runes', 'lobby', '/items', page => page.getByText('Runas', { exact: true }).last().click()],
@@ -60,7 +93,7 @@ const SCREENS = [
 ]
 
 /** The screens each theme is photographed on: between them, every kind of surface, text and figure. */
-const THEMED = ['home', 'draft-complete', 'champion', 'items', 'tierlist', 'settings']
+const THEMED = ['home', 'draft-complete', 'champion', 'items', 'tierlist', 'damage', 'settings']
 const themes = [...(await readFile(new URL('../app/utils/themes.ts', import.meta.url), 'utf8')).split('export const THEMES')[1].matchAll(/^ {2}'([\w-]+)': \{/gm)].map(([, name]) => name)
 
 await mkdir(out, { recursive: true })
