@@ -1,7 +1,7 @@
 import type { BuildContext, DamageHit, DamageItem, EffectContext } from '../types'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
-import { seethe, swings } from './item-stats'
+import { seethe, swings, uncountedSwing } from './item-stats'
 import { enabled, stacks } from './runes'
 import { cooldown } from './spells'
 
@@ -72,8 +72,11 @@ export function secondContact(owner: BuildContext, original: readonly DamageHit[
 // effects are known to repeat as they are.
 export function phantomHit(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[], added: DamageHit[]) {
   const rage = owner.build.items.find(item => item.id === 3124)
-  if (!rage || !swings(owner, cast)) return
+  if (!rage) return
   const { counters, time } = cast
+  // Whether Twisted Fate's card counts is not known, and as the third attack that decides the repeat.
+  if (uncountedSwing(owner, cast) && seethe(rage, counters, time) === 4 && counters.phantom === 2) refuse('effect')
+  if (!swings(owner, cast)) return
   if (seethe(rage, counters, time) < 4) {
     // Whether the count survives the stacks falling off is not known.
     if (counters.phantom) refuse('stacks')

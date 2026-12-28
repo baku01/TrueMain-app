@@ -149,6 +149,15 @@ describe('empowered attacks off the AA step', () => {
     expect(fate.run().combo.reason).toBe('effect')
   })
 
+  // Guinsoo at 4 stacks repeats the on-hit on every third attack: whether the card is that third one is not known.
+  it('refuses the card of Twisted Fate as the third attack of Guinsoo', () => {
+    const fate = play({ items: [{ id: 3124, stacks: 4 }] }, [aa(), aa(0.5), { key: 'W', delay: 0.5 }], 4, card())
+    expect(fate.run().combo.reason).toBe('effect')
+    // After one attack it cannot be the third: the card's 88.94, the attack's 100 and 30 and two on-hits of 30.
+    fate.scenario.combo = [aa(), { key: 'W', delay: 0.5 }]
+    expect(fate.run().combo.total).toBeCloseTo(88.94 + 130 + 2 * 30)
+  })
+
   // Jinx's rocket is her basic attack: 1.1 x (85.325 base AD at level 11 + 50) = 148.86.
   it('keeps the rocket of Jinx with Yun Tal', () => {
     const rocket = spell('JinxQ', { RocketDamage: calc(stat(1.1, 2)) })
