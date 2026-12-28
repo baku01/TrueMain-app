@@ -50,6 +50,11 @@ describe('amplification by damage origin', () => {
     expect(await score(coup, 1038)).toBeCloseTo(650 * 1.08)
     const stand = { runes: ids(8299), conditions: { attackerHealthFraction: 0.25 } }
     expect(garen(stand).run().combo.total).toBeCloseTo(721.5)
+    // wiki.leagueoflegends.com/en-us/Last_Stand (Notes): 7% at 50% health, 9% at 40%.
+    const at = (attackerHealthFraction: number) => garen({ runes: ids(8299), conditions: { attackerHealthFraction } }).run().combo.total
+    expect(at(0.5)).toBeCloseTo(650 * 1.07)
+    expect(at(0.4)).toBeCloseTo(650 * 1.09)
+    expect(at(0.6)).toBe(650)
     const rift = [{ id: 4633, stacks: 4 }]
     expect(garen({ items: rift }).run().combo.total).toBeCloseTo(702)
     expect(garen({ items: rift, runes: ids(8014) }).run().combo.total).toBeCloseTo(650 * (1 + 0.08 + 0.08))
@@ -79,7 +84,8 @@ describe('amplification by damage origin', () => {
     expect(input.run('D').combo.total).toBe(5 * 35)
     expect(input.run('F').combo.total).toBe(40)
     const mixed = garen({ spells: [4, 11], runes: ids(8143, 8014), conditions: { smite: 'primal' } })
-    expect(mixed.run('D', 'F').combo.reason).toBe('effect')
+    // Smite is not amplified; Sudden Impact beside it is (level 6, target under 40%).
+    expect(mixed.run('D', 'F').combo.total).toBeCloseTo(40 + (20 + 60 * 5 / 17) * 1.08)
   })
 
   it('does not shorten combat when an attack lands between Ignite ticks', () => {
@@ -92,11 +98,11 @@ describe('amplification by damage origin', () => {
     expect(combo.events.at(-1)?.damage).toBeCloseTo((125 + missing * 0.25) * 1.08)
   })
 
-  it('refuses to apply the initial threshold to a later true hit', () => {
+  it('reads Coup de Grace again for a later true hit', () => {
     const input = equip(setup(103, [spell('AhriQ', { TotalDamage: calc(num(100)) })]), { runes: ids(8014) })
     input.scenario.targets[0]!.currentHealth = 1250
-    // 1250 - 100 = 1150, below 40% of 3000 before the return hit.
-    expect(input.run('Q').combo.reason).toBe('timing')
+    // 1250 - 100 = 1150, below 40% of 3000 before the return hit alone.
+    expect(input.run('Q').combo.total).toBeCloseTo(100 + 108)
     input.scenario.targets[0]!.currentHealth = 1100
     expect(input.run('Q').combo.total).toBeCloseTo(2 * 108)
   })
@@ -133,13 +139,13 @@ describe('on-hit health and activation order', () => {
     expect(await score(input, 6655)).toBeCloseTo(779.88)
   })
 
-  it('does not lock an old multiplier onto echoes still in flight', () => {
+  it('boosts the echoes that land after Press the Attack starts', () => {
     const { scenario, run } = equip(setup(25, [spell('MorganaQ', { TotalDamage: calc(num(100)) })]), {
       items: ids(6655), runes: [{ id: 8005, stacks: 2 }],
     })
     // Three echoes remain at .6 s. The next AA would boost 3 * 16 by 8%.
     scenario.combo = [{ key: 'Q' }, { key: 'AA', delay: 0.6 }]
-    expect(run().combo.reason).toBe('timing')
+    expect(run().combo.total).toBeCloseTo(100 + 160 + 100 + 40 + 120 * 10 / 17 + 3 * 16 * 0.08)
     scenario.combo = [{ key: 'Q' }, { key: 'AA', delay: 1.25 }]
     expect(run().combo.total).toBeCloseTo(100 + 160 + 100 + 40 + 120 * 10 / 17)
   })

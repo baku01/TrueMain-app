@@ -103,7 +103,8 @@ describe('rune damage on one fresh target per line', () => {
     const { run } = trial(rune, [aa(), aa(2), aa(2)])
     expect(run().combo.total).toBeCloseTo(3 * 56 + (630 + 3 * 2) * 0.014)
     expect(trial(rune, [aa(), aa(4)]).run().combo.total).toBe(112)
-    expect(trial({ ...rune, active: true }, [aa(), aa()]).run().combo.total).toBeNull()
+    // The second attack is not charged, and the health gained is now counted.
+    expect(trial({ ...rune, active: true }, [aa(), aa()]).run().combo.total).toBeCloseTo(2 * 56 + (630 + 3 * 2) * 0.014)
   })
 
   it('separates an immobilizing hit from an existing root and waits 20 seconds for Aftershock', () => {

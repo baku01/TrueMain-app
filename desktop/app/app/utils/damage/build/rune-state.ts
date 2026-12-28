@@ -1,3 +1,4 @@
+import type { BuildContext, DamageRune } from '../types'
 import { getActiveLocale } from '#common/utils/i18n'
 import { refuse } from '../errors'
 
@@ -19,3 +20,8 @@ export function enabled(value: boolean | undefined) {
   if (typeof value !== 'boolean') refuse('passive')
   return value
 }
+
+export const findRune = (owner: BuildContext, id: number): DamageRune | undefined => owner.build.runes.find(rune => rune.id === id)
+
+/** Item, rune and summoner damage: proc damage, which grants and counts as no attack or ability. */
+export const procSource = (source: string) => /^\d+$/.test(source) || source === 'D' || source === 'F'
