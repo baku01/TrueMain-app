@@ -52,6 +52,12 @@ it('lets item spell damage set off Luden', () => {
   expect(total({ items: ids(3146, 6655) }, [{ key: 'item', itemId: 3146 }])).toBeCloseTo(175 + 780 / 17 + 54 + 168)
 })
 
+it('lets an item active set off Liandry\'s burn', () => {
+  // 140 AP. Six ticks of 1% of 3000, at 2% more per second of combat up to 6%.
+  const burn = 30 * (1 + 2 * 1.02 + 2 * 1.04 + 1.06)
+  expect(total({ items: ids(3146, 6653) }, [{ key: 'item', itemId: 3146 }])).toBeCloseTo(175 + 780 / 17 + 42 + burn)
+})
+
 it('reads the Shadowflame threshold on each echo', () => {
   const { scenario, run } = play({ items: ids(4645, 6655) }, [q()])
   scenario.targets[0]!.currentHealth = 1400

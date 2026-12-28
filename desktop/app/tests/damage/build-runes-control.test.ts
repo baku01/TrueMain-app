@@ -127,6 +127,8 @@ describe('rune triggers on a real build resolver', () => {
   it('takes no Cheap Shot from the echo\'s proc damage', () => {
     const { run } = morgana({ items: [{ id: 6655 }], runes: [{ id: 8126 }] }, [q()])
     expect(run().combo.reason).toBeNull()
+    // Q of 80 + 90% of 100 AP, then the echo of 80 and five repeats of 16.
+    expect(run().combo.total).toBeCloseTo(170 + 80 + 5 * 16)
     expect(run().combo.events.some(h => h.source === '8126')).toBe(false)
   })
 
@@ -157,6 +159,20 @@ describe('rune triggers on a real build resolver', () => {
     expect(run().line('Q').total).toBe(130)
   })
 
+  it('refuses Cheap Shot after an untimed silence, unless the step says otherwise', () => {
+    const garenQ = spell('GarenQ', { TotalDamage: calc(num(30), stat(1, 2)) })
+    const build = { runes: [{ id: 8126, active: false }] }
+    const { scenario, run } = solo(86, 100, garenQ, build, [q(), aa(0.5)])
+    scenario.attacker.level = 11
+    scenario.attacker.ranks = { Q: 1, W: 0, E: 0, R: 0 }
+    // The silenced target takes the bonus on the attack, never shown without it.
+    expect(run().combo).toMatchObject({ total: null, reason: 'passive' })
+    // The hit that silences cannot use its own silence.
+    expect(run().line('Q').total).toBe(130)
+    scenario.combo = [q(), { ...aa(0.5), conditions: { impaired: true } }]
+    expect(run().combo.total).toBeCloseTo(130 + 100 + 10 + 35 * 10 / 17)
+  })
+
   it('adds what an item active\'s area damage triggers, or refuses it', () => {
     const use = (itemId: number): ComboStep => ({ key: 'item', itemId })
     const { scenario, run } = morgana({ items: [{ id: 3152 }] }, [use(3152)])
@@ -184,12 +200,12 @@ describe('rune triggers on a real build resolver', () => {
     expect(run().combo.total).toBe(56)
   })
 
-  it('refuses a target with Unflinching while the kit\'s controls are not all known', () => {
-    // AnnieQ 1000 on 100 magic resist is 500 without the rune. Her kit is not reviewed for controls.
-    const annieQ = spell('AnnieQ', { TotalDamage: calc(num(1000)) })
-    const { scenario, run } = solo(1, 100, annieQ, {}, [q()])
+  it('refuses a target with Unflinching, which any control would activate', () => {
+    // GarenQ 1000 on 100 armor is 500 without the rune. Its silence has no duration here.
+    const garenQ = spell('GarenQ', { TotalDamage: calc(num(1000)) })
+    const { scenario, run } = solo(86, 100, garenQ, {}, [q()])
     scenario.attacker.ranks = { Q: 1, W: 0, E: 0, R: 0 }
-    scenario.targets[0]!.magicResist = 100
+    scenario.targets[0]!.armor = 100
     expect(run().combo.total).toBe(500)
     scenario.targets[0]!.runes = [{ id: 8242 }]
     expect(run().combo).toMatchObject({ total: null, reason: 'passive' })
