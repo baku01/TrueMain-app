@@ -79,9 +79,13 @@ const empowered: Record<number, ActionKey> = {
 // Attacks nobody says how to count: Twisted Fate's card and the strikes of Renekton's W.
 const uncounted: Record<number, ActionKey> = { 4: 'W', 58: 'W' }
 
-export function swings(owner: BuildContext, cast: EffectContext) {
+export function swings(owner: BuildContext, cast: Pick<EffectContext, 'key'>) {
   const id = owner.championId ?? 0
   return cast.key === 'AA' || empowered[id] === cast.key || !!onAttack[cast.key]?.includes(id)
+}
+
+export function uncountedSwing(owner: BuildContext, cast: Pick<EffectContext, 'key'>) {
+  return uncounted[owner.championId ?? 0] === cast.key
 }
 
 /** Once per cast, before its impacts land. Returns Navori's cooldown refund. */
@@ -95,9 +99,15 @@ export function itemStacksOnCast(owner: BuildContext, cast: EffectContext, haste
     counters.overdriveUntil = after(time, 8) // HasteDuration
     counters.overdriveReady = after(time, cooldown(30, haste))
   }
-  const id = owner.championId ?? 0
-  if ((empowered[id] === key || uncounted[id] === key) && (owned(owner, 3032) || owned(owner, 6675))) refuse('effect')
-  if (uncounted[id] === key && owned(owner, 3124)) refuse('effect')
+  // One hit does not depend on how it counts; whatever follows it would.
+  if (counters.uncounted) refuse('effect')
+  const card = uncountedSwing(owner, cast)
+  // Jinx's rocket is her basic attack, so Yun Tal and Navori count it.
+  const unsure = card || (empowered[owner.championId ?? 0] === key && owner.championId !== 222)
+  if (unsure && (owned(owner, 3032) || owned(owner, 6675) || (card && owned(owner, 3124)))) {
+    counters.uncounted = 1
+    return
+  }
   if (!swings(owner, cast)) return
   const rage = owned(owner, 3124)
   if (rage) {

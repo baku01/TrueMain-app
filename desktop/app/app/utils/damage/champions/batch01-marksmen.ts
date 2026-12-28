@@ -147,7 +147,14 @@ export const caitlyn: Kit = {
     return [hit('physical', c.spell('CaitlynQ', 'InitialDamage'))]
   },
   W: (c) => {
-    if (c.conditions.trapped === true) aim(c, 'trapUntil')
+    if (c.conditions.trapped === true) {
+      const previous = c.counters.trapEnds
+      aim(c, 'trapUntil')
+      // wiki.leagueoflegends.com/en-us/Template:Data_Caitlyn/Yordle_Snap_Trap: no second catch
+      // within 3 s. Each catch opens an equal window, so their ends are as far apart as the catches.
+      if (previous != null && before(c.counters.trapUntil!, after(previous, 3))) refuse('trapImmune')
+      c.counters.trapEnds = c.counters.trapUntil!
+    }
     else if (c.conditions.trapped !== false) c.counters.unknownMark = 1
     return []
   },

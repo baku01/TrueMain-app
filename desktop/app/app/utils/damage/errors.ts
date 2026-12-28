@@ -31,6 +31,7 @@ const reasons: Record<string, [string, string]> = {
     'Este ativo também dispara efeitos de dano de habilidade, ainda não calculados',
   ],
   'timing': ['Timing not supported', 'Tempos sem suporte'],
+  'trapImmune': ['The target cannot be trapped again within 3 s', 'O alvo não pode ser preso de novo em menos de 3 s'],
   'tenacity': ['Target tenacity may have ended this control', 'A tenacidade do alvo pode ter encerrado este controle'],
   'summoner': ['Spell not configured', 'Feitiço não configurado'],
   'fight': ['Sustained rotation not supported', 'Rotação contínua sem suporte'],

@@ -5,8 +5,10 @@ import type {
 import { championStat } from '../champion-stats'
 import { after, before, elapsed } from '../clock'
 import { failure, numeric, refuse } from '../errors'
+import { swords } from '../stats'
 import { amplifiable } from './amplification'
 import { adaptive } from './attributes'
+import { swings, uncountedSwing } from './item-stats'
 import { aftershock, conqueror, firstStrike, hailOfBlades, lethalTempo } from './rune-keystones'
 import { bonePlating, cheapShot, legendHaste, plating, ultimateHunter, unflinched, unflinching } from './rune-reactive'
 import { axiom } from './rune-sorcery'
@@ -33,12 +35,9 @@ function conquerorStacks(counters: Record<string, number>, rune: DamageRune, tim
   return counters.conq ?? stacks(rune.stacks ?? 0, conqueror.maxStacks)
 }
 
-// wiki.leagueoflegends.com/en-us/Attack_effects: the Q of Yasuo, Yone, Ezreal and Miss Fortune is also on-attack.
-// Hail of Blades does not follow that list, so `hail` says what each of them does to it.
-const attackingQ = [157, 777, 81, 21]
-function attacks(owner: BuildContext, key: Moment['key']) {
-  return key === 'AA' || (key === 'Q' && attackingQ.includes(owner.championId ?? 0))
-}
+// wiki.leagueoflegends.com/en-us/Hail_of_Blades: on-attack is not enough to set it off, and the pages disagree on
+// the Q of Ezreal and Miss Fortune. None names Volibear's W, on-attack as well.
+const unsureHail = ['81Q', '21Q', '106W']
 
 /** Hail of Blades starts with the attack's windup, and that attack already has it. */
 function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
@@ -50,23 +49,25 @@ function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
     counters.hailEnd = after(counters.hailLast!, hailOfBlades.duration)
   }
   const active = (counters.hailLeft ?? 0) > 0
-  if (!attacks(owner, key)) {
+  // wiki.leagueoflegends.com/en-us/Hail_of_Blades: the cooldown starts when the effect ends.
+  const cooling = !active && counters.hailEnd != null && before(time, after(counters.hailEnd, hailOfBlades.cooldown))
+  if (!cooling && (uncountedSwing(owner, moment) || unsureHail.includes(owner.championId + key))) missingRune(
+    'Whether this sets off Hail of Blades is not known.',
+    'Não se sabe se isto aciona a Chuva de Lâminas.',
+  )
+  // An empowered attack starts it like any attack. While it runs, the button may also reset the attack.
+  // The page makes the Q of Yasuo and Yone special cases, which spend it.
+  const sword = key === 'Q' && !!swords[owner.championId ?? 0]
+  if (key !== 'AA' && !sword && (active || !swings(owner, moment))) {
     if (active && key !== 'D' && key !== 'F') missingRune(
       'This action may reset the attack and give Hail of Blades another one.',
       'Esta ação pode reiniciar o ataque e dar mais um à Chuva de Lâminas.',
     )
     return
   }
-  // The rune's page makes Yasuo and Yone special cases. For Ezreal and Miss Fortune the pages disagree.
-  if (key === 'Q' && (owner.championId === 81 || owner.championId === 21)) missingRune(
-    'Whether this Q starts or spends Hail of Blades is not known.',
-    'Não se sabe se este Q ativa ou gasta a Chuva de Lâminas.',
-  )
   if (!active) {
     // Yone's Q spends a running Hail of Blades and never starts one.
-    if (key === 'Q' && owner.championId === 777) return
-    // wiki.leagueoflegends.com/en-us/Hail_of_Blades: the cooldown starts when the effect ends.
-    if (counters.hailEnd != null && before(time, after(counters.hailEnd, hailOfBlades.cooldown))) return
+    if (cooling || (sword && owner.championId === 777)) return
     counters.hailLeft = hailOfBlades.attacks
   }
   counters.hailLeft! -= 1
@@ -111,7 +112,12 @@ function statsAt(owner: BuildContext, moment: Moment): StatChange | undefined {
 
 /** The bolt of Lethal Tempo and the damage of Hail of Blades, and Lethal Tempo's new stack: once per cast. */
 export function runeOnCast(owner: BuildContext, cast: EffectContext, added: DamageHit[], numbers?: ChampionNumbers) {
-  if (owner.side !== 'attacker' || !attacks(owner, cast.key)) return
+  if (owner.side !== 'attacker') return
+  if (find(owner, 8008) && uncountedSwing(owner, cast)) missingRune(
+    'Whether this attack counts for Lethal Tempo is not known.',
+    'Não se sabe se este ataque conta para o Ritmo Letal.',
+  )
+  if (!swings(owner, cast)) return
   const { counters, time, attacker, step } = cast
   const bonusAd = attacker.attackDamage - owner.base.attackDamage
   const tempo = find(owner, 8008)
@@ -278,6 +284,11 @@ export function runeAssumptions(owner: BuildContext, pt: boolean): string[] {
   if (find(owner, 8369)) notes.push(pt
     ? 'Primeiro Ataque: o atacante começa a luta.'
     : 'First Strike: the attacker starts the fight.')
+  const cheap = find(owner, 8126)
+  const impaired = owner.build.conditions?.impaired
+  if (cheap && (impaired === true || (impaired === undefined && cheap.active === true))) notes.push(pt
+    ? 'Golpe Desleal: o alvo está sob controle de grupo durante a luta toda.'
+    : 'Cheap Shot: the target is under crowd control for the whole fight.')
   if (find(owner, 8299)) notes.push(pt
     ? 'Último Recurso: 5, 7, 9 e 11% com 60, 50, 40 e 30% de vida (League of Legends Wiki), em linha reta entre os pontos.'
     : 'Last Stand: 5, 7, 9 and 11% at 60, 50, 40 and 30% health (League of Legends Wiki), straight between the points.')

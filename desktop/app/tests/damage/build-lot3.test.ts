@@ -89,8 +89,8 @@ it('counts Frenzied Maul as a swing and refuses the repeat on Volibear', () => {
 it('refuses on-attack items where nothing says how the attack counts', () => {
   const garen = fixture(86, garenQ(), [3032])
   garen.scenario.attacker.items = [{ id: 3032, stacks: 0 }]
-  expect(garen.run('Q').combo.reason).toBe('effect')
-  expect(fixture(4, card(), [3124]).run('W').combo.reason).toBe('effect')
+  expect(garen.run('Q', 'AA').combo.reason).toBe('effect')
+  expect(fixture(4, card(), [3124]).run('W', 'AA').combo.reason).toBe('effect')
 })
 
 it('leaves the card of Twisted Fate whole against Plated Steelcaps', () => {

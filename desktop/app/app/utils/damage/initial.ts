@@ -102,6 +102,8 @@ export function initialState(attacker: DamageAttacker, target: DamageTarget) {
       }
     }
   }
+  // The catch behind a preset trap mark also makes the target immune to a second one.
+  if (counters.trapUntil != null) counters.trapEnds = counters.trapUntil
   // A preset mark may come from a control that is still active at t=0.
   return { counters, conditions, marked: !!target.marks?.length }
 }
