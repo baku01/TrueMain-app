@@ -1,10 +1,13 @@
 package lol.truemain.mobile
 
 import android.content.Context
+import android.os.VibrationEffect
+import android.os.Vibrator
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import lol.truemain.mobile.data.StaticData
 import lol.truemain.mobile.data.TrueMainApi
 import lol.truemain.mobile.link.Discovery
@@ -25,9 +28,18 @@ class AppGraph(context: Context) {
     val store = PairingStore(context)
     val discovery = Discovery(context, http)
     val link = LinkClient(store, discovery, http, scope)
-    val session = Session(link, scope)
+    private val vibrator = context.getSystemService(Vibrator::class.java)
+    private fun buzz(vararg pattern: Long) {
+        scope.launch { vibrator?.vibrate(VibrationEffect.createWaveform(pattern, -1)) }
+    }
+
+    val session = Session(
+        link, scope,
+        onTurn = { buzz(0, 200, 120, 200) },
+        onReady = { buzz(0, 300, 150, 300, 150, 500) },
+    )
     val theme = ThemeStore(context, session, scope)
-    val staticData = StaticData(http, context.cacheDir)
+    val staticData = StaticData(http, context.cacheDir, scope)
     val api = TrueMainApi(http, staticData)
     val updater = AppUpdater(context, http, scope).apply { check(silent = true) }
 }

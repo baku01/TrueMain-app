@@ -37,6 +37,10 @@ class PhoneLink private constructor(
     private var state = State.Welcome
     private var nextId = 1L
 
+    /** Only an error opened with this channel's keys speaks for the pinned desktop. */
+    var authenticatedError: String? = null
+        private set
+
     private enum class State { Welcome, AwaitOpen, Open, Closed }
 
     val isOpen: Boolean get() = state == State.Open
@@ -74,7 +78,10 @@ class PhoneLink private constructor(
                     mode = Mode.Resume
                     listOf(PhoneStep.Opened(message.paired, message.pc))
                 }
-                is Sealed.Error -> throw LinkException(message.code)
+                is Sealed.Error -> {
+                    authenticatedError = message.code
+                    throw LinkException(message.code)
+                }
                 else -> throw LinkException("unexpected")
             }
         }
@@ -83,7 +90,10 @@ class PhoneLink private constructor(
             when (val message = open(bytes)) {
                 is Sealed.Res -> listOf(PhoneStep.Response(message.id, message.s, message.b))
                 is Sealed.Evt -> listOf(PhoneStep.Event(message.u, message.p))
-                is Sealed.Error -> throw LinkException(message.code)
+                is Sealed.Error -> {
+                    authenticatedError = message.code
+                    throw LinkException(message.code)
+                }
                 else -> emptyList()
             }
         }

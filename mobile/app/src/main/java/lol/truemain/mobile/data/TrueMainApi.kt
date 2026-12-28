@@ -152,19 +152,22 @@ class TrueMainApi(
             }
         }
 
-        private fun lowered(wrPercent: Double, lift: Double): Double =
-            ((wrPercent / 100.0) - lift).coerceIn(0.0, 1.0)
+        private fun lowered(wrPercent: Double?, lift: Double): Double? = when (wrPercent) {
+            null -> null
+            0.0 -> 0.0
+            else -> ((wrPercent / 100.0) - lift).coerceIn(0.0, 1.0)
+        }
 
         internal data class TierRow(
             val tier: String,
             val tierScore: Int,
             val championId: Int,
             val position: String,
-            val games: Int,
-            val wrPercent: Double,
-            val winRate: Double,
-            val pickRate: Double,
-            val banRate: Double,
+            val games: Int?,
+            val wrPercent: Double?,
+            val winRate: Double?,
+            val pickRate: Double?,
+            val banRate: Double?,
             val lanePlayRate: Double,
         )
 
@@ -192,13 +195,15 @@ class TrueMainApi(
                     for ((cidKey, entryEl) in cidMap) {
                         val cid = cidKey.toIntOrNull() ?: continue
                         val entry = entryEl as? JsonObject ?: continue
-                        val games = entry["games"]?.jsonPrimitive?.intOrNull ?: 0
-                        val wr = entry["wr"]?.jsonPrimitive?.doubleOrNull ?: 50.0
-                        val pr = entry["pr"]?.jsonPrimitive?.doubleOrNull ?: 0.0
-                        val br = entry["br"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+                        val games = entry["games"]?.jsonPrimitive?.intOrNull
+                        val wr = entry["wr"]?.jsonPrimitive?.doubleOrNull
+                        val pr = entry["pr"]?.jsonPrimitive?.doubleOrNull
+                        val br = entry["br"]?.jsonPrimitive?.doubleOrNull
                         val pctLane = entry["pctLane"]?.jsonPrimitive?.doubleOrNull ?: 100.0
-                        totalGames += games
-                        weightedWr += games * (wr / 100.0)
+                        if (games != null && games > 0 && wr != null) {
+                            totalGames += games
+                            weightedWr += games * (wr / 100.0)
+                        }
                         rawRows += TierRow(
                             tier = letter,
                             tierScore = 16 - step,
@@ -206,9 +211,9 @@ class TrueMainApi(
                             position = pos,
                             games = games,
                             wrPercent = wr,
-                            winRate = 0.0,
-                            pickRate = pr / 100.0,
-                            banRate = br / 100.0,
+                            winRate = null,
+                            pickRate = pr?.div(100.0),
+                            banRate = br?.div(100.0),
                             lanePlayRate = pctLane / 100.0,
                         )
                     }
@@ -283,19 +288,19 @@ class TrueMainApi(
                 put("builds", JsonArray(emptyList()))
             }
             val patch = header["patch"]?.jsonPrimitive?.content ?: ""
-            val headerGames = header["n"]?.jsonPrimitive?.intOrNull ?: 0
-            val rawWr = header["wr"]?.jsonPrimitive?.doubleOrNull ?: 50.0
+            val headerGames = header["n"]?.jsonPrimitive?.intOrNull
+            val rawWr = header["wr"]?.jsonPrimitive?.doubleOrNull
             val avgWrDelta = header["avgWrDelta"]?.jsonPrimitive?.doubleOrNull
             val avgWr = header["avgWr"]?.jsonPrimitive?.doubleOrNull
             // Prefer the bracket's global lift from `ep=tier&lane=all` (identical to the tier list);
             // otherwise use `avgWrDelta` or `wr - avgWr` (`avgWr` is already the normalized win rate).
             val lift = bracketLift
                 ?: avgWrDelta?.div(100.0)
-                ?: avgWr?.let { (rawWr - it) / 100.0 }
+                ?: avgWr?.let { avg -> rawWr?.let { (it - avg) / 100.0 } }
                 ?: 0.0
             val totalGames = tierRow?.games ?: headerGames
             val overallWr = tierRow?.winRate ?: lowered(rawWr, lift)
-            val totalWins = kotlin.math.round(totalGames * overallWr).toInt()
+            val totalWins = if (totalGames != null && overallWr != null) kotlin.math.round(totalGames * overallWr).toInt() else null
 
             val spellVariations = parseSpellRows(raw["spells"] as? JsonArray, lift)
             val bootVariations = parseBootRows(raw["boots"] as? JsonArray, lift)
@@ -317,7 +322,8 @@ class TrueMainApi(
                 put("patch", patch)
                 put("totalGames", totalGames)
                 put("totalWins", totalWins)
-                put("minSampleMet", totalGames >= 50)
+                put("winRate", overallWr)
+                put("minSampleMet", totalGames?.let { it >= 50 })
                 put("builds", JsonArray(built))
             }
         }
@@ -327,7 +333,7 @@ class TrueMainApi(
 
         private fun buildOption(
             summary: JsonObject,
-            totalGames: Int,
+            totalGames: Int?,
             lift: Double,
             data: GameData?,
             spellVariations: List<JsonObject>,
@@ -342,25 +348,25 @@ class TrueMainApi(
 
             val primaryStyleId = styleOfPerk(pri[0], data) ?: 8000
             val secondaryStyleId = styleOfPerk(sec[0], data) ?: 8200
-            val runeGames = runesObj?.get("n")?.jsonPrimitive?.intOrNull ?: 0
-            val runeWr = lowered(runesObj?.get("wr")?.jsonPrimitive?.doubleOrNull ?: 50.0, lift)
+            val runeGames = runesObj?.get("n")?.jsonPrimitive?.intOrNull
+            val runeWr = lowered(runesObj?.get("wr")?.jsonPrimitive?.doubleOrNull, lift)
 
             val sumsObj = summary["sums"] as? JsonObject
             val sumIds = (sumsObj?.get("ids") as? JsonArray)?.mapNotNull { it.jsonPrimitive.intOrNull }.orEmpty()
-            val sumGames = sumsObj?.get("n")?.jsonPrimitive?.intOrNull ?: 0
-            val sumWr = lowered(sumsObj?.get("wr")?.jsonPrimitive?.doubleOrNull ?: 50.0, lift)
+            val sumGames = sumsObj?.get("n")?.jsonPrimitive?.intOrNull
+            val sumWr = lowered(sumsObj?.get("wr")?.jsonPrimitive?.doubleOrNull, lift)
 
             val itemsObj = summary["items"] as? JsonObject
             val startObj = itemsObj?.get("start") as? JsonObject
             val startIds = (startObj?.get("set") as? JsonArray)?.mapNotNull { it.jsonPrimitive.intOrNull }.orEmpty()
-            val startGames = startObj?.get("n")?.jsonPrimitive?.intOrNull ?: 0
-            val startWr = lowered(startObj?.get("wr")?.jsonPrimitive?.doubleOrNull ?: 50.0, lift)
+            val startGames = startObj?.get("n")?.jsonPrimitive?.intOrNull
+            val startWr = lowered(startObj?.get("wr")?.jsonPrimitive?.doubleOrNull, lift)
 
             val coreObj = itemsObj?.get("core") as? JsonObject
             val rawCoreIds = (coreObj?.get("set") as? JsonArray)?.mapNotNull { it.jsonPrimitive.intOrNull }.orEmpty()
                 .filterNot { it in QUEST_REWARDS }
-            val coreGames = coreObj?.get("n")?.jsonPrimitive?.intOrNull ?: runeGames
-            val coreWr = lowered(coreObj?.get("wr")?.jsonPrimitive?.doubleOrNull ?: 50.0, lift)
+            val coreGames = coreObj?.get("n")?.jsonPrimitive?.intOrNull
+            val coreWr = lowered(coreObj?.get("wr")?.jsonPrimitive?.doubleOrNull, lift)
 
             val bootsInCore = rawCoreIds.firstOrNull { it in BOOTS_IDS }
             val topBoot = bootVariations.firstOrNull()
@@ -369,9 +375,6 @@ class TrueMainApi(
                     (it["itemIds"] as? JsonArray)?.firstOrNull()?.jsonPrimitive?.intOrNull == bootsInCore
                 } ?: buildJsonObject {
                     put("itemIds", JsonArray(listOf(JsonPrimitive(bootsInCore))))
-                    put("winRate", coreWr)
-                    put("pickRate", share(coreGames, totalGames))
-                    put("games", coreGames)
                 }
             } else {
                 topBoot ?: buildJsonObject {
@@ -393,11 +396,10 @@ class TrueMainApi(
             val skillPrioObj = summary["skillpriority"] as? JsonObject
             val skillSeq = parseSkillSequence(skillOrderObj?.get("id")?.jsonPrimitive?.content)
                 .ifEmpty { parseSkillPriority(skillPrioObj?.get("id")?.jsonPrimitive?.content) }
-            val skillGames = (skillOrderObj ?: skillPrioObj)?.get("n")?.jsonPrimitive?.intOrNull ?: 0
-            val skillWr = lowered((skillOrderObj ?: skillPrioObj)?.get("wr")?.jsonPrimitive?.doubleOrNull ?: 50.0, lift)
+            val skillGames = (skillOrderObj ?: skillPrioObj)?.get("n")?.jsonPrimitive?.intOrNull
+            val skillWr = lowered((skillOrderObj ?: skillPrioObj)?.get("wr")?.jsonPrimitive?.doubleOrNull, lift)
 
-            val buildGames = if (coreGames > 0) coreGames else runeGames
-            val buildPickRate = share(buildGames, totalGames)
+            val buildPickRate = share(coreGames, totalGames)
 
             val spellsBlock = if (sumIds.size >= 2) {
                 buildJsonObject {
@@ -416,7 +418,7 @@ class TrueMainApi(
                 put("firstItemId", firstItemId)
                 put("winRate", coreWr)
                 put("pickRate", buildPickRate)
-                put("games", buildGames)
+                put("games", coreGames)
                 put(
                     "core",
                     buildJsonObject {
@@ -456,7 +458,7 @@ class TrueMainApi(
                                 put("itemIds", JsonArray(coreItems.map(::JsonPrimitive)))
                                 put("winRate", coreWr)
                                 put("pickRate", buildPickRate)
-                                put("games", buildGames)
+                                put("games", coreGames)
                             },
                         )
                         put(
@@ -486,14 +488,14 @@ class TrueMainApi(
                 val ids = arr.getOrNull(0)?.jsonPrimitive?.content?.split("_")?.mapNotNull { it.toIntOrNull() }
                     ?: return@mapNotNull null
                 if (ids.size < 2) return@mapNotNull null
-                val wr = arr.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
-                val pr = arr.getOrNull(2)?.jsonPrimitive?.doubleOrNull ?: 0.0
-                val n = arr.getOrNull(3)?.jsonPrimitive?.intOrNull ?: 0
+                val wr = arr.getOrNull(1)?.jsonPrimitive?.doubleOrNull
+                val pr = arr.getOrNull(2)?.jsonPrimitive?.doubleOrNull
+                val n = arr.getOrNull(3)?.jsonPrimitive?.intOrNull
                 buildJsonObject {
                     put("spell1Id", ids[0])
                     put("spell2Id", ids[1])
                     put("winRate", lowered(wr, lift))
-                    put("pickRate", pr / 100.0)
+                    put("pickRate", pr?.div(100.0))
                     put("games", n)
                 }
             }?.take(4).orEmpty()
@@ -503,13 +505,13 @@ class TrueMainApi(
                 val arr = el as? JsonArray ?: return@mapNotNull null
                 val id = arr.getOrNull(0)?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
                 if (id <= 0 || id == NO_BOOTS) return@mapNotNull null
-                val wr = arr.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
-                val pr = arr.getOrNull(2)?.jsonPrimitive?.doubleOrNull ?: 0.0
-                val n = arr.getOrNull(3)?.jsonPrimitive?.intOrNull ?: 0
+                val wr = arr.getOrNull(1)?.jsonPrimitive?.doubleOrNull
+                val pr = arr.getOrNull(2)?.jsonPrimitive?.doubleOrNull
+                val n = arr.getOrNull(3)?.jsonPrimitive?.intOrNull
                 buildJsonObject {
                     put("itemIds", JsonArray(listOf(JsonPrimitive(id))))
                     put("winRate", lowered(wr, lift))
-                    put("pickRate", pr / 100.0)
+                    put("pickRate", pr?.div(100.0))
                     put("games", n)
                 }
             }?.take(4).orEmpty()
@@ -542,7 +544,7 @@ class TrueMainApi(
             }
         }
 
-        private fun share(part: Int, total: Int): Double =
-            if (total > 0) (part.toDouble() / total.toDouble()).coerceIn(0.0, 1.0) else 0.0
+        private fun share(part: Int?, total: Int?): Double? =
+            if (part != null && total != null && total > 0) (part.toDouble() / total).coerceIn(0.0, 1.0) else null
     }
 }

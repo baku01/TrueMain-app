@@ -9,6 +9,7 @@ import lol.truemain.mobile.lcu.list
 import lol.truemain.mobile.lcu.str
 import lol.truemain.mobile.lcu.string
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,6 +52,49 @@ class TrueMainApiTest {
         assertEquals("MIDDLE", ahri.str("position"))
         // Average WR across both entries is 52%, so lift is +2% -> 53% becomes ~51%.
         assertEquals(0.51, ahri.double("winRate")!!, 0.001)
+    }
+
+    @Test
+    fun missingMeasuresStayUnknownAndDoNotBiasTheBracket() {
+        val raw = Json.parseToJsonElement(
+            """{"tier":{"1":{"lane":{"middle":{"cid":{
+                "1":{"wr":54,"games":100,"pr":10,"br":2},
+                "2":{"games":100},
+                "3":{"wr":70},
+                "4":{"wr":0,"games":0,"pr":0,"br":0}
+            }}}}}}""",
+        ).jsonObject
+        val snapshot = TrueMainApi.parseTierSnapshot(raw)
+        assertEquals(0.04, snapshot.lift, 1e-9)
+        val entries = TrueMainApi.formatTierList(snapshot).list("tiers").single().list("entries").associateBy { it.int("championId") }
+        assertEquals(0.5, entries[1].double("winRate")!!, 1e-9)
+        for (field in listOf("winRate", "pickRate", "banRate")) {
+            assertNull(entries[2].double(field))
+            assertEquals(0.0, entries[4].double(field)!!, 0.0)
+        }
+        assertNull(entries[3].int("games"))
+        assertEquals(0, entries[4].int("games"))
+    }
+
+    @Test
+    fun missingBuildCountsDoNotBorrowAnotherSamplesGames() {
+        val raw = Json.parseToJsonElement(
+            """{"header":{},"summary":{"pick":{
+                "runes":{"n":10,"set":{"pri":[8112,8139,8140,8106],"sec":[8226,8210],"mod":[5005,5008,5001]}},
+                "items":{"core":{"set":[3118]}}
+            }},"spells":[["4_14",null,0,0]]}""",
+        ).jsonObject
+        val result = TrueMainApi.parseBuildFull(raw, null)
+        assertNull(result.int("totalGames"))
+        assertNull(result.int("totalWins"))
+        val option = result.list("builds").single()
+        assertNull(option.int("games"))
+        assertNull(option.double("winRate"))
+        assertNull(option.double("pickRate"))
+        val pair = option["core"]["summonerSpells"]
+        assertNull(pair.double("winRate"))
+        assertEquals(0, pair.int("games"))
+        assertEquals(0.0, pair.double("pickRate")!!, 0.0)
     }
 
     @Test

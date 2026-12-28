@@ -33,6 +33,12 @@
     <string name="draft_ally">Ally</string>
     <string name="draft_enemy">Enemy</string>
     <string name="draft_bans">Bans</string>
+    <string name="draft_bans_allies">Your team banned %1$s</string>
+    <string name="draft_bans_enemies">The enemy team banned %1$s</string>
+    <string name="draft_champion_id">Champion %1$d</string>
+    <string name="draft_swap_ally">%1$s (%2$s)</string>
+    <string name="draft_swap_action">%1$s, %2$s, %3$s</string>
+    <string name="draft_rune_id">Rune %1$d</string>
 
     <!-- Champion grid -->
     <string name="draft_choose_pick">Choose your champion</string>
@@ -135,4 +141,6 @@
     <!-- Errors -->
     <string name="draft_error_request">The client refused that. Try again.</string>
     <string name="draft_error_lock">Could not lock in. Is it still your turn?</string>
+    <string name="draft_recommended_unknown_games">%1$s win rate · — games</string>
+    <string name="draft_data_failed">Some game data could not be loaded.</string>
 </resources>

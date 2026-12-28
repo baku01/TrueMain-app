@@ -97,4 +97,6 @@
     <string name="tier_master">Mestre</string>
     <string name="tier_grandmaster">Grão-Mestre</string>
     <string name="tier_challenger">Desafiante</string>
+    <string name="link_unconfirmed">Não foi possível confirmar seu computador. Confira o vínculo nele ou leia um novo QR com a câmera.</string>
+    <string name="ready_dismiss">Dispensar</string>
 </resources>

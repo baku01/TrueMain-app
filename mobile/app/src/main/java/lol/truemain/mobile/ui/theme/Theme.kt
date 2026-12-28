@@ -10,9 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -65,6 +68,91 @@ data class TmColors(
     val tierC: Color,
     val tierD: Color,
 ) {
+    internal val softFill: Color = softFill(primary)
+    // Interpolation can lower contrast even when both endpoints are readable.
+    internal val selectedText: Color = lerp(primary, textHighlighted, 0.25f).takeIf { it.readableOn(softFill) } ?: primary
+
+    private fun softFill(accent: Color) = lerp(bg, accent, if (light) 0.12f else 0.18f)
+
+    /** Resolve text once, after the desktop tokens and the local fallbacks have been combined. */
+    internal fun forReading(): TmColors {
+        val fallback = if (light) TrueMainLight else TrueMainDark
+        return readablePalette() ?: checkNotNull(fallback.readablePalette())
+    }
+
+    private fun readablePalette(): TmColors? {
+        val ink = if (light) Color.Black else Color.White
+        val paper = if (light) Color.White else Color.Black
+        val surfaces = listOf(bg, bgMuted, bgElevated, bgAccented, pane, pane2)
+        fun Color.onSurfaces() = surfaces.all { readableOn(it) }
+
+        // Check the actual sRGB result, including fills tinted with the very colour being adjusted.
+        fun adjust(original: Color, toward: Color, fits: (Color) -> Boolean): Color? {
+            if (fits(original)) return original
+            var low = 0f
+            var high = 1f
+            var result = toward.takeIf(fits)
+            repeat(8) {
+                val fraction = (low + high) / 2
+                val candidate = lerp(original, toward, fraction)
+                if (fits(candidate)) {
+                    high = fraction
+                    result = candidate
+                } else {
+                    low = fraction
+                }
+            }
+            return result
+        }
+
+        val accent = adjust(primary, ink) {
+            it.onSurfaces() && it.readableOn(softFill(it)) &&
+                it.readableOn(it.copy(alpha = 0.14f).compositeOver(bg)) &&
+                it.readableOn(it.copy(alpha = 0.18f).compositeOver(pane))
+        } ?: return null
+        val selected = softFill(accent)
+        val header = accent.copy(alpha = 0.18f).compositeOver(pane)
+        fun historyFill(tone: Color) = tone.copy(alpha = if (light) 0.10f else 0.13f).compositeOver(pane)
+        val blue = adjust(ally, ink) { it.onSurfaces() && it.readableOn(historyFill(it)) } ?: return null
+        val red = adjust(enemy, ink) {
+            it.onSurfaces() && it.readableOn(historyFill(it)) && it.readableOn(header) &&
+                it.readableOn(it.copy(alpha = if (light) 0.12f else 0.20f).compositeOver(bg))
+        } ?: return null
+        val win = historyFill(blue)
+        val loss = historyFill(red)
+        fun textColor(color: Color, remake: Boolean = false) = adjust(color, ink) {
+            it.onSurfaces() && it.readableOn(selected) && it.readableOn(header) &&
+                it.readableOn(win) && it.readableOn(loss) && (!remake || it.readableOn(historyFill(it)))
+        }
+        val dimmed = textColor(textDimmed, remake = true) ?: return null
+        val metal = textColor(gold) ?: return null
+        val failure = textColor(error) ?: return null
+        val inverted = adjust(textInverted, paper) {
+            it.readableOn(accent) && it.readableOn(red) && it.readableOn(metal) && it.readableOn(failure)
+        } ?: return null
+        return copy(
+            primary = accent, textInverted = inverted,
+            text = textColor(text) ?: return null,
+            textHighlighted = textColor(textHighlighted) ?: return null,
+            textToned = textColor(textToned) ?: return null,
+            textMuted = textColor(textMuted) ?: return null,
+            textDimmed = dimmed,
+            gold = metal, success = textColor(success) ?: return null,
+            warning = textColor(warning) ?: return null,
+            error = failure,
+            dataGood = textColor(dataGood) ?: return null,
+            dataMid = textColor(dataMid) ?: return null,
+            dataBad = textColor(dataBad) ?: return null,
+            ally = blue, enemy = red,
+        )
+    }
+
+    private fun Color.readableOn(background: Color): Boolean {
+        val a = luminance() + 0.05f
+        val b = background.luminance() + 0.05f
+        return maxOf(a, b) >= 4.5f * minOf(a, b)
+    }
+
     companion object {
         /** TrueMain's dark theme, the app's default. */
         val TrueMainDark = TmColors(
@@ -88,7 +176,7 @@ data class TmColors(
             text = c(0x1C2535), textHighlighted = c(0x111827), textToned = c(0x2D3A4F), textMuted = c(0x45536B), textDimmed = c(0x61708A),
             success = c(0x16A34A), warning = c(0xD97706), error = c(0xDC2626),
             gold = c(0xA37A2C), dataGood = c(0x1A6FD6), dataMid = c(0x61708A), dataBad = c(0x45536B),
-            ally = c(0x4F8FFF), enemy = c(0xFF4D5E),
+            ally = c(0x3A5BDC), enemy = c(0xC81E34),
             tierS = c(0x1A6FD6), tierA = c(0xA8741A), tierB = c(0x647083), tierC = c(0x9A5A22), tierD = c(0x6B6265),
         )
 
@@ -141,18 +229,18 @@ object Tm {
     val Ink800: Color @Composable @ReadOnlyComposable get() = colors.bgAccented
     val Ink700: Color @Composable @ReadOnlyComposable get() = colors.borderAccented
     val Ink600: Color @Composable @ReadOnlyComposable get() = lerp(colors.borderAccented, colors.textDimmed, 0.35f)
-    val Ink500: Color @Composable @ReadOnlyComposable get() = lerp(colors.textDimmed, colors.bg, 0.25f)
+    val Ink500: Color @Composable @ReadOnlyComposable get() = colors.textDimmed
     val Ink400: Color @Composable @ReadOnlyComposable get() = colors.textDimmed
     val Ink300: Color @Composable @ReadOnlyComposable get() = colors.textMuted
     val Ink200: Color @Composable @ReadOnlyComposable get() = colors.text
     val Ink100: Color @Composable @ReadOnlyComposable get() = colors.textHighlighted
 
-    val Rose300: Color @Composable @ReadOnlyComposable get() = lerp(colors.primary, colors.textHighlighted, 0.25f)
+    val Rose300: Color @Composable @ReadOnlyComposable get() = colors.selectedText
     val Rose400: Color @Composable @ReadOnlyComposable get() = colors.primary
     val Rose500: Color @Composable @ReadOnlyComposable get() = colors.primary
     val Rose700: Color @Composable @ReadOnlyComposable get() = lerp(colors.primary, colors.bg, 0.35f)
     /** The accent's soft fill (Nuxt UI's `soft` variant): the primary laid thin over the page. */
-    val Rose950: Color @Composable @ReadOnlyComposable get() = lerp(colors.bg, colors.primary, if (colors.light) 0.12f else 0.18f)
+    val Rose950: Color @Composable @ReadOnlyComposable get() = colors.softFill
     val Gold: Color @Composable @ReadOnlyComposable get() = colors.gold
 
     /** Data colours: above average / win, average, below / loss. */
@@ -231,10 +319,17 @@ private val shapes = Shapes(
 
 @Composable
 fun TrueMainTheme(colors: TmColors = TmColors.TrueMainDark, content: @Composable () -> Unit) {
-    val scheme = (if (colors.light) lightColorScheme() else darkColorScheme()).copy(
+    val palette = remember(colors) { colors.forReading() }
+    CompositionLocalProvider(LocalTmColors provides palette) {
+        MaterialTheme(colorScheme = scheme(palette), typography = typography(), shapes = shapes, content = content)
+    }
+}
+
+private fun scheme(colors: TmColors) =
+    (if (colors.light) lightColorScheme() else darkColorScheme()).copy(
         primary = colors.primary,
         onPrimary = colors.textInverted,
-        primaryContainer = lerp(colors.bg, colors.primary, 0.18f),
+        primaryContainer = colors.softFill,
         onPrimaryContainer = colors.primary,
         secondary = colors.gold,
         onSecondary = colors.textInverted,
@@ -258,7 +353,3 @@ fun TrueMainTheme(colors: TmColors = TmColors.TrueMainDark, content: @Composable
         onError = colors.textInverted,
         scrim = Color.Black,
     )
-    CompositionLocalProvider(LocalTmColors provides colors) {
-        MaterialTheme(colorScheme = scheme, typography = typography(), shapes = shapes, content = content)
-    }
-}

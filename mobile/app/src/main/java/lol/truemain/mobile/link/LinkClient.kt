@@ -2,15 +2,16 @@ package lol.truemain.mobile.link
 
 import androidx.annotation.VisibleForTesting
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel as Queue
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -46,8 +47,6 @@ sealed interface LinkState {
     data class Revoked(val code: String) : LinkState
 }
 
-data class LinkEvent(val uri: String, val payload: JsonElement)
-
 data class LinkResponse(val status: Int, val body: JsonElement) {
     val ok: Boolean get() = status in 200..299
 }
@@ -76,8 +75,26 @@ class LinkClient(
     private val _paired = MutableStateFlow(store.desktop() != null)
     val paired: StateFlow<Boolean> = _paired.asStateFlow()
 
-    private val _events = MutableSharedFlow<LinkEvent>(extraBufferCapacity = 256)
-    val events: SharedFlow<LinkEvent> = _events
+    // Deliver documents in frame order. Reset them before exposing a new open connection to the UI.
+    internal var onReset: (Boolean) -> Unit = {}
+    internal var onOpen: () -> Unit = {}
+    internal var onWake: () -> Unit = {}
+    internal var onEvent: (String, JsonElement) -> Unit = { _, _ -> }
+
+    private fun publish(state: LinkState, newPair: Boolean = false) {
+        val unpaired = state is LinkState.NotPaired || state is LinkState.Revoked
+        if (state is LinkState.Open || unpaired || _state.value is LinkState.Open) onReset(unpaired || newPair)
+        _state.value = state
+        if (state is LinkState.Open) onOpen()
+    }
+
+    private suspend fun transition(state: LinkState) {
+        val owner = currentCoroutineContext()
+        synchronized(this) {
+            owner.ensureActive()
+            publish(state)
+        }
+    }
 
     private val queue = Queue<suspend () -> Unit>(Queue.UNLIMITED)
     private val socketClient = http.newBuilder()
@@ -87,12 +104,22 @@ class LinkClient(
 
     private var session: Session? = null
     private var loop: Job? = null
+    private var pairing = false
+
+    private fun stop() {
+        loop?.cancel()
+        loop = null
+        pairing = false
+        session?.close()
+        session = null
+    }
 
     init {
         scope.launch { for (work in queue) work() }
     }
 
     /** Keep the paired desktop's link open from now on. */
+    @Synchronized
     fun start() {
         if (loop?.isActive == true || store.desktop() == null) return
         loop = scope.launch { keepConnected() }
@@ -104,68 +131,70 @@ class LinkClient(
      * dropping a phone it stopped hearing). Ask it at once and, with no word
      * back within [WAKE_MILLIS], reconnect instead of showing a stale client.
      */
+    @Synchronized
     fun wake() {
         val current = session
-        if (_state.value is LinkState.Open && current != null && current.isOpen) current.probe() else retry()
+        if (_state.value is LinkState.Open) {
+            if (current?.isOpen == true) current.probe()
+            onWake()
+        } else retry()
     }
 
     /** Connect again at once (the player tapped retry, or came back to the app). */
+    @Synchronized
     fun retry() {
         // Never cancel an active pairing attempt when MainActivity.onResume() fires
         // right after the QR scanner activity closes or a truemain:// deep link opens.
-        if (_state.value is LinkState.Open || store.desktop() == null) return
-        loop?.cancel()
-        loop = null
+        if (pairing || _state.value is LinkState.Open || _state.value is LinkState.Revoked || store.desktop() == null) return
+        stop()
         start()
     }
 
     /** Pair with the desktop whose QR code was scanned; the result shows in `state`. */
+    @Synchronized
     fun pair(invite: Invite) {
-        loop?.cancel()
-        session?.close()
+        stop()
+        pairing = true
+        publish(LinkState.Connecting(invite.addresses.firstOrNull()))
         loop = scope.launch {
-            _state.value = LinkState.Connecting(invite.addresses.firstOrNull())
-            val addresses = try {
-                invite.addresses.ifEmpty {
-                    _state.value = LinkState.Searching
+            try {
+                val addresses = invite.addresses.ifEmpty {
+                    transition(LinkState.Searching)
                     discovery.scan().map { it.address }
                 }
-            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                var reason = "unreachable"
+                for (address in addresses) {
+                    transition(LinkState.Connecting(address))
+                    when (val outcome = attempt(address, Target.Pair(invite))) {
+                        is Outcome.Opened -> {
+                            if (awaitClose(outcome)) keepConnected()
+                            return@launch
+                        }
+                        is Outcome.Refused -> {
+                            reason = if (!outcome.authenticated && store.desktop() != null) UNCONFIRMED else outcome.code
+                            if (outcome.authenticated) break
+                        }
+                        Outcome.Unreachable -> Unit
+                    }
+                }
+                transition(LinkState.Offline(reason))
+            } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                emptyList()
+                transition(LinkState.Offline("unreachable"))
+            } finally {
+                synchronized(this@LinkClient) { if (isActive) pairing = false }
             }
-            for (address in addresses) {
-                _state.value = LinkState.Connecting(address)
-                val outcome = try {
-                    attempt(address, Target.Pair(invite))
-                } catch (cancel: kotlinx.coroutines.CancellationException) {
-                    throw cancel
-                } catch (_: Exception) {
-                    Outcome.Unreachable
-                }
-                if (outcome is Outcome.Opened) {
-                    awaitClose(outcome)
-                    keepConnected()
-                    return@launch
-                }
-                if (outcome is Outcome.Refused) {
-                    _state.value = LinkState.Offline(outcome.code)
-                    return@launch
-                }
-            }
-            _state.value = LinkState.Offline("unreachable")
         }
     }
 
     /** Unpair: this phone forgets the desktop (the desktop keeps its record until it forgets the phone too). */
+    @Synchronized
     fun forget() {
-        loop?.cancel()
-        loop = null
-        session?.close()
+        stop()
         store.forgetDesktop()
         _paired.value = false
-        _state.value = LinkState.NotPaired
+        publish(LinkState.NotPaired)
     }
 
     /** Answers every request in place of the desktop when set (screenshot tests); null in the app. */
@@ -174,97 +203,132 @@ class LinkClient(
 
     /** Shows [state] as if the link had reached it (screenshot tests). */
     @VisibleForTesting
+    @Synchronized
     internal fun showState(state: LinkState) {
         _paired.value = state !is LinkState.NotPaired && state !is LinkState.Revoked
-        _state.value = state
+        publish(state)
     }
 
-    suspend fun request(method: String, path: String, body: JsonElement? = null, timeoutMillis: Long = 10_000): LinkResponse {
+    suspend fun request(
+        method: String,
+        path: String,
+        body: JsonElement? = null,
+        timeoutMillis: Long = 10_000,
+        connection: LinkState.Open? = state.value as? LinkState.Open,
+    ): LinkResponse {
+        val current = synchronized(this) {
+            if (connection == null || _state.value !== connection) throw LinkUnavailable("not connected")
+            session?.takeIf { it.isOpen }
+        }
         fake?.let { return it(method, path, body) }
-        val current = session?.takeIf { it.isOpen } ?: throw LinkUnavailable("not connected")
+        if (current == null) throw LinkUnavailable("not connected")
         return current.request(method, path, body, timeoutMillis)
     }
 
     private sealed interface Outcome {
-        data class Opened(val session: Session, val pc: PcInfo) : Outcome
-        data class Refused(val code: String) : Outcome
+        data class Opened(val session: Session) : Outcome
+        data class Refused(val code: String, val authenticated: Boolean) : Outcome
         data object Unreachable : Outcome
     }
 
     private suspend fun keepConnected() {
         var pause = 1_000L
-        while (scope.isActive) {
-            val desktop = store.desktop() ?: run { _state.value = LinkState.NotPaired; return }
+        while (currentCoroutineContext().isActive) {
+            val desktop = store.desktop() ?: run { transition(LinkState.NotPaired); return }
             val target = Target.Resume(B64.decode(desktop.pcKey, KEY_LEN))
-            var outcome: Outcome = Outcome.Unreachable
-            for (address in desktop.addresses) {
-                _state.value = LinkState.Connecting(address)
-                outcome = attempt(address, target)
-                if (outcome !is Outcome.Unreachable) break
-            }
-            if (outcome is Outcome.Unreachable) {
-                _state.value = LinkState.Searching
-                for (found in discovery.scan()) {
-                    outcome = attempt(found.address, target)
-                    if (outcome !is Outcome.Unreachable) break
-                }
-            }
-            when (outcome) {
-                is Outcome.Opened -> {
-                    pause = 1_000L
-                    val code = awaitClose(outcome)
-                    if (code in REVOKED) {
-                        _state.value = LinkState.Revoked(code)
-                        return
+            var refusal: Outcome.Refused? = null
+
+            suspend fun tryAddresses(addresses: List<String>): Outcome.Opened? {
+                for (address in addresses) {
+                    transition(LinkState.Connecting(address))
+                    when (val result = attempt(address, target)) {
+                        is Outcome.Opened -> return result
+                        is Outcome.Refused -> {
+                            refusal = result
+                            if (result.authenticated) return null
+                        }
+                        Outcome.Unreachable -> Unit
                     }
-                    _state.value = LinkState.Offline(code)
                 }
-                is Outcome.Refused -> {
-                    // A resume the desktop cannot open: it holds another key now (reset).
-                    if (outcome.code in REVOKED || outcome.code == "bad-frame") {
-                        _state.value = LinkState.Revoked(outcome.code)
-                        return
-                    }
-                    _state.value = LinkState.Offline(outcome.code)
-                }
-                Outcome.Unreachable -> _state.value = LinkState.Offline(null)
+                return null
+            }
+
+            var opened = tryAddresses(desktop.addresses)
+            if (opened == null && refusal?.authenticated != true) {
+                transition(LinkState.Searching)
+                val candidates = discovery.scan().map { it.address }
+                opened = tryAddresses(candidates)
+            }
+            val rejected = refusal
+            if (opened != null) {
+                pause = 1_000L
+                if (!awaitClose(opened)) return
+            } else if (rejected != null && rejected.authenticated && rejected.code in REVOKED) {
+                transition(LinkState.Revoked(rejected.code))
+                return
+            } else {
+                // An address can now belong to a different desktop, even one we used before.
+                transition(LinkState.Offline(if (rejected?.authenticated == false) UNCONFIRMED else rejected?.code))
             }
             delay(pause)
             pause = (pause * 2).coerceAtMost(15_000L)
         }
     }
 
-    private suspend fun awaitClose(opened: Outcome.Opened): String {
-        val code = opened.session.closed.await()
-        if (session === opened.session) session = null
-        return code
+    /** Only a sealed refusal ends reconnection. A socket close reason alone is not proof. */
+    private suspend fun awaitClose(opened: Outcome.Opened): Boolean {
+        val current = opened.session
+        val code = try {
+            current.closed.await()
+        } finally {
+            synchronized(this) { if (session === current) session = null }
+            current.close()
+        }
+        val revoked = current.authenticatedError?.takeIf { it in REVOKED }
+        if (revoked != null) transition(LinkState.Revoked(revoked))
+        else transition(LinkState.Offline(if (code in REVOKED) UNCONFIRMED else code))
+        return revoked == null
     }
 
     private suspend fun attempt(address: String, target: Target): Outcome {
-        val attemptSession = Session(address, target)
-        session = attemptSession
+        val owner = currentCoroutineContext()
+        val attemptSession = synchronized(this) {
+            owner.ensureActive()
+            Session(address, target).also { session = it }
+        }
+        var active = false
         return try {
             val pc = withTimeout(HANDSHAKE_TIMEOUT) { attemptSession.opened.await() }
-            if (target is Target.Pair) {
-                store.saveDesktop(
-                    PairedDesktop(
-                        B64.encode(target.invite.pcKey),
-                        pc.name.ifEmpty { target.invite.name },
-                        (listOf(address) + pc.addresses).distinct(),
-                    ),
-                )
-                _paired.value = true
-            } else {
-                store.rememberAddress(address)
+            synchronized(this) {
+                owner.ensureActive()
+                if (target is Target.Pair) {
+                    store.saveDesktop(
+                        PairedDesktop(
+                            B64.encode(target.invite.pcKey),
+                            pc.name.ifEmpty { target.invite.name },
+                            (listOf(address) + pc.addresses).distinct(),
+                        ),
+                    )
+                    pairing = false
+                    _paired.value = true
+                } else {
+                    store.rememberAddress(address)
+                }
+                publish(LinkState.Open(pc, address), newPair = target is Target.Pair)
+                active = true
             }
-            _state.value = LinkState.Open(pc, address)
-            Outcome.Opened(attemptSession, pc)
+            Outcome.Opened(attemptSession)
         } catch (error: LinkException) {
-            attemptSession.close()
-            if (error.code in TRANSPORT) Outcome.Unreachable else Outcome.Refused(error.code)
+            if (error.code in TRANSPORT) Outcome.Unreachable
+            else Outcome.Refused(error.code, attemptSession.authenticatedError == error.code)
         } catch (_: TimeoutCancellationException) {
-            attemptSession.close()
             Outcome.Unreachable
+        } finally {
+            if (!active) {
+                synchronized(this) { if (session === attemptSession) session = null }
+                attemptSession.close()
+            }
+            attemptSession.activated.complete(Unit)
         }
     }
 
@@ -275,6 +339,10 @@ class LinkClient(
         private val pending = HashMap<Long, CompletableDeferred<LinkResponse>>()
         private var pinger: Job? = null
         val opened = CompletableDeferred<PcInfo>()
+        val activated = CompletableDeferred<Unit>()
+        val authenticatedError get() = link.authenticatedError
+
+        private fun current() = synchronized(this@LinkClient) { session === this && !closed.isCompleted }
         /** When the desktop was last heard from, any frame at all: the link's only proof of life. */
         @Volatile private var lastHeard = System.nanoTime()
         val closed = CompletableDeferred<String>()
@@ -289,7 +357,7 @@ class LinkClient(
         }
 
         override fun onOpen(webSocket: WebSocket, response: Response) {
-            queue.trySend { send(hello) }
+            queue.trySend { if (current()) send(hello) }
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -323,7 +391,7 @@ class LinkClient(
         }
 
         private suspend fun receive(frame: Frame) {
-            if (closed.isCompleted) return
+            if (!current()) return
             val steps = try {
                 link.receive(frame)
             } catch (error: LinkException) {
@@ -332,10 +400,12 @@ class LinkClient(
             }
             for (step in steps) {
                 when (step) {
-                    is PhoneStep.Send -> send(step.frame)
+                    is PhoneStep.Send -> if (current()) send(step.frame)
                     is PhoneStep.Opened -> {
                         isOpen = true
                         opened.complete(step.pc)
+                        activated.await()
+                        if (!current()) return
                         lastHeard = System.nanoTime()
                         pinger = scope.launch {
                             while (isActive && isOpen) {
@@ -346,12 +416,16 @@ class LinkClient(
                                     queue.trySend { finish(SILENT) }
                                     break
                                 }
-                                queue.trySend { if (isOpen) runCatching { send(link.ping()) } }
+                                queue.trySend { if (isOpen && current()) runCatching { send(link.ping()) } }
                             }
                         }
                     }
-                    is PhoneStep.Response -> pending.remove(step.id)?.complete(LinkResponse(step.status, step.body))
-                    is PhoneStep.Event -> _events.emit(LinkEvent(step.uri, step.payload))
+                    is PhoneStep.Response -> synchronized(this@LinkClient) {
+                        if (current()) pending.remove(step.id)?.complete(LinkResponse(step.status, step.body))
+                    }
+                    is PhoneStep.Event -> synchronized(this@LinkClient) {
+                        if (current()) onEvent(step.uri, step.payload)
+                    }
                 }
             }
         }
@@ -360,7 +434,7 @@ class LinkClient(
             val answer = CompletableDeferred<LinkResponse>()
             var id = -1L
             queue.send {
-                if (!isOpen) {
+                if (!isOpen || !current()) {
                     answer.completeExceptionally(LinkUnavailable("not connected"))
                 } else {
                     val (requestId, frame) = link.request(method, path, body)
@@ -382,7 +456,7 @@ class LinkClient(
         /** A ping now, and the link dropped (so reconnected) if the desktop does not answer it soon. */
         fun probe() {
             val asked = System.nanoTime()
-            queue.trySend { if (isOpen) runCatching { send(link.ping()) } }
+            queue.trySend { if (isOpen && current()) runCatching { send(link.ping()) } }
             scope.launch {
                 delay(WAKE_MILLIS)
                 if (isOpen && lastHeard - asked < 0) queue.trySend { finish(SILENT) }
@@ -401,27 +475,29 @@ class LinkClient(
         }
 
         fun close() {
+            socket.cancel()
             queue.trySend { finish("closed") }
         }
     }
 
-    private companion object {
-        const val HANDSHAKE_TIMEOUT = 8_000L
-        const val PING_EVERY = 10_000L
+    companion object {
+        internal const val UNCONFIRMED = "desktop-unconfirmed"
+        private const val HANDSHAKE_TIMEOUT = 8_000L
+        private const val PING_EVERY = 10_000L
 
         /** No frame from the desktop for this long, pongs included: the link is dead. */
-        const val SILENCE_MILLIS = 25_000L
+        private const val SILENCE_MILLIS = 25_000L
 
         /** How long a ping sent on waking may take to be answered. */
-        const val WAKE_MILLIS = 3_000L
+        private const val WAKE_MILLIS = 3_000L
 
         /** Why a link that went quiet was dropped; a reconnect follows, as for any loss. */
-        const val SILENT = "silent"
+        private const val SILENT = "silent"
 
         /** The desktop dropped this phone for good: retrying cannot help. */
-        val REVOKED = setOf("unknown-phone", "forgotten")
+        private val REVOKED = setOf("unknown-phone", "forgotten")
 
         /** Not a refusal by the desktop: the address did not answer as one. */
-        val TRANSPORT = setOf("unreachable", "closed")
+        private val TRANSPORT = setOf("unreachable", "closed")
     }
 }

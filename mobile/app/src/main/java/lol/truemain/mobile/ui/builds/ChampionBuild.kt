@@ -234,16 +234,11 @@ private fun BuildBody(answer: JsonElement, championId: Int, data: GameData?) {
 @Composable
 private fun Overview(answer: JsonElement) {
     val games = answer.int("totalGames")
-    val wins = answer.int("totalWins")
-    val winRate = if (games != null && wins != null && games > 0) wins.toDouble() / games else null
+    val winRate = answer.double("winRate")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            winRate?.let {
-                StatTile(stringResource(R.string.builds_win), percent(it), winRateColor(it), Modifier.weight(1f))
-            }
-            games?.let {
-                StatTile(stringResource(R.string.builds_total_games), it.toString(), Tm.Ink100, Modifier.weight(1f))
-            }
+            StatTile(stringResource(R.string.builds_win), percent(winRate), winRateColor(winRate), Modifier.weight(1f))
+            StatTile(stringResource(R.string.builds_total_games), games?.toString() ?: "—", Tm.Ink100, Modifier.weight(1f))
             answer.str("patch")?.let {
                 StatTile(stringResource(R.string.builds_patch_label), it, Tm.Ink100, Modifier.weight(1f))
             }

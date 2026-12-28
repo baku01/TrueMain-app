@@ -4,9 +4,17 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -20,6 +28,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.EventListener
@@ -38,17 +48,32 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import lol.truemain.mobile.R
 import lol.truemain.mobile.TrueMainApp
+import lol.truemain.mobile.data.GameData
+import lol.truemain.mobile.lcu.get
+import lol.truemain.mobile.lcu.list
+import lol.truemain.mobile.lcu.long
 import lol.truemain.mobile.link.LinkResponse
 import lol.truemain.mobile.link.LinkState
 import lol.truemain.mobile.link.PcInfo
 import lol.truemain.mobile.session.Session
 import lol.truemain.mobile.ui.TrueMainRoot
+import lol.truemain.mobile.ui.draft.BenchPanel
+import lol.truemain.mobile.ui.draft.Draft
+import lol.truemain.mobile.ui.draft.rememberDraftActions
+import lol.truemain.mobile.ui.draft.spellsFor
 import lol.truemain.mobile.ui.theme.Tm
 import lol.truemain.mobile.ui.theme.TrueMainTheme
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -155,16 +180,86 @@ class ScreenshotTest {
     }
 
     @Test
-    fun readyCheck() {
+    fun readyCheck() = recordReadyCheck("06-ready-check")
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun readyCheckLandscape() = recordReadyCheck("06b-ready-check-landscape")
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xxhdpi", fontScale = 1.3f)
+    fun readyCheckShortLandscape() {
+        val fake = checkNotNull(graph.link.fake)
+        graph.link.fake = { method, path, body ->
+            if (method == "POST" && path == "${Session.READY_CHECK}/accept") LinkResponse(500, JsonNull)
+            else fake(method, path, body)
+        }
+        recordReadyCheck("06c-ready-check-360dp")
+        compose.onNode(hasText("Accept")).performClick()
+        val error = hasText(app.getString(R.string.error_generic))
+        settle { error.exists() }
+        captureScreen("06d-ready-check-360dp-error")
+        compose.onNode(error).assertIsDisplayed()
+        assertReadyActions()
+    }
+
+    @Test
+    fun readyCheckOverHistory() {
+        connected("None")
+        val detail = Fixtures.history()["games"].list("games").first()
+        answers["/lol-match-history/v1/games/${detail.long("gameId")}"] = detail
+        show()
+        val victory = hasText("Victory") and hasClickAction()
+        settle { victory.exists() }
+        compose.onAllNodes(victory).onFirst().performClick()
+        val close = hasContentDescription(app.getString(R.string.history_close))
+        settle { close.exists() }
+        compose.onNode(close).assertIsDisplayed()
+
+        showReadyCheck()
+        captureScreen("06e-ready-check-over-history")
+        assertReadyActions()
+        compose.onNode(close).assertDoesNotExist()
+
+        answers[Session.GAMEFLOW_PHASE] = Fixtures.phase("Matchmaking")
+        answers.remove(Session.READY_CHECK)
+        runBlocking { graph.session.refresh(Session.GAMEFLOW_PHASE) }
+        settle { !hasText("Accept").exists() && close.exists() }
+        compose.onNode(hasText("Accept")).assertDoesNotExist()
+        compose.onNode(close).assertIsDisplayed()
+        captureScreen("06f-history-restored")
+    }
+
+    private fun recordReadyCheck(name: String) {
         connected(
             "ReadyCheck",
             Session.LOBBY to Fixtures.lobby,
             Session.SEARCH to Fixtures.found,
-            Session.READY_CHECK to Fixtures.readyCheck,
         )
         show()
-        settle { hasText("Accept", substring = true).exists() }
-        capture("06-ready-check")
+        settle()
+        showReadyCheck()
+        captureScreen(name)
+        assertReadyActions()
+    }
+
+    // Start the real session deadline only after the underlying screen and its images have settled.
+    private fun showReadyCheck() {
+        answers[Session.GAMEFLOW_PHASE] = Fixtures.phase("ReadyCheck")
+        answers[Session.READY_CHECK] = Fixtures.readyCheck
+        runBlocking {
+            graph.session.refresh(Session.GAMEFLOW_PHASE)
+            graph.session.refresh(Session.READY_CHECK)
+        }
+        settle { hasText("Accept").exists() }
+    }
+
+    private fun assertReadyActions() {
+        val minimum = 48 * app.resources.displayMetrics.density
+        for (label in listOf("Accept", "Decline")) {
+            val bounds = compose.onNode(hasText(label) and hasClickAction()).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("$label must have a 48 dp target", bounds.width >= minimum && bounds.height >= minimum)
+        }
     }
 
     @Test
@@ -175,6 +270,8 @@ class ScreenshotTest {
         capture("07-draft-pick")
         scrollTo(hasText("Your team", ignoreCase = true))
         capture("08-draft-pick-teams")
+        compose.onNode(hasContentDescription("Your team banned Yasuo", substring = true)).assertExists()
+        compose.onNode(hasContentDescription("The enemy team banned Draven", substring = true)).assertExists()
     }
 
     @Test
@@ -184,9 +281,115 @@ class ScreenshotTest {
         show()
         settle(timeout = 60_000) { hasText("Apply these runes").exists() }
         capture("09-draft-locked")
+        scrollTo(hasText("Choose a skin"))
         compose.onNode(hasText("Choose a skin")).performClick()
         settle { hasText("K/DA Ahri").exists() }
         captureScreen("10-draft-skins")
+        compose.onNode(hasText("K/DA Ahri") and hasClickAction()).assertExists()
+        answers[Session.CHAMP_SELECT] = Fixtures.champSelect(locked = true, skin = 103085)
+        runBlocking { graph.session.refresh(Session.CHAMP_SELECT) }
+        settle()
+        compose.onNode(hasText("Ruby") and hasClickAction()).assertIsSelected()
+        val locked = hasStateDescription(app.getString(R.string.draft_skin_locked))
+        compose.onNode(hasText("Obsidian") and hasClickAction() and locked).assertIsNotSelected()
+    }
+
+    @Test
+    fun benchBeforeCatalogue() = checkBenchLabel("Champion 103")
+
+    @Test
+    @Config(qualifiers = "pt-rBR-w411dp-h891dp-xxhdpi")
+    fun benchBeforeCataloguePortuguese() = checkBenchLabel("Campeão 103")
+
+    private fun checkBenchLabel(fallback: String) {
+        val catalogue = mutableStateOf<GameData?>(null)
+        val draft = Draft.of(Fixtures.champSelect(locked = false)).copy(bench = listOf(103))
+        val snackbar = SnackbarHostState()
+        compose.setContent {
+            TrueMainTheme { BenchPanel(draft, catalogue.value, rememberDraftActions(snackbar)) }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNode(hasText(fallback) and hasClickAction()).assertIsDisplayed()
+        compose.runOnIdle { catalogue.value = checkNotNull(graph.staticData.data.value) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNode(hasText("Ahri") and hasClickAction()).assertIsDisplayed()
+        compose.onNode(hasText(fallback)).assertDoesNotExist()
+    }
+
+    @Test
+    fun draftTradesAndPages() {
+        val pages = JsonArray(Fixtures.runePages.jsonArray.take(2).map {
+            JsonObject(it.jsonObject + ("name" to JsonPrimitive("Default")))
+        })
+        connected(
+            "ChampSelect", *draft(locked = true),
+            Session.CHAMP_SELECT to Fixtures.champSelect(locked = true, withTrades = true),
+            Session.RUNE_PAGES to pages,
+        )
+        show()
+        settle { hasText("Pages").exists() }
+        for (action in listOf("Accept", "Decline")) {
+            compose.onNode(hasContentDescription("$action, Trade champions, Oner (Lee Sin)") and hasClickAction()).assertExists()
+        }
+        compose.onNode(hasContentDescription("Ask, Trade champions, Jinx") and hasClickAction()).assertExists()
+        scrollTo(hasText("Pages"))
+        compose.onNode(hasText("Pages")).performClick()
+        val first = hasContentDescription("Default, Domination, Electrocute", substring = true) and hasClickAction()
+        val second = hasContentDescription("Default, Sorcery, Arcane Comet", substring = true) and hasClickAction()
+        settle { first.exists() && second.exists() }
+        compose.onNode(first).assertIsSelected()
+        compose.onNode(second).assertIsNotSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun spellsLandscape() {
+        openSpells()
+        captureScreen("10b-spells-landscape")
+        val d = compose.onNode(hasContentDescription("Key D, Flash") and hasClickAction())
+        val f = compose.onNode(hasContentDescription("Key F, Ignite") and hasClickAction())
+        d.assertIsSelected()
+        f.assertIsNotSelected().performClick()
+        compose.mainClock.advanceTimeByFrame()
+        f.assertIsSelected()
+        d.assertIsNotSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "w480dp-h320dp-land-xxhdpi", fontScale = 1.3f)
+    fun spellsScrollAndDismiss() {
+        openSpells()
+        val key = hasContentDescription("Key D, Flash") and hasClickAction()
+        val sheet = compose.onNode(verticalList and hasScrollAction() and hasAnyDescendant(key))
+        val range = sheet.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertTrue(range.maxValue() > 0f)
+        sheet.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, range.maxValue()) }
+        settle()
+        val last = spellsFor(checkNotNull(graph.staticData.data.value), "CLASSIC").last()
+        compose.onNode(hasText(last.name) and hasClickAction()).assertIsDisplayed()
+        captureScreen("10c-spells-last")
+
+        val bottom = range.value()
+        sheet.performTouchInput { swipeDown(startY = height * 0.25f, endY = height * 0.4f, durationMillis = 450L) }
+        settle()
+        sheet.assertIsDisplayed()
+        assertTrue(range.value() < bottom)
+        sheet.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -range.maxValue()) }
+        settle()
+        compose.onNode(key).assertIsDisplayed()
+        sheet.performTouchInput { swipeDown(durationMillis = 150L) }
+        settle { !key.exists() }
+        compose.onNode(key).assertDoesNotExist()
+    }
+
+    private fun openSpells() {
+        connected("ChampSelect", *draft(locked = true))
+        show()
+        val change = hasText("Change spells")
+        settle { change.exists() }
+        scrollTo(change)
+        compose.onNode(change).performClick()
+        settle { hasText("Flash").exists() }
     }
 
     @Test
@@ -197,6 +400,19 @@ class ScreenshotTest {
         capture("11-game")
         scrollTo(hasText("Lehends"))
         capture("12-game-red-side")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h640dp-port-xxhdpi", fontScale = 1.3f)
+    fun buildsLargeFont() {
+        connected("None")
+        show()
+        settle()
+        compose.onNode(hasText("Builds")).performClick()
+        settle(timeout = 60_000) { hasText("Patch", substring = true).exists() }
+        capture("13b-builds-320dp-font-1.3")
+        val row = hasClickAction() and hasText("Win") and hasText("Pick") and hasText("Ban")
+        compose.onAllNodes(row).onFirst().assertIsDisplayed()
     }
 
     @Test
@@ -246,7 +462,7 @@ class ScreenshotTest {
     private fun scrollTo(matcher: SemanticsMatcher) {
         val list = compose.onAllNodes(hasScrollAction() and verticalList).onFirst()
         val top = list.fetchSemanticsNode().boundsInRoot.top
-        val target = compose.onAllNodes(matcher).onFirst().fetchSemanticsNode().boundsInRoot.top
+        val target = compose.onAllNodes(matcher).onFirst().fetchSemanticsNode().positionInRoot.y
         val margin = 16 * app.resources.displayMetrics.density
         list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, target - top - margin) }
         settle()

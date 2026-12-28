@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -34,8 +35,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +50,7 @@ import lol.truemain.mobile.R
 import lol.truemain.mobile.data.Art
 import lol.truemain.mobile.data.GameData
 import lol.truemain.mobile.data.Position
+import lol.truemain.mobile.graph
 import lol.truemain.mobile.ui.components.ChampionIcon
 import lol.truemain.mobile.ui.components.Chip
 import lol.truemain.mobile.ui.components.Eyebrow
@@ -54,18 +59,12 @@ import lol.truemain.mobile.ui.components.PositionIcon
 import lol.truemain.mobile.ui.components.RemoteImage
 import lol.truemain.mobile.ui.theme.Tm
 
-/**
- * Milliseconds left in the phase, ticked on the phone. The client only sends
- * the remaining time when the session changes, so the count is anchored to the
- * last value received and re-anchored on each new one.
- */
+/** The session dates the sample, even when the player is looking at another tab. */
 @Composable
-fun rememberCountdown(timeLeftMs: Long, phase: String, running: Boolean = true): Long {
-    var left by remember { mutableLongStateOf(timeLeftMs) }
-    LaunchedEffect(timeLeftMs, phase, running) {
-        left = timeLeftMs
+fun rememberCountdown(deadline: Long, running: Boolean): Long {
+    var left by remember(deadline) { mutableLongStateOf((deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)) }
+    LaunchedEffect(deadline, running) {
         if (!running) return@LaunchedEffect
-        val deadline = SystemClock.elapsedRealtime() + timeLeftMs
         while (true) {
             left = (deadline - SystemClock.elapsedRealtime()).coerceAtLeast(0)
             if (left == 0L) break
@@ -89,7 +88,7 @@ private fun draftPhaseLabel(phase: String): String = stringResource(
 /** The phase, its countdown, and where the player stands in the turn order. */
 @Composable
 fun DraftHeader(draft: Draft, online: Boolean = true) {
-    val left = rememberCountdown(draft.timeLeftMs, draft.phase, running = online)
+    val left = rememberCountdown(draft.deadlineMs, running = online)
     // The longest time seen in this phase stands for its length: the client never sends the total.
     var total by remember(draft.phase) { mutableLongStateOf(0L) }
     if (draft.timeLeftMs > total) total = draft.timeLeftMs
@@ -179,7 +178,7 @@ fun TeamsPanel(draft: Draft, data: GameData?) {
                 }
             }
         }
-        BansRow(draft)
+        BansRow(draft, data)
     }
 }
 
@@ -318,20 +317,26 @@ private fun CellRow(cell: Cell, data: GameData?, ally: Boolean, me: Boolean, act
 
 /** Each side's bans; an empty slot is a ban not made (or not revealed yet). */
 @Composable
-private fun BansRow(draft: Draft) {
+private fun BansRow(draft: Draft, data: GameData?) {
     if (draft.myBans.isEmpty() && draft.theirBans.isEmpty()) return
+    val roster = data ?: LocalContext.current.graph.staticData.preview.collectAsState().value
     Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Eyebrow(stringResource(R.string.draft_bans))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Bans(draft.myBans, Tm.Blue)
-            Bans(draft.theirBans, Tm.Red)
+            Bans(draft.myBans, Tm.Blue, roster, R.string.draft_bans_allies)
+            Bans(draft.theirBans, Tm.Red, roster, R.string.draft_bans_enemies)
         }
     }
 }
 
 @Composable
-private fun Bans(bans: List<Int>, color: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+private fun Bans(bans: List<Int>, color: Color, data: GameData?, label: Int) {
+    val names = bans.filter { it > 0 }.map { id ->
+        data?.championName(id).orEmpty().ifBlank { stringResource(R.string.draft_champion_id, id) }
+    }
+    val description = if (names.isEmpty()) null else stringResource(label, names.joinToString(", "))
+    val modifier = if (description == null) Modifier else Modifier.semantics { contentDescription = description }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         bans.forEach { id ->
             Box(Modifier.border(1.dp, color.copy(alpha = 0.55f), RoundedCornerShape(5.dp)).padding(1.dp)) {
                 if (id > 0) ChampionIcon(id, 22.dp, grayscale = true) else Box(Modifier.size(22.dp).width(22.dp))

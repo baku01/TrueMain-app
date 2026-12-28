@@ -55,6 +55,8 @@ internal fun TeamPanel(game: LiveGame, side: Side, clock: Double, data: GameData
 
 @Composable
 private fun PlayerRow(player: LivePlayer, clock: Double, data: GameData?) {
+    val champion = data?.championName(player.championId).orEmpty().ifBlank { player.championName }
+    val name = player.name.substringBefore('#').ifBlank { champion }
     Row(
         Modifier
             .fillMaxWidth()
@@ -65,7 +67,10 @@ private fun PlayerRow(player: LivePlayer, clock: Double, data: GameData?) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
-            ChampionIcon(player.championId, 40.dp, grayscale = player.dead)
+            ChampionIcon(
+                player.championId, 40.dp, grayscale = player.dead,
+                contentDescription = champion.takeUnless { it.equals(name, ignoreCase = true) },
+            )
             if (player.dead && player.respawnAt != null) {
                 Box(
                     Modifier
@@ -87,7 +92,7 @@ private fun PlayerRow(player: LivePlayer, clock: Double, data: GameData?) {
         SpellStack(player.spellIds, 18.dp, data)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                player.name.substringBefore('#').ifEmpty { player.championName },
+                name,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (player.isMe) Tm.Rose300 else Tm.Ink100,
                 fontWeight = if (player.isMe) FontWeight.SemiBold else FontWeight.Normal,
@@ -126,7 +131,9 @@ internal fun BoxScope.LevelBadge(level: Int) {
 @Composable
 internal fun SpellStack(spellIds: List<Int?>, size: Dp, data: GameData?) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        spellIds.take(2).forEach { id -> RemoteImage(data?.spellIcon(id), size, shape = RoundedCornerShape(4.dp)) }
+        spellIds.take(2).forEach { id ->
+            RemoteImage(data?.spellIcon(id), size, shape = RoundedCornerShape(4.dp), contentDescription = id?.let { data?.spells?.get(it)?.name })
+        }
     }
 }
 

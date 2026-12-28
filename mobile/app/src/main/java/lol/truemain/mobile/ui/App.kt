@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import lol.truemain.mobile.R
 import lol.truemain.mobile.graph
+import lol.truemain.mobile.link.LinkClient
 import lol.truemain.mobile.link.LinkState
 import lol.truemain.mobile.ui.builds.BuildsScreen
 import lol.truemain.mobile.ui.components.TmIcons
@@ -95,7 +96,7 @@ fun TrueMainRoot() {
                 Box(Modifier.weight(1f).fillMaxWidth()) { ConnectScreen(state) }
             }
         }
-        else -> Main(state)
+        else -> ReadyCheckOverlay { Main(state) }
     }
 }
 
@@ -107,36 +108,38 @@ private fun Main(state: LinkState) {
     var openBuildRequest by remember { mutableStateOf<Pair<Int, String?>?>(null) }
     val stateHolder = rememberSaveableStateHolder()
     val liveTab = tabFor(phase)
-    LaunchedEffect(phase) { liveTab?.let { tab = it } }
+    var previousPhase by rememberSaveable { mutableStateOf(phase) }
+    LaunchedEffect(phase) {
+        // Returning to the queue after a ready check must not replace the player's open screen.
+        if (liveTab != null && !(previousPhase == "ReadyCheck" && liveTab == Tab.Play)) tab = liveTab
+        previousPhase = phase
+    }
 
     Scaffold(
         containerColor = Tm.Ink950,
         topBar = { TmTopBar(state) },
         bottomBar = { TmBottomBar(current = tab, live = liveTab, onSelect = { tab = it }) },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            Column(Modifier.fillMaxSize()) {
-                ConnectionBanner(state)
-                UpdateBanner()
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    stateHolder.SaveableStateProvider(tab) {
-                        when (tab) {
-                            Tab.Home -> HomeScreen()
-                            Tab.Play -> PlayScreen()
-                            Tab.Draft -> DraftScreen(onOpenFullBuild = { championId, position ->
-                                openBuildRequest = championId to position
-                                tab = Tab.Builds
-                            })
-                            Tab.Game -> GameScreen()
-                            Tab.Builds -> BuildsScreen(
-                                externalTarget = openBuildRequest,
-                                onExternalConsumed = { openBuildRequest = null },
-                            )
-                        }
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            ConnectionBanner(state)
+            UpdateBanner()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                stateHolder.SaveableStateProvider(tab) {
+                    when (tab) {
+                        Tab.Home -> HomeScreen()
+                        Tab.Play -> PlayScreen()
+                        Tab.Draft -> DraftScreen(onOpenFullBuild = { championId, position ->
+                            openBuildRequest = championId to position
+                            tab = Tab.Builds
+                        })
+                        Tab.Game -> GameScreen()
+                        Tab.Builds -> BuildsScreen(
+                            externalTarget = openBuildRequest,
+                            onExternalConsumed = { openBuildRequest = null },
+                        )
                     }
                 }
             }
-            ReadyCheckOverlay()
         }
     }
 }
@@ -158,7 +161,7 @@ private fun ConnectionBanner(state: LinkState) {
         if (offline) {
             Box(Modifier.size(8.dp).background(Tm.Red, CircleShape))
             Text(
-                linkError(state.code),
+                if (state.code == LinkClient.UNCONFIRMED) stringResource(R.string.link_unconfirmed) else linkError(state.code),
                 style = MaterialTheme.typography.labelMedium,
                 color = Tm.Ink100,
                 modifier = Modifier.weight(1f),
@@ -305,12 +308,12 @@ private fun TmBottomBar(current: Tab, live: Tab?, onSelect: (Tab) -> Unit) {
 @Composable
 private fun LinkMenu() {
     val graph = LocalContext.current.graph
-    var open by remember { mutableStateOf(false) }
-    var confirmForget by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
+    var confirmForget by rememberSaveable { mutableStateOf(false) }
     IconButton(onClick = { open = true }) {
         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.menu_more), tint = Tm.Ink300)
     }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+    if (!LocalReadyCheckVisible.current) DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         DropdownMenuItem(text = { Text(stringResource(R.string.update_check)) }, onClick = {
             open = false
             graph.updater.check(silent = false)
@@ -321,18 +324,30 @@ private fun LinkMenu() {
         })
     }
     if (confirmForget) {
+        ForgetConfirmation(
+            onDismiss = { confirmForget = false },
+            onConfirm = {
+                confirmForget = false
+                graph.link.forget()
+            },
+        )
+    }
+}
+
+@Composable
+internal fun ForgetConfirmation(onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AppWindow {
         AlertDialog(
-            onDismissRequest = { confirmForget = false },
+            onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.confirm_unpair_title)) },
             text = { Text(stringResource(R.string.confirm_unpair_body)) },
             confirmButton = {
-                TextButton(shape = Tm.ButtonShape, onClick = {
-                    confirmForget = false
-                    graph.link.forget()
-                }) { Text(stringResource(R.string.action_confirm), color = Tm.Red) }
+                TextButton(shape = Tm.ButtonShape, onClick = onConfirm) {
+                    Text(stringResource(R.string.action_confirm), color = Tm.Red)
+                }
             },
             dismissButton = {
-                TextButton(shape = Tm.ButtonShape, onClick = { confirmForget = false }) {
+                TextButton(shape = Tm.ButtonShape, onClick = onDismiss) {
                     Text(stringResource(R.string.action_cancel), color = Tm.Ink300)
                 }
             },

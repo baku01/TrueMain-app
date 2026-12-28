@@ -42,6 +42,7 @@ import lol.truemain.mobile.lcu.str
 import lol.truemain.mobile.link.LinkState
 import lol.truemain.mobile.session.Session
 import lol.truemain.mobile.ui.components.ChampionIcon
+import lol.truemain.mobile.ui.components.championLabel
 import lol.truemain.mobile.ui.components.EmptyState
 import lol.truemain.mobile.ui.components.Eyebrow
 import lol.truemain.mobile.ui.components.Loading
@@ -133,7 +134,7 @@ private fun HistoryRow(game: MatchSummary, data: GameData?, onClick: () -> Unit)
         ) {
             Box(Modifier.width(3.dp).height(54.dp).background(tone, RoundedCornerShape(2.dp)))
             Box {
-                ChampionIcon(me.championId, 46.dp)
+                ChampionIcon(me.championId, 46.dp, contentDescription = data.championLabel(me.championId))
                 LevelBadge(me.level)
             }
             SpellStack(me.spellIds, 21.dp, data)

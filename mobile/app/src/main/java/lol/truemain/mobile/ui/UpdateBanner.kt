@@ -36,6 +36,22 @@ import lol.truemain.mobile.update.UpdateState
 @Composable
 fun UpdateBanner(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val session = context.graph.session
+    val retryAvailable by session.retryAvailable.collectAsState()
+    if (retryAvailable) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.error_generic),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = Tm.Ink100,
+            )
+            TextButton(onClick = session::retryFailed) { Text(stringResource(R.string.link_retry)) }
+        }
+    }
     val updater = context.graph.updater
     val state by updater.state.collectAsState()
 

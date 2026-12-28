@@ -1,5 +1,6 @@
 package lol.truemain.mobile.link
 
+import android.app.Application
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -7,11 +8,12 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -32,14 +34,15 @@ import org.robolectric.annotation.Config
  * the `MainActivity.onResume()` -> `retry()` race right after scanning a QR code.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], application = Application::class)
 class LinkClientPairingTest {
 
     @Test
     fun pairingSurvivesOnResumeRetryAndCompletesHandshake() = runBlocking {
         val pcKeys = KeyPair.generate()
         val token = randomBytes(TOKEN_LEN)
-        val server = FakeDesktopServer(pcKeys, token, "TEST-PC")
+        val gate = CountDownLatch(1)
+        val server = FakeDesktopServer(pcKeys, token, "TEST-PC", gate = gate)
         server.start()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
@@ -56,14 +59,16 @@ class LinkClientPairingTest {
 
             client.pair(invite)
             // Simulate MainActivity.onResume() firing right as the QR scanner closes.
-            delay(5)
+            assertTrue(server.helloSeen.await(5, TimeUnit.SECONDS))
             client.retry()
+            gate.countDown()
 
             val open = withTimeout(5_000) { client.state.first { it is LinkState.Open } } as LinkState.Open
             assertEquals("TEST-PC", open.pc.name)
             assertTrue("client should be marked paired", client.paired.value)
             assertEquals("TEST-PC", store.desktop()?.name)
         } finally {
+            gate.countDown()
             scope.cancel()
             server.close()
         }
@@ -96,6 +101,86 @@ class LinkClientPairingTest {
         }
     }
 
+    @Test
+    fun wakingDuringReplacementPairingDoesNotResumeTheOldPc() = runBlocking {
+        val keys = KeyPair.generate()
+        val token = randomBytes(TOKEN_LEN)
+        val gate = CountDownLatch(1)
+        val server = FakeDesktopServer(keys, token, "NEW", gate = gate)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            server.start()
+            val context = RuntimeEnvironment.getApplication()
+            val store = InMemoryPairingStore(context)
+            store.saveDesktop(PairedDesktop(B64.encode(KeyPair.generate().public), "OLD", emptyList()))
+            val http = OkHttpClient()
+            val client = LinkClient(store, Discovery(context, http), http, scope)
+            client.pair(Invite(keys.public, token, listOf("127.0.0.1:${server.port}"), "NEW"))
+            assertTrue(server.helloSeen.await(5, TimeUnit.SECONDS))
+            client.wake()
+            gate.countDown()
+            withTimeout(5_000) { client.state.first { it is LinkState.Open } }
+            assertEquals("NEW", store.desktop()?.name)
+        } finally {
+            gate.countDown()
+            scope.cancel()
+            server.close()
+        }
+    }
+
+    @Test
+    fun forgettingDuringHandshakeClosesThePendingSocket() = runBlocking {
+        val keys = KeyPair.generate()
+        val token = randomBytes(TOKEN_LEN)
+        val server = FakeDesktopServer(keys, token, "PC", waitForClose = true)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            server.start()
+            val context = RuntimeEnvironment.getApplication()
+            val store = InMemoryPairingStore(context)
+            val http = OkHttpClient()
+            val client = LinkClient(store, Discovery(context, http), http, scope)
+            client.pair(Invite(keys.public, token, listOf("127.0.0.1:${server.port}"), "PC"))
+            assertTrue(server.helloSeen.await(5, TimeUnit.SECONDS))
+            client.forget()
+            assertTrue(server.disconnected.await(5, TimeUnit.SECONDS))
+            assertEquals(LinkState.NotPaired, client.state.value)
+            assertFalse(client.paired.value)
+        } finally {
+            scope.cancel()
+            server.close()
+        }
+    }
+
+    @Test
+    fun aDifferentDesktopCannotRevokeThePairingButThePairedOneCan() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val store = InMemoryPairingStore(context)
+        val keys = KeyPair.generate()
+        val other = FakeDesktopServer(KeyPair.generate(), byteArrayOf(), "OTHER", refuse = true)
+        val pc = FakeDesktopServer(keys, byteArrayOf(), "PC", resumeKey = store.identity().keys.public)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            other.start()
+            pc.start()
+            store.saveDesktop(PairedDesktop(B64.encode(keys.public), "PC", listOf("127.0.0.1:${other.port}", "127.0.0.1:${pc.port}")))
+            val http = OkHttpClient()
+            val client = LinkClient(store, Discovery(context, http), http, scope)
+            client.start()
+            val open = withTimeout(5_000) { client.state.first { it is LinkState.Open } } as LinkState.Open
+            assertEquals("PC", open.pc.name)
+            assertEquals(0L, other.helloSeen.count)
+            pc.revoke.countDown()
+            val revoked = withTimeout(5_000) { client.state.first { it is LinkState.Revoked } } as LinkState.Revoked
+            assertEquals("forgotten", revoked.code)
+        } finally {
+            pc.revoke.countDown()
+            scope.cancel()
+            pc.close()
+            other.close()
+        }
+    }
+
     /** Minimal PairingStore without AndroidKeyStore (not present on Robolectric). */
     private class InMemoryPairingStore(context: android.content.Context) : PairingStore(context) {
         private val id = PhoneIdentity(B64.encode(randomBytes(16)), KeyPair.generate(), "TestPhone")
@@ -111,7 +196,15 @@ class LinkClientPairingTest {
         private val pcKeys: KeyPair,
         private val expectedToken: ByteArray,
         private val pcName: String,
+        private val gate: CountDownLatch? = null,
+        private val waitForClose: Boolean = false,
+        private val refuse: Boolean = false,
+        private val resumeKey: ByteArray? = null,
     ) : AutoCloseable {
+        val disconnected = CountDownLatch(1)
+        val helloSeen = CountDownLatch(1)
+        val revoke = CountDownLatch(1)
+        private val shutdown = CountDownLatch(1)
         private val socket = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
         val port: Int get() = socket.localPort
         private var worker: Thread? = null
@@ -142,7 +235,19 @@ class LinkClientPairingTest {
                         // 1. Read Hello (text frame)
                         val (_, helloBytes) = readWsFrame(input)
                         val hello = linkJson.decodeFromString(Plain.serializer(), helloBytes.decodeToString()) as Plain.Hello
-                        val phoneStatic = B64.decode(hello.sk!!, KEY_LEN)
+                        helloSeen.countDown()
+                        if (waitForClose) {
+                            s.soTimeout = 5_000
+                            val eof = try { input.read() == -1 } catch (_: java.net.SocketException) { true }
+                            if (eof) disconnected.countDown()
+                            return@use
+                        }
+                        if (gate != null && !gate.await(10, TimeUnit.SECONDS)) return@use
+                        if (refuse) {
+                            writeWsFrame(output, 0x1, """{"t":"error","code":"unknown-phone"}""".toByteArray())
+                            return@use
+                        }
+                        val phoneStatic = resumeKey ?: B64.decode(hello.sk!!, KEY_LEN)
                         val phoneEphemeral = B64.decode(hello.ek, KEY_LEN)
                         val phoneNonce = B64.decode(hello.n, NONCE_LEN)
 
@@ -168,30 +273,36 @@ class LinkClientPairingTest {
                         }
                         val desktopChannel = Channel.pc(SessionKeys(okm.copyOfRange(0, 32), okm.copyOfRange(32, 64)))
 
-                        // 4. Read sealed Pair frame and verify token
+                        // 4. Verify the first sealed message.
                         val (_, sealedPairBytes) = readWsFrame(input)
                         val pairMsg = linkJson.decodeFromString(
                             Sealed.serializer(),
                             desktopChannel.open(sealedPairBytes).decodeToString(),
-                        ) as Sealed.Pair
-                        check(B64.decode(pairMsg.token, TOKEN_LEN).contentEquals(expectedToken))
+                        )
+                        if (resumeKey == null) {
+                            check(B64.decode((pairMsg as Sealed.Pair).token, TOKEN_LEN).contentEquals(expectedToken))
+                        } else check(pairMsg == Sealed.Resume)
 
                         // 5. Send sealed Open frame
                         val openMsg = Sealed.Open(
-                            paired = true,
+                            paired = resumeKey == null,
                             pc = PcInfo(name = pcName, addresses = listOf("127.0.0.1:$port"), version = "0.5.183"),
                         )
                         val openBytes = desktopChannel.seal(linkJson.encodeToString(Sealed.serializer(), openMsg).toByteArray())
                         writeWsFrame(output, 0x2, openBytes)
 
-                        // Keep open briefly so the client observes LinkState.Open
-                        Thread.sleep(1_000)
+                        if (resumeKey != null && revoke.await(5, TimeUnit.SECONDS)) {
+                            writeWsFrame(output, 0x2, desktopChannel.seal(PhoneLink.encode(Sealed.Error("forgotten"))))
+                        }
+                        // The test releases the socket after observing the expected state.
+                        shutdown.await(15, TimeUnit.SECONDS)
                     }
                 }
             }.apply { isDaemon = true; start() }
         }
 
         override fun close() {
+            shutdown.countDown()
             runCatching { socket.close() }
         }
 

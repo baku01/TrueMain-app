@@ -35,6 +35,12 @@
     <string name="draft_ally">Aliado</string>
     <string name="draft_enemy">Inimigo</string>
     <string name="draft_bans">Bans</string>
+    <string name="draft_bans_allies">Seu time baniu %1$s</string>
+    <string name="draft_bans_enemies">O time inimigo baniu %1$s</string>
+    <string name="draft_champion_id">Campeão %1$d</string>
+    <string name="draft_swap_ally">%1$s (%2$s)</string>
+    <string name="draft_swap_action">%1$s, %2$s, %3$s</string>
+    <string name="draft_rune_id">Runa %1$d</string>
 
     <!-- Champion grid -->
     <string name="draft_choose_pick">Escolha seu campeão</string>
@@ -139,4 +145,6 @@
     <!-- Errors -->
     <string name="draft_error_request">O cliente recusou. Tente de novo.</string>
     <string name="draft_error_lock">Não foi possível confirmar. Ainda é a sua vez?</string>
+    <string name="draft_recommended_unknown_games">%1$s de vitórias · — partidas</string>
+    <string name="draft_data_failed">Não foi possível carregar todos os dados do jogo.</string>
 </resources>
