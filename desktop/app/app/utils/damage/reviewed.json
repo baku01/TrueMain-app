@@ -24,6 +24,7 @@
       "pickacard/ttreddamage": "66wpla",
       "wildcards/totaldamage": "3jrv7k"
     },
+    "8": {},
     "12": {
       "alistare/attackbonusdamage": "1co8ncu",
       "alistare/totaldamage": "3cxfyy",
@@ -40,6 +41,7 @@
       "ryzer/values": "cllwd8",
       "ryzew/wdamagecalc": "5ec4h0"
     },
+    "14": {},
     "15": {
       "sivire/totalheal": "jek497",
       "sivirpassive/flatms": "vdk278",
@@ -108,6 +110,7 @@
       "volleyrank4/totaldamage": "rmqrm6",
       "volleyrank5/totaldamage": "rmqrm6"
     },
+    "24": {},
     "25": {
       "morganae/totalshieldstrength": "1jf0mah",
       "morganaq/totaldamage": "1t35b14",
@@ -144,6 +147,7 @@
       "tantrum/damagereduction": "i866kb",
       "tantrum/tantrumdamage": "ji17e9"
     },
+    "34": {},
     "37": {
       "sonae/totalallymovementspeed": "3yrlnk",
       "sonae/totalselfmovementspeed": "1od8s9c",
@@ -158,6 +162,7 @@
       "sonaw/totalheal": "sqo9nk",
       "sonaw/totalshield": "1l0ds64"
     },
+    "39": {},
     "40": {
       "eyeofthestorm/totalad": "14ugyy1",
       "eyeofthestorm/totalshield": "1ll3723",
@@ -237,6 +242,7 @@
       "seismicshard/qdamagecalc": "1f10vpj",
       "ufslash/totaldamage": "1up3hy7"
     },
+    "55": {},
     "57": {
       "maokaie/empoweredsaplingduration": "1gnyma6",
       "maokaie/empoweredslowamount": "bn2lx9",
@@ -250,6 +256,7 @@
       "maokair/totaldamage": "1up3hy7",
       "maokaiw/totaldamage": "1up3hy7"
     },
+    "58": {},
     "61": {
       "orianadetonatecommand/totaldamage": "1t35b14",
       "orianadissonancecommand/totaldamage": "fk3bx0",
@@ -273,6 +280,7 @@
       "brandw/empowereddamage": "jqbga2",
       "brandw/totaldamage": "fk3bx0"
     },
+    "64": {},
     "67": {
       "vaynecondemn/empowereddamagett": "zncz66",
       "vaynecondemn/totaldamage": "qg2we8",
@@ -280,6 +288,7 @@
       "vaynesilveredbolts/totaldamage": "uzt2aq",
       "vaynetumble/adratiobonus": "19fs4w6"
     },
+    "69": {},
     "75": {
       "nasuse/initialdamage": "1c4r7w7",
       "nasuse/totaldotdamage": "gmmbyo",
@@ -308,6 +317,8 @@
       "ezrealr/damageminionmonster": "1rh3ikb",
       "ezrealw/damage": "1de00q8"
     },
+    "82": {},
+    "84": {},
     "85": {
       "kennenbringthelight/totaldamageactive": "ackx74",
       "kennenbringthelight/totaldamagepassive": "nwb5tf",
@@ -336,6 +347,8 @@
       "leonasunlightpassive/totaldamage": "1h23fu0",
       "leonazenithblade/totaldamagetooltip": "1tyvgzv"
     },
+    "90": {},
+    "91": {},
     "99": {
       "luxilluminationpassive/totaldamage": "1mtc5ql",
       "luxlightbinding/totaldamagett": "1kycc3o",
@@ -363,6 +376,8 @@
       "ahriw/multifiredamage": "1o0imin",
       "ahriw/singlefiredamage": "w6ljoc"
     },
+    "105": {},
+    "106": {},
     "110": {
       "varuse/totaldamage": "16tbjv5",
       "varuspassive/asduration": "172rzze",
@@ -440,6 +455,7 @@
       "lulur/totalbonushealth": "wdyl0w",
       "luluw/totalms": "13e60hi"
     },
+    "121": {},
     "122": {
       "dariusaxegrabcone/values": "1dgbd5m",
       "dariuscleave/bladedamage": "1h9ktzg",
@@ -450,6 +466,7 @@
       "dariushemomarker/noxianmightbonusad": "1pqvvu1",
       "dariusnoxiantacticsonh/empoweredattackdamage": "1fe3c2q"
     },
+    "131": {},
     "134": {
       "syndrae/totaldamage": "fk3bx0",
       "syndrapassive/manaperproc": "5bs8xg",
@@ -484,6 +501,7 @@
       "seraphinew/wmissinghpheal": "1rz3sdj",
       "seraphinew/wmsbonustotal": "q7bmp2"
     },
+    "157": {},
     "161": {
       "velkoze/totaldamage": "fk3bx0",
       "velkozpassive/totaldamage": "16rpjp7",
@@ -523,6 +541,9 @@
       "lucianr/totalnumshots": "imiczc",
       "lucianw/totaldamage": "1up3hy7"
     },
+    "238": {},
+    "245": {},
+    "254": {},
     "267": {
       "namie/aoemod": "1xbqo0x",
       "namie/totaldamage": "1v9w0ck",
@@ -553,6 +574,7 @@
       "rakanr/totaldamagetooltip": "1tyvgzv",
       "rakanw/totaldamage": "1up3hy7"
     },
+    "516": {},
     "518": {
       "neekoe/basedamage": "5zlvp0",
       "neekoq/explosiondamage": "1cgo92k",
@@ -578,6 +600,8 @@
       "vexw/shieldcalc": "m65xqs",
       "vexw/wdamagecalc": "spy65b"
     },
+    "777": {},
+    "875": {},
     "888": {
       "renatae/{fe737c05}": "kpk0ay",
       "renatae/shieldcalc": "1yb4bil",
