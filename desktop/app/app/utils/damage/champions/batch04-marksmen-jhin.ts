@@ -76,8 +76,8 @@ function bullet(c: Cast) {
   const { counters } = c
   if (counters.jhinShot != null) return counters.jhinShot
   if (c.conditions.shot != null) return count(c.conditions.shot, 1, valueAt(c.numbers, 'JhinPassive', 'MaxAmmo', 1))
-  if (!c.isolated) refuse('passive')
-  premise(c, 'This is the first of the four bullets', 'Este é o primeiro dos quatro tiros')
+  // Out of combat he reloads, so a line that says nothing opens with a full magazine.
+  premise(c, 'The first attack is the first of the four bullets', 'O primeiro ataque é o primeiro dos quatro tiros')
   return 1
 }
 

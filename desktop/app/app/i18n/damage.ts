@@ -334,6 +334,7 @@ const calculator: Record<string, [string, string]> = {
   'dc.soulMark': ['The Oathsworn already marked the target', 'O Juramentado já marcou o alvo'],
   'dc.behindEnemy': ['Target behind another enemy', 'Alvo atrás de outro inimigo'],
   'dc.feathersHit': ['E feathers through the target (0–40)', 'Penas do E que atravessam o alvo (0 a 40)'],
+  'dc.prefilled': ['Assumed for this champion, editable under Attacker: {list}', 'Suposto para este campeão, editável em Atacante: {list}'],
   'dc.declare': ['State in Champion conditions: {names}', 'Falta declarar em Condições do campeão: {names}'],
   'dc.masterwork': ['Ornn’s masterwork upgrade (level 13+) is not modeled, so this button is not calculated with items or runes', 'A Obra-prima do Ornn (nível 13 em diante) não é modelada, então este botão não é calculado com itens ou runas'],
   'dc.option.small': ['Small', 'Pequeno'],

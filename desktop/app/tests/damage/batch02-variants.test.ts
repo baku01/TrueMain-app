@@ -32,7 +32,8 @@ it('Twisted Fate counts one attack per card and applies the E attack speed ratio
   expect(run().fight.total).toBe(10 * 120 + 2 * 109)
   scenario.attacker.conditions = { deckStacks: 3 }
   expect(run('W', 'AA').combo.byType).toEqual({ physical: 120, magic: 185 + 109, true: 0 })
-  expect(run('E', 'AA').combo.total).toBeNull()
+  // E is a passive: as a step it adds nothing.
+  expect(run('E', 'AA').combo.byType).toEqual({ physical: 120, magic: 109, true: 0 })
 })
 
 it('Thresh souls affect spell AP and the fully charged attack exactly once', () => {

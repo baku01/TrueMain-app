@@ -15,11 +15,12 @@ it('Karthus: isolated Q and one second of E', () => {
 it('Velkoz: both W parts and third-stack true damage', () => {
   const { check, run } = trial(161, [
     simple('VelkozQ', 80, 0.9), simple('VelkozE', 70, 0.3),
-    spell('VelkozW', { InitialDamage: linear(30, 0.2), SecondaryDamage: linear(45, 0.25) }),
+    spell('VelkozW', { InitialDamage: linear(30, 0.2), SecondaryDamage: linear(45, 0.25) }), simple('VelkozR', 450, 1.25),
     spell('VelkozPassive', { TotalDamage: calc(stat(0.65),
       { __type: 'ByCharLevelInterpolationCalculationPart', mStartValue: 35, mEndValue: 205 }) }, { Duration: 7, MaxStacks: 3 }),
   ])
-  check(80 + 90, 30 + 20 + 45 + 25, 70 + 30, 'passive', 120)
+  // R = 450+125 in ten ticks, and the passive once during the beam.
+  check(80 + 90, 30 + 20 + 45 + 25, 70 + 30, 575 + 65 + 35 + 10 * 170 / 17, 120)
   expect(run('Q', 'E', 'Q').combo.byType?.true).toBeCloseTo(65 + 35 + 10 * 170 / 17)
 })
 
@@ -61,7 +62,8 @@ it('Zoe: level breakpoints and both Q endpoints', () => {
       MaxDamageTooltip: modified('TotalDamageTooltip', num(2.5)),
     }),
     simple('ZoeW', 15, 0.1, 'MissileDamageTooltip'),
-    simple('ZoeE', 70, 0.45, 'TotalDamageTooltip'),
+    spell('ZoeE', { TotalDamageTooltip: linear(70, 0.45), BreakDamageTooltip: linear(70, 0.45) },
+      { DrowsyDuration: 1.4, SleepDuration: 2.25, BrittleLinger: 1, PercentPen: 0.3 }),
   ])
   check(50 + 2 + 8 * 2 + 2 * 3 + 60, 3 * (15 + 10), 70 + 45, 0, 120)
   scenario.attacker.conditions = { maxRange: true }
@@ -110,8 +112,11 @@ it('Corki: passive true damage and third missile', () => {
     simple('RapidReload', 0, 0, 'BasicAttackTOOLTIP', 0.2), simple('PhosphorusBomb', 60, 1, 'TotalDamage', 0, 1.25),
     spell('CarpetBomb', { MaximumDamage: linear(150, 1.5, 0, 2) }, { MaximumTicks: 5, TicksPerSecond: 2 }),
     spell('MissileBarrage', { RSmallMissileDamage: linear(100, 0, 0, 0.9), RBigMissileDamage: modified('RSmallMissileDamage', num(2)) }),
+    spell('GGun', { TotalDamage: linear(80, 0, 0, 2.4) },
+      { SprayDuration: 4, TicksPerSecond: 4, ShredMax: -12, ShredCap: 4, ShredDuration: 2 }),
   ])
-  check(60 + 25 + 100, 150 + 150 + 40, 'effect', 100 + 18, 120 + 24)
+  // E is 16 ticks of 8. The target has no armor to lose.
+  check(60 + 25 + 100, 150 + 150 + 40, 16 * 8, 100 + 18, 120 + 24)
   expect(run('W').combo.events.map(e => e.time)).toEqual([0, 0.5, 1, 1.5, 2])
   expect(run('AA').combo.byType?.true).toBe(24)
   expect(run('R', 'R', 'R').combo.total).toBe(118 * 4)
@@ -203,9 +208,11 @@ it('Maokai: Q scales off target max HP, sapling off own bonus HP', () => {
 })
 
 it('Sejuani: both swings use total HP, no assumed Icebreaker', () => {
-  const { check, run } = trial(113, [
-    simple('SejuaniQ', 90, 0.75, 'TotalDamageTooltip'), simple('SejuaniE', 55, 0.7),
-    simple('SejuaniR', 125, 0.4, 'MinorDamageTooltip'),
+  const { check, run, scenario } = trial(113, [
+    simple('SejuaniQ', 90, 0.75, 'TotalDamageTooltip'),
+    spell('SejuaniE', { TotalDamage: linear(55, 0.7) }, { CCDuration: 1, MaxStacks: 4 }),
+    spell('SejuaniR', { MinorDamageTooltip: linear(125, 0.4) }, { BaseStunDuration: 1 }),
+    spell('SejuaniPassive', { PercentHPDamage: calc(num(0.1)) }),
     spell('SejuaniW', { FirstHitDamageTooltip: calc(num(5), stat(0.3), stat(0.04, 12)),
       SecondHitDamageTooltip: calc(num(5), stat(0.6), stat(0.08, 12)) }),
   ])
@@ -213,5 +220,9 @@ it('Sejuani: both swings use total HP, no assumed Icebreaker', () => {
   const swings = run('W').combo
   expect(swings.events.map(e => [e.type, e.damage])).toEqual([['physical', 75], ['physical', 145]])
   expect(swings.byType).toEqual({ physical: 220, magic: 0, true: 0 })
-  expect(run('R', 'AA').combo.reason).toBe('passive')
+  // R stuns, so the next attack shatters. With the four stacks declared, R also shatters the stun of E.
+  expect(run('R', 'AA').combo.total).toBeCloseTo(165 + 120 + 300)
+  scenario.targets[0]!.marks = [{ key: 'freeze', stacks: 4, remaining: 5 }]
+  expect(run('E', 'R').combo.total).toBeCloseTo(125 + 165 + 300)
+  expect(run('E', 'E').combo.reason).toBe('stacks')
 })

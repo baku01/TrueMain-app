@@ -207,6 +207,9 @@ it('uses rank costs, warns below the cost and restores full mana when cleared', 
   expect(manaBudget(trial, { ...full, available: 140 }, numbers)?.short).toBe(false)
   expect(manaBudget(trial, { ...full, available: 139 }, numbers)?.short).toBe(true)
   expect(comboCost({ ...trial, combo: [{ key: 'E' }, { key: 'E' }] }, numbers)).toBeNull()
+  // Teemo's E is a passive: as a step it costs nothing, with no cost in any file.
+  const teemo = { ...trial.attacker, championId: 17 }
+  expect(comboCost({ ...trial, attacker: teemo, combo: [{ key: 'E' }] }, numbers)).toBe(0)
   const view = mount(DamagePage, { global })
   try {
     await flushPromises()

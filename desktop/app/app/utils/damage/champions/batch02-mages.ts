@@ -38,9 +38,14 @@ function researchHit(c: Cast, hits: DamageHit[], delay: number) {
   const at = after(c.time, delay)
   const stacks = before(at, c.counters.researchUntil ?? 0) ? c.counters.research ?? 0 : 0
   const cap = c.value('VelkozPassive', 'MaxStacks', 1)
-  if (stacks + 1 === cap) hits.push({ ...hit('true', c.spell('VelkozPassive', 'TotalDamage', 1), 'P'), delay, tag: 'proc' })
+  const lasts = c.value('VelkozPassive', 'Duration', 1)
+  if (stacks + 1 === cap) {
+    hits.push({ ...hit('true', c.spell('VelkozPassive', 'TotalDamage', 1), 'P'), delay, tag: 'proc' })
+    if (!before(at, c.counters.researchedUntil ?? 0)) c.counters.researchedFrom = at
+  }
+  if (stacks + 1 === cap || before(at, c.counters.researchedUntil ?? 0)) c.counters.researchedUntil = after(at, lasts)
   c.counters.research = (stacks + 1) % cap
-  c.counters.researchUntil = after(at, c.value('VelkozPassive', 'Duration', 1))
+  c.counters.researchUntil = after(at, lasts)
 }
 
 function research(rule: Rule): Rule {
@@ -55,7 +60,9 @@ function research(rule: Rule): Rule {
 export const velkoz: Kit = {
   AA: (c) => {
     if (before(c.time, c.counters.fissure ?? 0)) refuse('timing')
-    if (before(c.time, c.counters.researchUntil ?? 0)) c.counters.researchUntil = after(c.time, c.value('VelkozPassive', 'Duration'))
+    const until = after(c.time, c.value('VelkozPassive', 'Duration'))
+    if (before(c.time, c.counters.researchUntil ?? 0)) c.counters.researchUntil = until
+    if (before(c.time, c.counters.researchedUntil ?? 0)) c.counters.researchedUntil = until
     return attack(c)
   },
   Q: research(magic('VelkozQ')),
@@ -81,7 +88,26 @@ export const velkoz: Kit = {
     return hits
   },
   E: research(magic('VelkozE')),
-  R: () => refuse('passive'),
+  R: deconstruction,
+}
+
+// Life_Form_Disintegration_Ray on the wiki: the first tick at the start of the 2.6 s beam, the others from
+// 0.35 s every 0.25 s, ten in all, and one passive stack every 0.7 s.
+function deconstruction(c: Cast): DamageHit[] {
+  if (before(c.time, c.counters.fissure ?? 0)) refuse('timing')
+  const each = c.spell('VelkozR', 'TotalDamage') / 10
+  c.counters.channelUntil = after(c.time, 2.6)
+  const hits: DamageHit[] = []
+  for (const delay of [0.7, 1.4, 2.1]) researchHit(c, hits, delay)
+  for (let i = 0; i < 10; i++) {
+    const delay = i && 0.35 + (i - 1) * 0.25
+    const at = after(c.time, delay)
+    const known = !before(at, c.counters.researchedFrom ?? Infinity) && before(at, c.counters.researchedUntil ?? 0)
+    hits.push({ ...hit(known ? 'true' : 'magic', each), delay, periodic: true })
+  }
+  premise(c, 'R held to the end on the same champion, ten ticks; the passive builds and goes off during the beam',
+    'R até o fim no mesmo campeão, dez pulsos; a passiva acumula e explode durante o raio')
+  return hits
 }
 
 // 711. E applies Gloom. An attack, Q or W consumes it.
@@ -187,11 +213,42 @@ export const zoe: Kit = {
     premise(c, 'Three missiles only, copied spell excluded', 'Só três disparos, sem o feitiço copiado')
     return Array.from({ length: 3 }, () => hit('magic', c.spell('ZoeW', 'MissileDamageTooltip')))
   }, 'summoner'),
-  E: isolated(magic('ZoeE', 'TotalDamageTooltip'), 'effect'),
+  E: bubble,
   R: (c) => {
     c.counters.zoeSpell = c.time
     return []
   },
+  onImpact: ({ counters, time, type }) => {
+    const asleep = counters.sleepFrom && !before(time, counters.sleepFrom) && before(time, counters.asleepUntil!)
+    return asleep && type === 'magic' ? { magicReductionPercent: counters.sleepShred! } : undefined
+  },
+  afterImpact: ({ counters, time, damage, source }) => {
+    if (!counters.sleepFrom || before(time, counters.sleepFrom) || !before(time, counters.sleepUntil!) || !(damage > 0)) return
+    if (overTime.has(source)) return
+    // Whether the hit of an item or rune takes the bonus of the wake is not known.
+    if (!zoeHits.has(source)) return { reason: 'effect' }
+    counters.sleepFrom = 0
+    return { hits: [{ ...hit('true', Math.min(damage, counters.sleepCap!), 'E'), tag: 'proc' }] }
+  },
+}
+
+const zoeHits = new Set(['Q', 'W', 'E', 'R', 'AA', 'P'])
+// Damage over time wakes nobody: the burns of 2503, 2508, 3118, 6653 and rune 8992, and Ignite.
+const overTime = new Set(['2503', '2508', '3118', '6653', '8992', 'D', 'F'])
+
+// Sleepy_Trouble_Bubble on the wiki: drowsy, then asleep with less magic resistance. The next damage within
+// 3.25 s of the sleep wakes the target and deals the same again as true damage, up to the E's own.
+function bubble(c: Cast): DamageHit[] {
+  const from = after(c.time, c.value('ZoeE', 'DrowsyDuration'))
+  c.counters.sleepFrom = from
+  c.counters.asleepUntil = after(from, c.value('ZoeE', 'SleepDuration'))
+  c.counters.sleepUntil = after(c.counters.asleepUntil, c.value('ZoeE', 'BrittleLinger'))
+  c.counters.sleepCap = c.spell('ZoeE', 'BreakDamageTooltip')
+  c.counters.sleepShred = c.value('ZoeE', 'PercentPen')
+  c.counters.zoeSpell = c.time
+  premise(c, 'The target of E falls asleep 1.4 s later; only damage after that wakes it for the bonus',
+    'O alvo do E adormece 1,4 s depois; só o dano depois disso o acorda e ganha o bônus')
+  return [hit('magic', c.spell('ZoeE', 'TotalDamageTooltip'))]
 }
 
 // 13. OverloadDamageBonus has a real rank-zero entry before Realm Warp is learned.

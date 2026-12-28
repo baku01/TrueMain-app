@@ -9,8 +9,9 @@ import { calc, modified, named, num, setup, spell, stat } from './motor-fixtures
 // Values are the 16.24 ones at rank 1, level 11, 3000 health dummy without resists.
 const all = (value: number) => Array<number>(5).fill(value)
 const step = (key: ComboStep['key'], delay = 0, conditions: Conditions = {}): ComboStep => ({ key, delay, conditions })
-const who = (championId: number, ...ids: number[]) =>
-  ({ championId, base: { attackDamage: 0 }, build: { items: [], runes: ids.map(id => ({ id })), spells: [] } }) as unknown as BuildContext
+const who = (championId: number, ...ids: number[]) => ({
+  side: 'attacker', championId, base: { attackDamage: 0 }, build: { items: [], runes: ids.map(id => ({ id })), spells: [] },
+}) as unknown as BuildContext
 const press = (key: string) =>
   ({ key, conditions: {}, counters: {}, time: 0, step: 0, attacker: { attackDamage: 0 } }) as unknown as EffectContext
 
@@ -75,7 +76,8 @@ describe('the six hits of Warwick\'s R', () => {
 
   it('fill Conqueror, Eternal Hunger left out', () => {
     // 12 stacks of 3.0941 ability power, a tenth of it on the hunger of the next attack.
-    const combo = withRune(warwick(), 8010, { melee: true })(step('R'), step('AA', 1.5))
+    // The rune rules do not see the fixture's bonus stats, so the adaptive side is stated.
+    const combo = withRune(warwick(), 8010, { melee: true, adaptive: 'magic' })(step('R'), step('AA', 1.5))
     expect(combo.total).toBeCloseTo(channel + 150 + 56.0364, 2)
   })
 })
@@ -91,7 +93,7 @@ describe('the armed attack of Pantheon', () => {
 
   it('gives Conqueror two stacks a strike', () => {
     // 1.8565 attack damage a stack: 2 behind the strikes, 8 behind the Q that follows.
-    const combo = withRune(pantheon(), 8010, armed)(step('W'), step('AA'), step('Q'))
+    const combo = withRune(pantheon(), 8010, { ...armed, adaptive: 'physical' })(step('W'), step('AA'), step('Q'))
     expect(combo.total).toBeCloseTo(180 + 225.144 + 144.58, 1)
   })
 })

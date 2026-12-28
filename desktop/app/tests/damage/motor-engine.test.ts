@@ -165,7 +165,9 @@ describe('isolated simulations', () => {
       onCast: c => ({ hits: [{ type: 'magic', amount: c.currentHealth * 0.1 }] }),
     }
     scenario.targets[0]!.health = 100
-    expect(run('AA', 'AA').combo.reason).toBe('dead')
+    // The second attack has no health to read, so the line stops at the kill.
+    expect(run('AA', 'AA').combo).toMatchObject({ reason: null, total: 100 })
+    expect(run('AA', 'AA').combo.assumptions).toContain('killStep:1')
     scenario.targets[0]!.health = 1000
     scenario.crit = 'average'
     expect(run('AA', 'AA').combo.reason).toBe('randomHealth')

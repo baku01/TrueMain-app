@@ -38,10 +38,15 @@ it('Malphite: no guessed passive armor', () => {
 })
 
 it('Blitzcrank: Power Fist doubles total AD, no missing shock modeled as zero', () => {
-  const { check, scenario } = trial(53, [
+  const { check, run, scenario } = trial(53, [
     spell('RocketGrab', { TotalDamage: linear(110, 1.2) }), spell('PowerFist', { TotalDamage: linear(0, 0.25, 2) }),
+    spell('StaticField', { ActiveDamage: linear(275, 1) }),
   ])
-  check(110 + 120, 0, 'passive', 'effect', 'passive')
+  check(110 + 120, 0, 'passive', 275 + 100, 'passive')
+  // The shield R destroys is not taken from the line.
+  scenario.targets[0]!.shield = 100
+  expect(run().line('R').reason).toBe('effect')
+  scenario.targets[0]!.shield = 0
   scenario.attacker.ranks.R = 0
   check(230, 0, 2 * 120 + 25, 'unlearned', 120)
 })
@@ -71,8 +76,10 @@ it('Amumu: a one-second W sample on a fresh target', () => {
       'TotalHealthDamage': linear(1, 0.005), '{8a96509c}': modified('TotalHealthDamage', num(0.005)),
     }, { BaseDamage: 10 }),
     spell('Tantrum', { TantrumDamage: linear(65, 0.5) }),
+    spell('CurseoftheSadMummy', { RCalculatedDamage: linear(200, 0.8) }),
   ])
-  check(70 + 85, 10 + 3000 * 0.015, 65 + 50, 'passive', 120)
+  check(70 + 85, 10 + 3000 * 0.015, 65 + 50, 200 + 80, 120)
+  expect(run('Q', 'E', 'R').combo.total).toBeCloseTo(155 + 115 + 280)
   expect(run('AA', 'Q').combo.reason).toBe('passive')
 })
 
@@ -111,7 +118,9 @@ it('Nami: only three attacks gain E', () => {
   ])
   check(90 + 50, 60 + 50, 20 + 20, 150 + 60, 120)
   expect(run('E', 'AA', 'AA', 'AA', 'AA').combo.total).toBe(4 * 120 + 3 * 40)
-  expect(run('E', 'Q').combo.reason).toBe('variant')
+  // Champions take the full bonus from area abilities too, and each one spends a charge.
+  expect(run('Q', 'E', 'R').combo.total).toBe(140 + 210 + 40)
+  expect(run('E', 'Q', 'W', 'R', 'AA').combo.total).toBe(180 + 150 + 250 + 120)
 })
 
 it('Janna: refuse unknown movement bonus, distinguish both Q endpoints', () => {
@@ -137,13 +146,15 @@ it('Seraphine: refuse intermediate scaling and the third cast', () => {
   expect(run('Q').combo.total).toBe(100 * 1.75)
 })
 
-it('Veigar: full and low HP endpoints, no guessed stack gain', () => {
+it('Veigar: full and low HP endpoints, stacks gained in the combo', () => {
   const { scenario, run, check } = trial(45, [
-    spell('VeigarBalefulStrike', { TotalDamage: linear(80, 0.5) }), spell('VeigarDarkMatter', { TotalDamage: linear(85, 0.7) }),
+    spell('VeigarBalefulStrike', { TotalDamage: linear(80, 0.5) }),
+    spell('VeigarDarkMatter', { TotalDamage: linear(85, 0.7) }, { ImpactDelay: 1.2 }),
     spell('VeigarR', { MinDamage: linear(175, 0.65), MaxDamage: modified('MinDamage', num(2)) }),
   ])
   check(80 + 50, 85 + 70, 0, 175 + 65, 120)
-  expect(run('Q', 'W').combo.reason).toBe('stacks')
+  // The stack of Q adds 1 AP to W.
+  expect(run('Q', 'W').combo.total).toBeCloseTo(130 + 155.7)
   scenario.targets[0]!.currentHealth = 300
   expect(run('R').combo.total).toBe(240 * 2)
 })
@@ -203,7 +214,7 @@ it('Varus: Blight consumes capped stacks once', () => {
       { MaxChannelAmp: 0.7 }),
     spell('VarusW', { OnHitDamage: linear(4, 0.3, 0, 0.2), PercentHPPerStack: linear(0.025, 0.00014) },
       { DebuffDuration: 6, MaxStacks: 3 }),
-    spell('VarusE', { TotalDamage: linear(60, 0, 0, 0.9) }), spell('VarusR', { TotalDamage: linear(150, 1) }),
+    spell('VarusE', { TotalDamage: linear(60, 0, 0, 0.9) }), spell('VarusR', { TotalDamage: linear(150, 1) }, { PassiveStacksAdded: 3, TimeBetweenStackAddition: 0.5 }),
   ])
   check(50 + 16, 4 + 30 + 4, 60 + 18, 150 + 100, 120 + 38)
   scenario.attacker.conditions = { charged: true }
@@ -239,7 +250,9 @@ it('Tristana: a charge that grows with each hit, with 25% crit chance', () => {
 
 it('Jinx: primary target R reads the current missing HP', () => {
   const { check, run, scenario } = trial(222, [
-    spell('JinxQ', { RocketDamage: linear(0, 0, 1.1) }), spell('JinxW', { TotalDamage: linear(10, 0, 1.4) }),
+    spell('JinxQ', { RocketDamage: linear(0, 0, 1.1) },
+      { MinigunAttackSpeedMax: 30, MinigunAttackSpeedDuration: 2.5, MinigunAttackSpeedStacks: 3, RocketASPDPenalty: 0.1 }),
+    spell('JinxW', { TotalDamage: linear(10, 0, 1.4) }),
     spell('JinxE', { TotalDamage: linear(90, 1) }),
     spell('JinxR', { DamageFloor: linear(20, 0, 0, 0.12), DamageMax: linear(200, 0, 0, 1.2) }, { PercentDamage: 25 }),
   ])

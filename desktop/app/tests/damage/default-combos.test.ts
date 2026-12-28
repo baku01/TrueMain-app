@@ -1,0 +1,64 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { expect, it } from 'vitest'
+import { prefill, prefillMarks, prefilledText } from '~/components/damage-calc/defaults'
+import { newBoard, scenario } from '~/components/damage-calc/scenario'
+import { validConditions } from '~/components/damage-calc/conditions'
+import { startingError } from '~/components/damage-calc/starting'
+import type { ChampionNumbers, DamageData } from '~/utils/damage'
+import { calculateDamage } from '~/utils/damage'
+import { kits } from '~/utils/damage/champions'
+
+// What a player sees on picking a champion: the screen's own level, ranks, combo and dummy, over the
+// 16.24 files of every linked champion, cut down to the nodes the engine reads.
+
+const patch = '16.24.1'
+const folder = resolve(__dirname, '../fixtures/damage-champions')
+const files = new Map(readdirSync(folder).map((name) => {
+  const file = JSON.parse(readFileSync(resolve(folder, name), 'utf8')) as ChampionNumbers & { id: number }
+  return [file.id, file]
+}))
+
+function picked(championId: number) {
+  const board = newBoard(patch)
+  board.a.attacker.championId = championId
+  prefill(board.a.attacker)
+  prefillMarks(board.targets[0]!, championId, 'a')
+  return board
+}
+
+/** Champions whose opening combo still has no number, with why. Lines only ever leave this list. */
+const refused = [
+  '90 timing', // Malzahar: R over the visions of E
+]
+
+it('gives the opening combo of every linked champion a number, but for a closed list', () => {
+  const missing = Object.keys(kits).map(Number).filter(id => !files.has(id))
+  expect(missing, 'champions without a cut file').toEqual([])
+  const failing = Object.keys(kits).map(Number).sort((a, b) => a - b).flatMap((id) => {
+    const board = picked(id)
+    const data: DamageData = { patch, champions: { [id]: files.get(id)! }, resolveBuild: () => ({}) }
+    const { combo } = calculateDamage(scenario(board, board.a), data).targets[0]!
+    return combo.reason == null ? [] : [`${id} ${combo.reason}`]
+  })
+  expect(failing).toEqual(refused)
+})
+
+it('states only what the screen offers, and names each condition', () => {
+  for (const id of Object.keys(kits).map(Number)) {
+    const board = picked(id)
+    const { attacker } = board.a
+    expect(startingError(board), `${id}`).toBeUndefined()
+    expect(validConditions(attacker.conditions, id, 'attacker'), `${id}`).toBe(true)
+    const text = prefilledText(attacker)
+    expect(text, `${id}`).not.toContain('dc.')
+    expect(!!text, `${id}`).toBe(!!attacker.conditions)
+  }
+})
+
+it('stops listing a value the player changed', () => {
+  const { attacker } = picked(105).a
+  expect(prefilledText(attacker)).not.toBe('')
+  attacker.conditions = { fish: 'big' }
+  expect(prefilledText(attacker)).toBe('')
+})

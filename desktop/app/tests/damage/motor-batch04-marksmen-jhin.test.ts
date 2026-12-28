@@ -83,7 +83,7 @@ describe('Jhin passive', () => {
     const made = jhin(11, { attackDamage: 55 })
     made.stats.attackdamage = 61
     made.stats.attackdamageperlevel = 4.4
-    const shop = { 3032: item(3032, { description: '<passive>Effect</passive>' }) }
+    const shop = { 3032: item(3032, { description: '<stats></stats><passive>Effect</passive>' }) }
     const given = made.data.resolveBuild!
     const rules = createResolveBuild(made.data.patch, shop, RUNE_TREE, made.data.champions, 'en')
     made.data.resolveBuild = request => request.side === 'attacker'

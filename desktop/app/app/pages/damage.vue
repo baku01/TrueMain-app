@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getActiveLocale } from '#common/utils/i18n'
+import { prefillMarks } from '~/components/damage-calc/defaults'
 import { copy, marksKey, minorPatch, resetSpeeds, scenario, type Side, type Trial } from '~/components/damage-calc/scenario'
 import { hasBuildSpeed, optionName, startingOptions } from '~/components/damage-calc/starting'
 import { manaBudget } from '~/components/damage-calc/mana'
@@ -86,7 +87,10 @@ function editRotation(key: Side) {
 }
 function championChanged() {
   delete current.value.rotation
-  for (const opponent of board.value.targets) Reflect.deleteProperty(opponent, marksKey(side.value))
+  for (const opponent of board.value.targets) {
+    Reflect.deleteProperty(opponent, marksKey(side.value))
+    prefillMarks(opponent, current.value.attacker.championId, side.value)
+  }
 }
 function apply(ids: number[]) {
   resetSpeeds(current.value)

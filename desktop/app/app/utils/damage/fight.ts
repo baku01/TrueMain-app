@@ -5,8 +5,9 @@ import { actionStats } from './action-stats'
 import { beat } from './beat'
 import { attackWindup } from './champion-stats'
 import { premise } from './champions/impacts'
-import { after, before, elapsed } from './clock'
+import { after, before } from './clock'
 import { failure, refuse } from './errors'
+import { valueAt } from './formula'
 import { attempt, combat, unavailable } from './timeline'
 
 export function noFight(duration: number, reason: string): FightResult {
@@ -27,7 +28,7 @@ export function attackSpeed({ stats, uncapped }: ActionStats) {
 function reloaded(input: Prepared, line: ReturnType<typeof combat>, now: number, speed: number) {
   const { jhinReload } = line.counters
   if (jhinReload == null || !before(now, jhinReload)) return 0
-  const seconds = String(elapsed(jhinReload, now))
+  const seconds = String(valueAt(input.numbers, 'JhinPassive', 'ReloadTime', 1))
   premise(line, `After the fourth shot he reloads for ${seconds} s, then winds up the next attack`,
     `Depois do quarto tiro ele recarrega por ${seconds.replace('.', ',')} s e então prepara o próximo ataque`)
   return after(jhinReload, attackWindup(input.numbers, speed))

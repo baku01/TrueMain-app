@@ -1,6 +1,6 @@
 import type { ChampionStaticData } from '#shared/types/static-data'
 import type { AbilityKey, ChampionNumbers, ManaState } from '~/utils/damage/types'
-import { activations } from '~/utils/damage/champions/activation'
+import { activations, roles } from '~/utils/damage/champions/activation'
 import { skills, type Trial } from './scenario'
 
 // Patch 16.24: the current cost is mSpell.manaValues. The older mSpell.mana array
@@ -40,6 +40,8 @@ export function comboCost({ attacker, combo }: Trial, numbers?: ChampionNumbers,
   for (const step of combo) {
     const key = skills.find(skill => step.key === skill)
     if (!key) continue
+    // A passive as a step casts nothing, so it has no cost to read.
+    if (roles[attacker.championId + key] === 'passive') continue
     if ((attacker.championId === 30 && key === 'E') || (attacker.championId === 32 && key === 'W')
       || (attacker.championId === 222 && key === 'Q')) return null
     if (attacker.championId === 76 && (step.conditions?.form ?? attacker.conditions?.form) !== 'human') return null

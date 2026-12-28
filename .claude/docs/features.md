@@ -321,10 +321,11 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   player builds by hand, outside the match. It reads static patch files only (Data Dragon, Community Dragon).
   - **Does:** attacker champion, level, ability ranks, items, runes, summoner spells, starting state and mana; up to
     six targets (practice dummy, three editable profiles, or a champion with its build); a combo of up to 32 steps,
-    reordered by drag or keyboard; damage by type and health lost per ability, attack and combo; DPS and time to kill
-    over a set window, with attacks only and with an ability rotation; A against B; build search over up to ten
-    candidate items (ranked by combo or attacks-only figures); 25 local scenarios, a `truemain://damage/v1#` link
-    pasted into the tab, and JSON file export and import.
+    reordered by drag or keyboard; on picking a champion, the values its abilities need are filled in
+    (`components/damage-calc/defaults.ts`), editable and listed with the assumptions; damage by type and health lost
+    per ability, attack and combo; DPS and time to kill over a set window, with attacks only and with an ability
+    rotation; A against B; build search over up to ten candidate items (ranked by combo or attacks-only figures); 25
+    local scenarios, a `truemain://damage/v1#` link pasted into the tab, and JSON file export and import.
   - **Rotation** (the Rotation tab, `utils/damage/rotation.ts`): the first ready button of a priority list is used,
     waiting on cooldowns, mana and base mana regeneration, with no movement or projectile travel. The suggested order
     is stated on screen (buffs, then longest cooldown, finishers below 40% health, attacks in between) and claims no

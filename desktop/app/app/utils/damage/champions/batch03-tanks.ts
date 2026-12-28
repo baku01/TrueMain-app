@@ -1,5 +1,5 @@
 import type { ChampionNumbers, CombatStats, DamageHit, Ranks } from '../types'
-import type { Cast, Kit } from './rule'
+import type { Cast, Kit, Rule } from './rule'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { valueAt } from '../formula'
@@ -44,25 +44,39 @@ function burn(c: Cast, from: number, seconds: number): DamageHit[] {
   }))
 }
 
+/** Nothing pressed after R is computed: it would meet the stats Realm of Death moved. */
+function mortal(rule: Rule): Rule {
+  return (c) => {
+    if (c.counters.realm) refuse('effect')
+    return rule(c)
+  }
+}
+
 export const mordekaiser: Kit = {
-  AA: c => [
+  AA: mortal(c => [
     ...attack(c), { ...hit('magic', c.spell('MordekaiserPassive', 'BonusAPAuto', 1), 'P'), tag: 'proc' }, ...darkness(c),
-  ],
-  Q: (c) => {
+  ]),
+  Q: mortal((c) => {
     const crowd = c.conditions.multipleTargets === true
     if (!crowd) premise(c, 'Q hits the target alone', 'O Q acerta somente o alvo')
     const damage = c.spell('MordekaiserQ', crowd ? 'QDamage' : 'EmpoweredDamageTooltip')
     return [hit('magic', damage), ...darkness(c)]
-  },
+  }),
   W: utility,
-  E: (c) => {
+  E: mortal((c) => {
     const lands = c.value('MordekaiserE', 'DelayBeforeMovement')
     const stacked = darkness(c, lands)
     c.counters.graspAt = after(c.time, lands)
     return [{ ...hit('magic', c.spell('MordekaiserE', 'TotalDamage')), delay: lands }, ...stacked]
-  },
-  // Realm of Death moves the stats of both champions in the middle of the fight.
-  R: () => refuse('effect'),
+  }),
+  // Realm of Death deals no damage and moves the stats of both champions.
+  R: mortal((c) => {
+    if (c.refund) refuse('effect')
+    c.counters.realm = 1
+    premise(c, 'R deals no damage: the stats it steals are not counted, also for what is still landing',
+      'O R não causa dano: os atributos que ele rouba não são contados, nem no que ainda vai acertar')
+    return []
+  }),
 }
 
 /** 82, Death's Grasp passive: magic penetration. For applyPassives. */

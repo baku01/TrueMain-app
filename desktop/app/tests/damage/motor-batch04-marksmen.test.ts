@@ -55,7 +55,7 @@ describe('Kai\'Sa', () => {
     const made = subject(145, scripts, { attackDamage: 50, abilityPower: 50, critChance: 0.5 })
     made.scenario.crit = 'average'
     const combo = made.play(step('AA'), step('AA'))
-    expect(combo.reason).toBeUndefined()
+    expect(combo.reason).toBeNull()
     expect(combo.total).toBeCloseTo(450 + 2 * base + per)
   })
 

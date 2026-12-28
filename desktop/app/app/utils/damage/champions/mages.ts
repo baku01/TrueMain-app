@@ -1,9 +1,10 @@
 import type { DamageHit } from '../types'
-import type { Cast, Kit } from './rule'
-import { after, before } from '../clock'
+import type { Cast, Kit, Rule } from './rule'
+import { after, before, elapsed } from '../clock'
 import { refuse } from '../errors'
 import { spellField } from '../formula'
-import { attack, count, direct, hit, magic, utility } from './rule'
+import { premise } from './impacts'
+import { attack, count, hit, magic, utility } from './rule'
 
 export const annie: Kit = {
   AA: attack,
@@ -11,11 +12,10 @@ export const annie: Kit = {
   W: magic('AnnieW'),
   E: (c) => {
     if (c.conditions.reflect === true) return [hit('magic', c.spell('AnnieE', 'DamageReturn'))]
-    if (c.conditions.reflect !== false) refuse('variant')
+    premise(c, 'Nobody attacks the shield of E, so it returns no damage', 'Ninguém ataca o escudo do E, então ele não devolve dano')
     return []
   },
   R: (c) => {
-    if (!c.isolated) refuse('effect')
     c.note('burst')
     return [hit('magic', c.spell('AnnieR', 'InitialBurstDamage'))]
   },
@@ -99,12 +99,70 @@ export const morgana: Kit = {
   },
 }
 
+// 63. https://wiki.leagueoflegends.com/en-us/Template:Data_Brand/Blaze: each ability hit adds a stack that burns
+// for 4 s in ticks of 0.25 s. The third sets off an explosion 2 s later that takes the stacks and leaves one,
+// and none is added for 4 s after it. The 2% of each stack is the game file's: the page's totals disagree.
+const blazeSeconds = 4
+const blazeTick = 0.25
+const blazeStacks = ['blazeA', 'blazeB', 'blazeC']
+
+/** The ticks still to come of a stack applied at `from`, none after `until`. */
+function burn(c: Cast, from: number, until = after(from, blazeSeconds)): DamageHit[] {
+  const share = c.value('BrandPassive', 'PercentHealthDamage', 1) / 100
+  const each = share * blazeTick / blazeSeconds * c.target.health
+  return Array.from({ length: blazeSeconds / blazeTick }, (_, i) => after(from, (i + 1) * blazeTick))
+    .filter(at => before(c.time, at) && !before(until, at))
+    // One group: a later stack drops the ticks in flight and sends them again, cut at the explosion if there is one.
+    .map(at => ({ ...hit('magic', each, 'P'), delay: elapsed(at, c.time), tag: 'proc' as const, renew: { group: 'blaze' } }))
+}
+
+/** What the stack of this hit adds. */
+function stack(c: Cast): DamageHit[] {
+  const { counters } = c
+  // The countdown and the 4 s after the explosion take no other stack.
+  if (before(c.time, counters.blazeLock ?? 0)) return []
+  const held = before(c.time, counters.blazeUntil ?? 0) ? counters.blaze ?? 0 : 0
+  counters[blazeStacks[held]!] = c.time
+  const starts = blazeStacks.flatMap(name => counters[name] ?? [])
+  if (held < 2) {
+    counters.blaze = held + 1
+    counters.blazeUntil = after(c.time, blazeSeconds)
+    return starts.flatMap(from => burn(c, from))
+  }
+  const blast = after(c.time, 2)
+  counters.blaze = 1
+  counters.blazeLock = counters.blazeUntil = after(blast, blazeSeconds)
+  const explosion = c.spell('BrandPassive', 'ExplosionDamage', 1) * c.target.health
+  return [
+    ...starts.flatMap(from => burn(c, from, blast)),
+    { ...hit('magic', explosion, 'P'), delay: 2, tag: 'proc' },
+    ...burn(c, blast),
+  ]
+}
+
+function blaze(rule: Rule): Rule {
+  return (c) => {
+    // A target declared as burning holds one stack, whose own burn is not this combo's.
+    if (c.counters.blaze == null && c.conditions.ablaze === true) {
+      c.counters.blaze = 1
+      c.counters.blazeUntil = after(c.time, blazeSeconds)
+      premise(c, 'Burning target: one Blaze stack, its own burn not counted', 'Alvo em chamas: um acúmulo, sem a queimadura dele')
+    }
+    const hits = rule(c)
+    premise(c, 'Blaze: 2% max health over 4 s per stack; three explode after 2 s and stop burning',
+      'Chamas: 2% da vida máxima em 4 s por acúmulo; três explodem após 2 s e param de queimar')
+    return [...hits, ...stack(c)]
+  }
+}
+
+const burning = (c: Cast) => c.conditions.ablaze === true || before(c.time, c.counters.blazeUntil ?? 0)
+
 export const brand: Kit = {
   AA: attack,
-  Q: direct(magic('BrandQ')),
-  W: direct(c => [hit('magic', c.spell('BrandW', c.conditions.ablaze ? 'EmpoweredDamage' : 'TotalDamage'))]),
-  E: direct(magic('BrandE', 'EDamageCalc')),
-  R: direct((c) => {
+  Q: blaze(magic('BrandQ')),
+  W: blaze(c => [hit('magic', c.spell('BrandW', burning(c) ? 'EmpoweredDamage' : 'TotalDamage'))]),
+  E: blaze(magic('BrandE', 'EDamageCalc')),
+  R: blaze((c) => {
     c.note('first')
     return [hit('magic', c.spell('BrandR', 'TotalDamage'))]
   }),

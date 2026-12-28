@@ -112,7 +112,9 @@ it('Xin Zhao adds to three attacks with Q and takes current health with R', () =
   expect(run('E').combo.total).toBeCloseTo(170)
   expect(run('R').combo.total).toBeCloseTo(685)
   // R waits for the thrust, and reads the 2675 left.
-  expect(run('W', 'R').combo.reason).toBe('timing')
+  expect(run('W', 'R').combo.total).toBeCloseTo(325 + 235 + 401.25)
+  scenario.combo = [{ key: 'W' }, { key: 'R', delay: 0.5 }]
+  expect(run().combo.reason).toBe('timing')
   scenario.combo = [{ key: 'W' }, { key: 'R', delay: 0.6 }]
   expect(run().combo.total).toBeCloseTo(325 + 235 + 401.25)
   scenario.attacker.ranks.Q = 5
@@ -154,7 +156,10 @@ it('Warwick adds Eternal Hunger to attacks, the bite and three parts of R', () =
   // Q = 1.2 x 150 + 100 + 6% of 3000. R = 175 + 83.5.
   expect(run('Q').combo.total).toBeCloseTo(460 + hunger)
   expect(run('R').combo.total).toBeCloseTo(258.5 + 3 * hunger)
-  expect(run('R', 'AA').combo.reason).toBe('timing')
+  // The attack waits for the 1.5 s of R.
+  expect(run('R', 'AA').combo.total).toBeCloseTo(258.5 + 3 * hunger + 150 + hunger)
+  scenario.combo = [{ key: 'R' }, { key: 'AA', delay: 1.4 }]
+  expect(run().combo.reason).toBe('timing')
   scenario.attacker.level = 18
   scenario.attacker.ranks.R = 3
   // 525 + 83.5, and 55 + 17.5 on hit.

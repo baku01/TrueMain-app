@@ -20,6 +20,8 @@ export interface Blow {
   tag?: DamageTag
   wakes?: boolean
   cast: number
+  /** The button items and runes see, when it is not the one pressed. */
+  seen: ActionKey
   renew?: { group: string, at: number }
 }
 /** A change to a hit in flight. */
@@ -34,6 +36,7 @@ export interface Amendment {
 }
 export interface Launch {
   key: ActionKey
+  seen?: ActionKey
   step: number
   time: number
   attacker: CombatStats

@@ -1,7 +1,7 @@
 import type { DamageHit } from '../types'
 import type { Cast, Kit } from './rule'
 import { championStat } from '../champion-stats'
-import { after, before } from '../clock'
+import { after, before, elapsed } from '../clock'
 import { numeric, refuse } from '../errors'
 import { spellRecord } from '../formula'
 import { multiplier } from '../stats'
@@ -89,12 +89,17 @@ export const ekko: Kit = {
       return [hit('magic', c.spell('EkkoE', 'TotalDamage'))]
     }
     c.counters.dive = after(c.time, c.value('EkkoE', 'BuffDuration'))
+    premise(c, 'The empowered attack of E counts only with an attack after it', 'O ataque reforçado do E só entra com um ataque depois')
     return []
   },
   R: (c) => {
-    returned(c)
     premise(c, 'R reaches the target', 'O R alcança o alvo')
-    return [hit('magic', c.spell('EkkoR', 'TotalDamage')), ...resonance(c, c.time)]
+    // With Q still out, its return is written first: R's own Resonance hit counts when Q is back.
+    const back = c.counters.timewinder ?? 0
+    const early = before(c.time, back)
+    if (early) premise(c, 'R before Q is back: its return still hits', 'R antes da volta do Q: a volta ainda acerta')
+    const proc = early ? resonance(c, back, elapsed(back, c.time)) : resonance(c, c.time)
+    return [hit('magic', c.spell('EkkoR', 'TotalDamage')), ...proc]
   },
 }
 

@@ -60,7 +60,7 @@ describe('Samira', () => {
     made.scenario.crit = 'average'
     made.scenario.combo = [step('AA'), step('AA')]
     // Two ranged attacks of 140 x 1.5.
-    expect(made.run().combo.reason).toBeUndefined()
+    expect(made.run().combo.reason).toBeNull()
     expect(made.run().combo.total).toBeCloseTo(420)
   })
 
