@@ -3,15 +3,19 @@ import type { DamageAttacker, DamageTarget, DamageItem } from '~/utils/damage/ty
 import { gold, type Catalogue } from './scenario'
 import NumberField from './NumberField.vue'
 import AssetPicker from './AssetPicker.vue'
+import { whole } from './results'
 
-const props = defineProps<{ catalogue: Catalogue }>()
+// `noSpells`: a target casts none. A scenario that already carries some keeps the group, to remove them.
+const props = defineProps<{ catalogue: Catalogue, noSpells?: boolean }>()
 const build = defineModel<DamageAttacker | DamageTarget>({ required: true })
 const emit = defineEmits<{ inventory: [] }>()
 const { t } = useT()
 const groups = ['items', 'runes', 'spells'] as const
+type Group = typeof groups[number]
 const limits = { items: 6, runes: 9, spells: 2 }
 const total = computed(() => gold(build.value.items ?? [], props.catalogue.items))
-const active = ref<typeof groups[number]>('items')
+const active = ref<Group>('items')
+const shown = computed(() => groups.filter(key => key !== 'spells' || !props.noSpells || build.value.spells?.length))
 const effectName = (id: number) => props.catalogue[active.value][id]?.name || '#' + id
 const list = computed<DamageItem[]>(() => active.value === 'spells'
   ? (build.value.spells ?? []).map(id => ({ id }))
@@ -27,6 +31,7 @@ function add(id: number) {
 function remove(index: number) {
   build.value[active.value]?.splice(index, 1)
   if (active.value !== 'spells') emit('inventory')
+  else if (!shown.value.includes('spells')) active.value = 'items'
 }
 </script>
 
@@ -34,7 +39,7 @@ function remove(index: number) {
   <div class="grid gap-2">
     <div class="flex flex-wrap gap-1">
       <button
-        v-for="key in groups" :key="key" class="dc-btn" :aria-pressed="active === key"
+        v-for="key in shown" :key="key" class="dc-btn" :aria-pressed="active === key"
         @click="active = key"
       >
         {{ t('dc.' + key) }} {{ build[key]?.length ?? 0 }}/{{ limits[key] }}
@@ -45,7 +50,7 @@ function remove(index: number) {
       :disabled="list.length >= limits[active]" @add="add"
     />
     <div v-if="active === 'items' && list.length" class="text-sm tabular-nums">
-      {{ t('dc.cost', { gold: total ?? t('dc.unknown') }) }}
+      {{ t('dc.cost', { gold: total == null ? t('dc.unknown') : whole(total) }) }}
     </div>
     <div v-for="(effect, index) in list" :key="active + index + '-' + effect.id" class="flex items-center gap-2 text-sm">
       <strong v-if="active === 'spells'">{{ index ? 'F' : 'D' }}</strong>

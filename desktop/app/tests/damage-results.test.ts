@@ -7,6 +7,7 @@ import ComboStrip from '~/components/damage-calc/ComboStrip.vue'
 import CompareResults from '~/components/damage-calc/CompareResults.vue'
 import RankDots from '~/components/damage-calc/RankDots.vue'
 import ComboEditor from '~/components/damage-calc/ComboEditor.vue'
+import Equipment from '~/components/damage-calc/Equipment.vue'
 import DamageTypes from '~/components/damage-calc/DamageTypes.vue'
 import ResultLines from '~/components/damage-calc/ResultLines.vue'
 import { maxHealth, timeToKillText, whole } from '~/components/damage-calc/results'
@@ -134,6 +135,22 @@ describe('results', () => {
     expect(equipped.find('[aria-label="' + translate('en', 'dc.append', { key: 'D' }) + '"]').exists()).toBe(true)
     expect(equipped.find('[aria-label="' + translate('en', 'dc.append', { key: 'F' }) + '"]').exists()).toBe(false)
     equipped.unmount()
+  })
+
+  it('offers a target no summoner spells, unless the scenario already has some', () => {
+    const tabs = (spells: number[], noSpells: boolean) => {
+      const view = mount(Equipment, {
+        global: { stubs: { UIcon: true, USelectMenu: true } },
+        props: { catalogue, noSpells, modelValue: { kind: 'champion' as const, items: [], runes: [], spells } },
+      })
+      const found = view.findAll('button[aria-pressed]').map(button => button.text().split(' ')[0])
+      view.unmount()
+      return found
+    }
+    const [items, runes, spells] = ['dc.items', 'dc.runes', 'dc.spells'].map(key => translate('en', key))
+    expect(tabs([], true)).toEqual([items, runes])
+    expect(tabs([14], true)).toEqual([items, runes, spells])
+    expect(tabs([], false)).toEqual([items, runes, spells])
   })
 
   it('sets a rank by click or keyboard from zero to the ability limit', async () => {

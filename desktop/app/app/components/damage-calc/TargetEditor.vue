@@ -24,14 +24,13 @@ function change(event: Event) {
         <option v-for="kind in kinds" :key="kind" :value="kind">{{ t('dc.' + kind) }}</option>
       </select>
     </label>
-    <slot />
     <template v-if="enemy.kind === 'champion'">
       <ChampionPicker
         :champions="catalogue.champions" :champion-id="enemy.championId ?? null" :clearable="false"
         trigger-class="w-full" @update:champion-id="id => { if (id) { enemy.championId = id; delete enemy.conditions } }"
       />
       <NumberField v-model="enemy.level" :label="t('dc.level')" :min="1" :max="18" />
-      <Equipment :model-value="enemy" :catalogue="catalogue" />
+      <Equipment :model-value="enemy" :catalogue="catalogue" no-spells />
       <AssumptionFields v-if="enemy.championId" v-model="enemy.conditions" :champion-id="enemy.championId" />
     </template>
     <template v-else>
@@ -42,6 +41,7 @@ function change(event: Event) {
         <NumberField v-model="enemy.magicResist" :label="t('dc.mr')" :min="-1000" />
       </div>
     </template>
+    <slot />
     <div class="dc-fields">
       <NumberField v-model="enemy.currentHealth" :label="t('dc.current')" :min="1" optional :placeholder="t('dc.full')" />
       <NumberField v-model="enemy.shield" :label="t('dc.shield')" optional placeholder="0" />

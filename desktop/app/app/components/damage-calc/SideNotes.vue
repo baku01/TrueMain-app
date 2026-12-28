@@ -12,6 +12,7 @@ const props = defineProps<{
   compared?: boolean
 }>()
 const { t } = useT()
+const cost = computed(() => gold(props.trial.attacker.items, props.catalogue.items))
 const loadout = computed(() => {
   const { items, runes, spells } = props.trial.attacker
   return [
@@ -26,7 +27,7 @@ const loadout = computed(() => {
   <div class="space-y-1 text-sm tabular-nums">
     <p v-if="compared">
       {{ t('dc.level') }} {{ trial.attacker.level }} ·
-      {{ t('dc.cost', { gold: gold(trial.attacker.items, catalogue.items) ?? t('dc.unknown') }) }}
+      {{ t('dc.cost', { gold: cost == null ? t('dc.unknown') : whole(cost) }) }}
     </p>
     <div v-if="loadout.length" class="flex flex-wrap gap-1">
       <img v-for="(asset, i) in loadout" :key="i" :src="asset.iconUrl" :alt="asset.name" :title="asset.name" class="size-6 rounded">
