@@ -35,8 +35,7 @@ export interface Scenario {
    * How many games older than the record's the client's history would page
    * back through. Made up from the record's own games, seeded by the
    * scenario's id (`fixtures/synthetic-history`), so the history can be
-   * paged and the nerd statistics have a sample to read: their figures are
-   * not measurements.
+   * paged and Dashboard Insights has a simulated sample to read.
    */
   olderGames?: number
   /**

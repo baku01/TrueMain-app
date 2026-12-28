@@ -52,7 +52,7 @@ export interface CoachReport {
   routine: CoachRoutine
 }
 
-const PILLAR_KEYS: Record<CoachPillar, readonly MetricKey[]> = {
+export const PILLAR_KEYS: Record<CoachPillar, readonly MetricKey[]> = {
   survive: ['deathsPerMin', 'deaths', 'deathShare'],
   lane: ['goldDiff15', 'csDiff15', 'xpDiff15', 'goldDiff10', 'csDiff10', 'xpDiff10', 'firstBlood'],
   farm: ['csPerMin', 'goldShare'],

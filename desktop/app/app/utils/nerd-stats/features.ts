@@ -6,7 +6,7 @@ import { sessionPositions } from './sequence'
 
 /**
  * Every figure the app holds about one of the player's games, as the numbers
- * the nerd page correlates with winning.
+ * the match analysis correlates with winning.
  *
  * All of it comes from the client's own record (`PlayerGame`), nothing is
  * fetched: the player's scoreboard line, the ten players' lines (shares of the
@@ -103,8 +103,6 @@ export const METRIC_DEFINITIONS: readonly MetricDefinition[] = [
   metric('grubDiff', 'objectives', 'outcome', 'signed'),
   metric('performance', 'combat', 'performance', 'score'),
 ]
-
-export const DEFINITION_BY_KEY = new Map(METRIC_DEFINITIONS.map(definition => [definition.key, definition]))
 
 export type QueueGroup = 'solo' | 'flex' | 'normal' | 'aram' | 'arena' | 'other'
 

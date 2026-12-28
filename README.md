@@ -45,8 +45,8 @@ nem de servidor intermediário: o cliente é lido localmente, e as estatísticas
 - **Partida ao vivo:** dano dos times, próximo item com a receita, ordem de habilidades e a ficha de cada jogador
   (elo, duo, maestria, forma recente).
 - **Overlay sobre o jogo:** painéis transparentes a cliques, posicionados por você, com dicas faladas.
-- **Painel e estatísticas:** seu perfil ou o de qualquer jogador, histórico com badges, histórico de LP e cards
-  diretos de insights (com *Estatísticas para nerds* e fórmulas completas disponíveis sob demanda).
+- **Painel e estatísticas:** consulte o perfil de qualquer jogador, o histórico de partidas e a evolução de LP.
+  No seu perfil, a aba **Insights** destaca hábitos, campeões e rotas.
 - **Guias e navegação enxuta:** barra lateral com 12 rotas em 4 grupos (*Ao vivo*, *Você*, *Campeões* e
   *Biblioteca*), mantendo a aba separada **Guias** com guias completos do MOBAFire.
 - **Várias fontes de dados:** TrueMain, Blitz, op.gg, lolalytics e Tencent, sempre com a origem indicada.
@@ -55,11 +55,13 @@ nem de servidor intermediário: o cliente é lido localmente, e as estatísticas
 
 ## Capturas de tela
 
+**Painel do jogador**
+
+<img src="docs/screenshots/dashboard.png" alt="Painel com histórico de partidas, elo e evolução de LP" width="900">
+
 | Seleção de campeões · Builds | Partida ao vivo |
 |---|---|
 | <img src="docs/screenshots/draft-builds.png" alt="Aba de builds na seleção de campeões, com runas e build para o draft" width="440"> | <img src="docs/screenshots/ingame.png" alt="Tela da partida com dano dos times, próximo item e ordem de habilidades" width="440"> |
-| **Painel do jogador** | **Estatísticas para nerds** |
-| <img src="docs/screenshots/dashboard.png" alt="Painel com histórico de partidas, elo e evolução de LP" width="440"> | <img src="docs/screenshots/nerd-stats.png" alt="Taxa de vitória com intervalo de confiança e o que acompanha vitórias e derrotas" width="440"> |
 | **Página do campeão** | **Tier list** |
 | <img src="docs/screenshots/champion.png" alt="Página da Ahri com builds, runas, feitiços e itens iniciais" width="440"> | <img src="docs/screenshots/tierlist.png" alt="Tier list por rota com brasões de tier" width="440"> |
 | **Overlay** | **Tema claro** |
@@ -186,9 +188,9 @@ importação; os conjuntos que você criou não são tocados, e o TrueMain confe
 - **Painel de qualquer jogador:** o seu (lido do cliente) ou o de quem você buscar com `⌘K` / `Ctrl+K`
   (`Nome#TAG`). Tem abas *Visão geral*, *Pool de campeões* e *Histórico de LP*, histórico com badges (MVP,
   multiabates, mestre do CS…) e o painel completo de cada partida.
-- **Insights e Estatísticas para nerds:** o resumo em linguagem direta fica integrado ao **Painel** (junto ao
-  histórico do cliente e do Blitz), enquanto a página completa mostra intervalos de confiança e fórmulas detalhadas
-  sob demanda.
+- **Insights:** no seu **Painel**, filtre as partidas por fila para ver como seus resultados variam com a
+  duração do jogo, o horário e as sequências de vitórias e derrotas. A análise usa o histórico do cliente,
+  do Blitz e das partidas salvas neste dispositivo.
 - **Campeões e Biblioteca:** página por campeão com pipeline único de normalização (agrupamento por núcleo de 2
   itens, filtro de amostras mínimas e selo de *Baixa amostra*), counters, sinergias, rotas da selva e habilidades;
   tier list, **Confronto · Jev**, **Guias** (MOBAFire, isolado), **Itens e runas**, **Notas da atualização** e
@@ -317,7 +319,7 @@ São automáticas.
 Em relação ao [projeto original](https://github.com/ilyanfraimbault/TrueMain):
 
 - **App Android e Phone Link**, com criptografia ponta a ponta e tema sincronizado com o desktop.
-- **Estatísticas para nerds**, overlay com dicas por voz e a tela de partida com a ficha dos jogadores.
+- **Insights no Painel**, overlay com dicas por voz e a tela de partida com a ficha dos jogadores.
 - **Várias fontes de dados** (TrueMain, Blitz, op.gg, lolalytics e Tencent), sem chave da API da Riot.
 - **Pipeline unificado de normalização e arsenal enxuto**, consolidando builds pelo núcleo de 2 itens, aplicando
   suavização Bayesiana em amostras baixas e mantendo conjuntos de itens objetivos no cliente.
