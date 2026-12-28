@@ -9,19 +9,15 @@ import { swords } from '../stats'
 import { amplifiable } from './amplification'
 import { adaptive } from './attributes'
 import { swings, uncountedSwing } from './item-stats'
+import { conquerorStacks, grantConqueror } from './rune-conqueror'
 import { aftershock, conqueror, firstStrike, hailOfBlades, lethalTempo } from './rune-keystones'
 import { bonePlating, cheapShot, legendHaste, plating, ultimateHunter, unflinched, unflinching } from './rune-reactive'
 import { axiom } from './rune-sorcery'
-import { findRune as find, missingRune, procSource as proc, stacks } from './rune-state'
+import { findRune as find, missingRune, ranged, stacks } from './rune-state'
 
 // The runes' side of the impact contract (version 3): what build composes with
 // the items'. Stacks are read in `runeStatsAt` and `runeOnImpact`, written in
 // `runeAfterImpact` and `runeOnCast`, so a hit never gains from itself.
-
-function ranged(conditions: Impact['conditions']) {
-  if (typeof conditions.melee !== 'boolean') refuse('form')
-  return !conditions.melee
-}
 
 /** Lethal Tempo's stacks: at the end one goes, then one every 0.3 s. */
 function tempoStacks(counters: Record<string, number>, rune: DamageRune, time: number) {
@@ -30,9 +26,12 @@ function tempoStacks(counters: Record<string, number>, rune: DamageRune, time: n
   return before(time, until) ? held : Math.max(0, held - 1 - Math.floor(elapsed(time, until) / 0.3))
 }
 
-function conquerorStacks(counters: Record<string, number>, rune: DamageRune, time: number) {
-  if (!before(time, counters.conqUntil ?? conqueror.duration)) return 0
-  return counters.conq ?? stacks(rune.stacks ?? 0, conqueror.maxStacks)
+/** Whisper turns bonus attack speed into attack damage: what Lethal Tempo does then is not known. */
+function whisper(owner: BuildContext) {
+  if (owner.championId === 202) missingRune(
+    'What Lethal Tempo does to Jhin, whose attack speed is fixed, is not known.',
+    'Não se sabe o que o Ritmo Letal faz no Jhin, que tem a velocidade de ataque fixa.',
+  )
 }
 
 // wiki.leagueoflegends.com/en-us/Hail_of_Blades: on-attack is not enough to set it off, and the pages disagree on
@@ -98,6 +97,7 @@ function statsAt(owner: BuildContext, moment: Moment): StatChange | undefined {
   const tempo = find(owner, 8008)
   if (tempo) {
     const count = tempoStacks(counters, tempo, time)
+    if (count) whisper(owner)
     if (count) change.attackSpeedRatio = count * lethalTempo.attackSpeedPerStack(ranged(moment.conditions))
   }
   if (find(owner, 9923)) Object.assign(change, hail(owner, moment))
@@ -122,6 +122,7 @@ export function runeOnCast(owner: BuildContext, cast: EffectContext, added: Dama
   const bonusAd = attacker.attackDamage - owner.base.attackDamage
   const tempo = find(owner, 8008)
   if (tempo) {
+    whisper(owner)
     const count = tempoStacks(counters, tempo, time)
     if (count === lethalTempo.maxStacks) {
       // The bolt grows with all bonus attack speed, level growth included, and the part
@@ -197,26 +198,6 @@ function onImpact(owner: BuildContext, impact: Impact): ImpactChange | undefined
   return Object.keys(change).length ? change : undefined
 }
 
-function grantConqueror(owner: BuildContext, rune: DamageRune, outcome: ImpactOutcome) {
-  const { counters, time, step, source, key, attack } = outcome
-  if (source === 'D' || source === 'F') counters.conqIgnite = after(time, conqueror.duration)
-  if (proc(source)) return
-  const spell = String(owner.championId) + key
-  if (spell === '11Q') missingRune('Conqueror stacks of Alpha Strike are not known.', 'Os acúmulos do Conquistador no Ataque Alfa não são conhecidos.')
-  const basic = attack && key === 'AA'
-  // One grant per cast, again after 4 s; Judgment and Cyclone grant on every tick, three spells grant one.
-  const each = spell === '86E' || spell === '62R'
-  const last = counters['conq:' + step]
-  let count = conquerorStacks(counters, rune, time)
-  if (each || last == null || !before(time, after(last, conqueror.sameCastInterval))) {
-    const gain = ['67Q', '75Q', '112Q', '901Q'].includes(spell) ? 1 : conqueror.stacksFor(basic, basic && ranged(outcome.conditions))
-    count = Math.min(conqueror.maxStacks, count + gain)
-    counters['conq:' + step] = time
-  }
-  counters.conq = count
-  counters.conqUntil = after(time, conqueror.duration)
-}
-
 function afterImpact(owner: BuildContext, outcome: ImpactOutcome): ImpactEffect | undefined {
   const { counters, time, step, source, origin } = outcome
   if (origin === 'stored' || !(outcome.raw > 0)) return
@@ -240,7 +221,7 @@ function afterImpact(owner: BuildContext, outcome: ImpactOutcome): ImpactEffect 
   if (!(outcome.damage > 0)) return
   const hits: DamageHit[] = []
   const conq = find(owner, 8010)
-  if (conq) grantConqueror(owner, conq, outcome)
+  if (conq) grantConqueror(owner.championId, conq, outcome)
   if (find(owner, 8369) && source !== '8369') {
     counters.strikeStart ??= time
     if (before(time, after(counters.strikeStart, firstStrike.duration)))
