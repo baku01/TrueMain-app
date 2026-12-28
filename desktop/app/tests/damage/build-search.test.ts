@@ -35,6 +35,17 @@ function setup() {
 }
 
 describe('bounded search over one target', () => {
+  it('leaves out items that changed in this patch and says which', async () => {
+    const { search, data } = setup()
+    Object.assign(data, {
+      review: { rules: '16.24', items: new Set([101, 103]), runes: new Set(), spells: new Set() },
+    })
+    const result = await search({})
+    expect(result?.best.map(row => row.ids)).toEqual([[101], [103]])
+    expect(result?.evaluated).toBe(2)
+    expect(result?.reasons).toEqual(['changedItem:102', 'changedItem:104', 'changedItem:105'])
+  })
+
   it('enumerates distinct legal inventories, omits unsupported totals and breaks ties by price', async () => {
     const { search } = setup()
     const result = await search({})

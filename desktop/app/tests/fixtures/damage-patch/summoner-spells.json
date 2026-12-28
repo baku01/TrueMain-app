@@ -1,0 +1,4 @@
+[
+  {"id": 4, "name": "Flash", "description": "Teleports you a short distance toward your cursor.", "cooldown": 300},
+  {"id": 14, "name": "Ignite", "description": "Deals true damage over time to target enemy champion and reduces healing effects on them for the duration.", "cooldown": 180}
+]

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { calc, linear, modified, num, setup, spell } from './motor-fixtures'
+import { calc, critBonus, linear, modified, named, num, setup, spell } from './motor-fixtures'
 
 // Level 11, 100 AP, 100 base + 20 bonus AD, 3000 HP, no resists, rank one.
 // Each list is Q W E R AA. A string asserts a refusal, not a zero.
@@ -66,7 +66,10 @@ it('Amumu: a one-second W sample on a fresh target', () => {
   const { check, run } = trial(32, [
     spell('AmumuP', {}, { DebuffDuration: 3, DamageAmp: 0.1 }),
     spell('BandageToss', { TotalDamage: linear(70, 0.85) }),
-    spell('AuraofDespair', { TotalHealthDamage: linear(1, 0.005) }, { BaseDamage: 10 }),
+    spell('AuraofDespair', {
+      '{c8e45bc3}': { ...calc(named('BaseDamage')), mMultiplier: num(0.5) },
+      'TotalHealthDamage': linear(1, 0.005), '{8a96509c}': modified('TotalHealthDamage', num(0.005)),
+    }, { BaseDamage: 10 }),
     spell('Tantrum', { TantrumDamage: linear(65, 0.5) }),
   ])
   check(70 + 85, 10 + 3000 * 0.015, 65 + 50, 'passive', 120)
@@ -211,7 +214,7 @@ it('Varus: Blight consumes capped stacks once', () => {
 it('Tristana: a four-second zero-stack charge with 25% crit chance', () => {
   const { check, run } = trial(18, [
     spell('TristanaW', { LandingDamage: linear(70, 0.5, 0, 1) }),
-    spell('TristanaE', {}, { ActiveBaseDamage: 60, ActiveBADRatio: 0.8, APRatio: 0.5, CritChanceModifier: 0.4, ActiveDuration: 4 }),
+    spell('TristanaE', { ActiveDamage: { ...linear(60, 0.5, 0, 0.8), mMultiplier: critBonus(0.4) } }, { ActiveDuration: 4 }),
     spell('TristanaR', { DamageCalc: linear(225, 1, 0, 0.7) }),
   ], 0.25)
   check(0, 70 + 20 + 50, (60 + 16 + 50) * 1.1, 225 + 14 + 100, 120)
@@ -233,13 +236,13 @@ it('Jinx: primary target R reads the current missing HP', () => {
 it('Caitlyn: first target and expected R chance scaling, no inferred Headshot', () => {
   const { check, run } = trial(51, [
     spell('CaitlynQ', { InitialDamage: linear(50, 0, 1.25) }), spell('CaitlynE', { NetDamage: linear(80, 0.8) }),
-    spell('CaitlynR', {}, { RBaseDamage: 300, RADRatio: 1, CriticalStrikeModifier: 0.3 }),
+    spell('CaitlynR', { RTotalDamage: { ...linear(300, 0, 0, 1), mMultiplier: critBonus(0.3) } }),
   ], 0.5)
   check(50 + 150, 0, 80 + 80, (300 + 20) * 1.15, 120)
   expect(run('W', 'AA').combo.reason).toBe('passive')
 })
 
 it('Sivir: no bounce partner and both boomerang passes', () => {
-  trial(15, [spell('SivirQ', { PreCritDamage: linear(60, 0.6, 0, 0.7) }, { CritRatio: 0.4 })], 0.25)
+  trial(15, [spell('SivirQ', { TotalDamage: { ...linear(60, 0.6, 0, 0.7), mMultiplier: critBonus(0.4) } })], 0.25)
     .check(2 * (60 + 14 + 60) * (1 + 0.4 * 0.25), 0, 0, 0, 120)
 })

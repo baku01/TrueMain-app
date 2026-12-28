@@ -66,13 +66,13 @@ export const maokai: Kit = {
     c.note('noProc')
     return attack(c)
   },
-  Q: c => [hit('magic', c.spell('MaokaiQ', 'TotalDamage') + c.value('MaokaiQ', 'BasePercentHealth') * c.target.health)],
+  Q: c => [hit('magic', c.spell('MaokaiQ', 'TotalDamage') + c.spell('MaokaiQ', 'TotalPercentHealth') * c.target.health)],
   W: magic('MaokaiW'),
   E: (c) => {
     if (c.conditions.brush) {
       if (!c.isolated) refuse('timing')
       premise(c, 'Full brush sapling total after 2s', 'Dano total da muda no arbusto após 2s')
-      return [{ ...hit('magic', c.spell('MaokaiE', 'TotalEmpoweredDamage')), delay: 2 }]
+      return [{ ...hit('magic', c.spell('MaokaiE', 'TotalEmpoweredDamage')), delay: c.value('MaokaiE', 'EmpoweredDoTDuration') }]
     }
     premise(c, 'Sapling outside brush', 'Muda fora do arbusto')
     return [hit('magic', c.spell('MaokaiE', 'TotalDamage'))]
@@ -103,7 +103,7 @@ export const sejuani: Kit = {
   },
   E: (c) => {
     if (!c.isolated || c.counters.freeze != null) {
-      if (c.counters.freeze !== 4 || !before(c.time, c.counters.freezeUntil ?? 0)) refuse('stacks')
+      if (c.counters.freeze !== c.value('SejuaniE', 'MaxStacks') || !before(c.time, c.counters.freezeUntil ?? 0)) refuse('stacks')
       c.counters.freeze = 0
       if (!c.conditions.ccImmune) {
         c.counters.iceFrom = c.time

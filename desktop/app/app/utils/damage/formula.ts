@@ -70,17 +70,26 @@ export interface FormulaInput {
   base: CombatStats
 }
 
+/**
+ * For values read outside the file's own calculations. The rule that joins them
+ * lives in our code, so it only holds while every calculation of the spell does.
+ */
+function looseSpell({ bin, changes }: ChampionNumbers, script: string) {
+  if (changes?.some(id => id.startsWith(`${script.toLowerCase()}/`))) refuse('changed')
+  return spellOf(bin, script)
+}
+
 export function spellField(numbers: ChampionNumbers, script: string, name: 'cooldownTime', rank: number) {
-  return numeric(array(spellOf(numbers.bin, script)[name])[rank])
+  return numeric(array(looseSpell(numbers, script)[name])[rank])
 }
 
 export function optionalValue(numbers: ChampionNumbers, script: string, name: string, rank: number) {
-  const { values, unique } = valuesOf(spellOf(numbers.bin, script), rank)
+  const { values, unique } = valuesOf(looseSpell(numbers, script), rank)
   return values.get(unique(name))?.[rank]
 }
 
 export function valueAt(numbers: ChampionNumbers, script: string, name: string, rank: number) {
-  const { values, unique } = valuesOf(spellOf(numbers.bin, script), rank)
+  const { values, unique } = valuesOf(looseSpell(numbers, script), rank)
   return numeric(values.get(unique(name))?.[rank])
 }
 
@@ -126,10 +135,13 @@ export function calculateSpell(input: FormulaInput, script: string, name: string
   const spell = spellOf(input.numbers.bin, script)
   const { values, unique } = valuesOf(spell, rank)
   const calculations = node(spell.mSpellCalculations)
+  const { reviewed } = input.numbers
   function calculation(id: string) {
     const matches = Object.keys(calculations).filter(k => k.toLowerCase() === id.toLowerCase())
     if (matches.length > 1) refuse('ambiguous')
-    return calculations[matches[0] ?? refuse('formula')]
+    const found = matches[0] ?? refuse('formula')
+    if (reviewed && !reviewed.has(`${script}/${found}`.toLowerCase())) refuse('changed')
+    return calculations[found]
   }
   function evaluate(value: unknown, depth: number): number {
     if (depth > 12) refuse('formula')

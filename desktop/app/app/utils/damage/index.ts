@@ -7,6 +7,7 @@ import { simulate, unavailable } from './timeline'
 
 export type * from './types'
 export { loadDamageData } from './data'
+export { chooseDamagePatch, supportedPatch } from './patch'
 export { headshotWindow, initialOptions } from './initial'
 export { damageReason } from './errors'
 

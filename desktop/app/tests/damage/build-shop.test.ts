@@ -41,7 +41,8 @@ const tree = {
   ...RUNE_TREE,
   styles: [...RUNE_TREE.styles, { styleId: 8400, name: '', iconUrl: '', keystones: [8437], subRows: [[], [8429], [8451]] }],
 }
-const resolve = createResolveBuild(patch, items, tree, { 1: { stats: { attackspeedratio: 0.625 } } }, 'en')
+const roster = { 1: { stats: { attackspeedratio: 0.625 } } }
+const resolve = createResolveBuild(patch, items, tree, roster, 'en')
 function equip(part: Partial<DamageBuild>, side: BuildContext['side'] = 'attacker') {
   return resolve({ patch, level: 10, base, side, championId: 1, build: { items: [], spells: [], runes: [], ...part } })
 }
@@ -66,6 +67,15 @@ describe('Rift purchases and patch data', () => {
     expect(equip({ items: ids(997) }, 'target').reason).toContain('997')
     expect(resolve({ patch: '16.25.1', base, level: 1, championId: 1, side: 'attacker',
       build: { items: [], runes: [], spells: [] } }).reason).toBe('patch')
+  })
+
+  it('accepts a later patch of the reviewed season, never an older one or a new season', () => {
+    const at = (version: string) => createResolveBuild(version, items, tree, roster, 'en')({
+      patch: version, base, level: 1, championId: 1, side: 'attacker', build: { items: [], runes: [], spells: [] },
+    }).reason
+    expect(at('16.25.1')).toBeUndefined()
+    expect(at('16.23.1')).toBe('patch')
+    expect(at('17.1.1')).toBe('patch')
   })
 
   it('counts components, unique items, six slots, boots and both Terminus groups', () => {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { simple, trial } from './batch-cases'
-import { calc, linear, modified, num, spell, stat } from './motor-fixtures'
+import { calc, card, linear, modified, num, spell, stat } from './motor-fixtures'
 
 it('Kennen consumes the third mark and crits on the fifth attack', () => {
   const { scenario, run } = trial(85, [
@@ -22,7 +22,7 @@ it('Kennen consumes the third mark and crits on the fifth attack', () => {
 it('Twisted Fate counts one attack per card and applies the E attack speed ratio', () => {
   const { scenario, stats, run } = trial(4, [
     spell('CardmasterStack', { BonusDamage: linear(65, 0.4, 0, 0.2) }, { AttackSpeedBonus: 15 }),
-    spell('PickACard', {}, { ttAD: 1, GoldBase: 15, ttGoldAP: 0.5, GoldCritMultiplier: 0.25 }),
+    spell('PickACard', { GoldDamage: card('Gold', 0.5) }, { GoldBase: 15, GoldCritMultiplier: 0.25 }),
   ])
   stats.attackspeedratio = 0.5
   // 1 + .5*.15 = 1.075. Seven attacks in six seconds, one 109 proc.
@@ -61,7 +61,7 @@ it('Alistar completes E before one empowered attack', () => {
 })
 
 it('Maokai and Sejuani select the empowered total instead of adding the weaker variant', () => {
-  const tree = trial(57, [spell('MaokaiE', { TotalEmpoweredDamage: calc(num(100), stat(0.5), stat(0.1, 12, 2)) })])
+  const tree = trial(57, [spell('MaokaiE', { TotalEmpoweredDamage: calc(num(100), stat(0.5), stat(0.1, 12, 2)) }, { EmpoweredDoTDuration: 2 })])
   tree.scenario.attacker.conditions = { brush: true }
   expect(tree.run().line('E').total).toBe(100 + 50)
   tree.data.resolveBuild = ({ side }) => side === 'attacker' ? { bonus: { health: 500, abilityPower: 100 } } : {}

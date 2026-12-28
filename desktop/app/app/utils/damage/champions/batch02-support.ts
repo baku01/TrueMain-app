@@ -8,9 +8,10 @@ import { attack, count, hit, magic, utility } from './rule'
 export const lulu: Kit = {
   AA: (c) => {
     if (before(c.time, c.counters.pixAway ?? 0)) refuse('variant')
-    premise(c, 'All three Pix bolts connect', 'Os três disparos de Pix acertam')
+    premise(c, 'Every Pix bolt connects', 'Todos os disparos de Pix acertam')
     const bolt = c.spell('LuluPassive', 'TotalDamage')
-    return [...attack(c), ...[1, 2, 3].map(() => hit('magic', bolt, 'P'))]
+    const bolts = count(c.value('LuluPassive', 'NumberOfBolts'), 1, 10)
+    return [...attack(c), ...Array.from({ length: bolts }, () => hit('magic', bolt, 'P'))]
   },
   Q: (c) => {
     premise(c, 'Both Q bolts connect', 'Os dois disparos do Q acertam')

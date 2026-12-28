@@ -2,7 +2,7 @@ import type { Cast, Kit } from './rule'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { headshotWindow } from '../initial'
-import { critScale, isolated, noCrit, physical, premise } from './impacts'
+import { isolated, noCrit, physical, premise } from './impacts'
 import { attack, hit, magic, utility } from './rule'
 
 // CDragon 16.24, champion 110. VarusQ's minimum is a hashed calculation.
@@ -46,11 +46,8 @@ export const tristana: Kit = {
   Q: utility,
   W: magic('TristanaW', 'LandingDamage'),
   E: isolated((c) => {
-    const v = (name: string) => c.value('TristanaE', name)
-    const base = v('ActiveBaseDamage') + v('ActiveBADRatio') * (c.stats.attackDamage - c.base.attackDamage)
-      + v('APRatio') * c.stats.abilityPower
     premise(c, 'E expires without additional stacks', 'E expira sem cargas adicionais')
-    return [{ ...hit('physical', base * critScale(c, v('CritChanceModifier'))), delay: v('ActiveDuration') }]
+    return [{ ...hit('physical', c.spell('TristanaE', 'ActiveDamage')), delay: c.value('TristanaE', 'ActiveDuration') }]
   }),
   R: magic('TristanaR', 'DamageCalc'),
 }
@@ -120,18 +117,14 @@ export const caitlyn: Kit = {
     aim(c, 'netUntil')
     return [hit('magic', c.spell('CaitlynE', 'NetDamage'))]
   },
-  R: (c) => {
-    const v = (name: string) => c.value('CaitlynR', name)
-    const base = v('RBaseDamage') + v('RADRatio') * (c.stats.attackDamage - c.base.attackDamage)
-    return [hit('physical', base * critScale(c, v('CriticalStrikeModifier')))]
-  },
+  R: physical('CaitlynR', 'RTotalDamage'),
 }
 
 // CDragon 16.24, champion 15. A single enemy has no Ricochet bounce partner.
 export const sivir: Kit = {
   AA: attack,
   Q: (c) => {
-    const damage = c.spell('SivirQ', 'PreCritDamage') * critScale(c, c.value('SivirQ', 'CritRatio'))
+    const damage = c.spell('SivirQ', 'TotalDamage')
     c.note('return')
     return [hit('physical', damage), hit('physical', damage)]
   },

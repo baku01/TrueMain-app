@@ -113,10 +113,11 @@ export const amumu: Kit = {
   },
   Q: uncursed(magic('BandageToss')),
   W: isolated(uncursed((c) => {
-    const amount = c.value('AuraofDespair', 'BaseDamage')
-      + c.target.health * c.spell('AuraofDespair', 'TotalHealthDamage') / 100
+    // Both unnamed calculations give one pulse: half of the listed base and health damage per second.
+    const pulse = hit('magic', c.spell('AuraofDespair', '{c8e45bc3}')
+      + c.target.health * c.spell('AuraofDespair', '{8a96509c}'))
     premise(c, 'One second of W on an uncursed target', 'Um segundo de W em alvo sem maldição')
-    return [hit('magic', amount / 2), { ...hit('magic', amount / 2), delay: 0.5 }]
+    return [pulse, { ...pulse, delay: 0.5 }]
   })),
   E: uncursed(magic('Tantrum', 'TantrumDamage')),
   R: () => refuse('passive'),

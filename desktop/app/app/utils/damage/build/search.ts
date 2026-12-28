@@ -88,16 +88,21 @@ export async function searchBuilds(
     || !Number.isSafeInteger(budget) || budget < 0 || !Number.isSafeInteger(limit) || limit < 1
     || !['dps', 'combo', 'timeToKill'].includes(objective) || scenario.targets.length !== 1)
     throw new RangeError('build')
+  const reasons = new Set<string>()
   const pool = [...new Set(query.pool)].filter((id) => {
     const item = shop.get(id)
-    return item && !excluded.has(id) && (!query.groups || query.groups.includes(item.group))
+    if (!item || excluded.has(id) || (query.groups && !query.groups.includes(item.group))) return false
+    // The engine would refuse an item that changed in this patch. Say so
+    // without spending the search on the builds that hold it.
+    if (!data.review?.items || data.review.items.has(id)) return true
+    reasons.add('changedItem:' + id)
+    return false
   }).sort((a, b) => a - b)
   // A final shield can depend on AP, HP and heal/shield power. Never
   // silently remove a shield trigger or reuse its old magnitude.
   const shield = scenario.attacker.runes.some(r => r.id === 8401 && (r.active
     || scenario.attacker.conditions?.newShield != null || scenario.combo.some(s => s.conditions?.newShield != null)))
   const best: Suggestion[] = []
-  const reasons = new Set<string>()
   let evaluated = 0
   let skipped = 0
   let batch = 0

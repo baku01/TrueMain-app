@@ -1,6 +1,11 @@
+import { unwatched } from './wiki'
+
 /** Calculation failures stay local to the affected line and its dependants. */
 const reasons: Record<string, [string, string]> = {
   'patch': ['Patch not reviewed', 'Patch não revisado'],
+  'patchSeason': ['New season, rules not reviewed yet', 'Temporada nova, regras ainda não revisadas'],
+  'patchSources': ['Data of the newest patch not published yet', 'Dados do patch mais novo ainda não publicados'],
+  'changed': ['Changed in this patch, review pending', 'Mudou neste patch, revisão pendente'],
   'data': ['Missing patch data', 'Dados do patch ausentes'],
   'ambiguous': ['Ambiguous game data', 'Dados de jogo ambíguos'],
   'formula': ['Unsupported formula', 'Fórmula sem suporte'],
@@ -58,9 +63,26 @@ const reasons: Record<string, [string, string]> = {
   'shield': ['Universal shield, no regeneration', 'Escudo universal, sem regeneração'],
 }
 
+const { patch } = unwatched
+const handmade: [string, string] = [
+  `rule or value without a patch file, last checked in ${patch}`,
+  `regra ou valor sem arquivo no patch, conferido por último no ${patch}`,
+]
+/** Codes that carry an id, e.g. `changedItem:3153`. The part before the colon is stable. */
+const numbered: Record<string, [string, string]> = {
+  changedItem: ['Item # changed in this patch, review pending', 'O item # mudou neste patch, revisão pendente'],
+  changedRune: ['Rune # changed in this patch, review pending', 'A runa # mudou neste patch, revisão pendente'],
+  changedSpell: ['Spell # changed in this patch, review pending', 'O feitiço # mudou neste patch, revisão pendente'],
+  wikiItem: [`Item #: ${handmade[0]}`, `Item #: ${handmade[1]}`],
+  wikiRune: [`Rune #: ${handmade[0]}`, `Runa #: ${handmade[1]}`],
+  wikiSpell: [`Spell #: ${handmade[0]}`, `Feitiço #: ${handmade[1]}`],
+  wikiChampion: [`Champion #: ${handmade[0]}`, `Campeão #: ${handmade[1]}`],
+}
+
 export function damageReason(reason: string, locale: string): string {
-  const pair = Object.hasOwn(reasons, reason) ? reasons[reason] : undefined
-  return pair?.[locale.startsWith('pt') ? 1 : 0] ?? reason
+  const [, code = '', id = ''] = /^(\w+):(\d+)$/.exec(reason) ?? []
+  const pair = Object.hasOwn(reasons, reason) ? reasons[reason] : Object.hasOwn(numbered, code) ? numbered[code] : undefined
+  return pair?.[locale.startsWith('pt') ? 1 : 0].replace('#', id) ?? reason
 }
 
 export class Unavailable extends Error {}

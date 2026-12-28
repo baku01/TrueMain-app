@@ -101,17 +101,20 @@ function deck(rule: Rule): Rule {
   }
 }
 
+const cards = {
+  Gold: ['GoldDamage', 'dourada'], Red: ['RedDamage', 'vermelha'], Blue: ['BlueDamage', 'azul'],
+} as const
+
 export const twistedfate: Kit = {
   AA: deck(attack),
   Q: magic('WildCards'),
   W: deck((c) => {
     const card = c.conditions.card ?? 'Gold'
     if (card !== 'Gold' && card !== 'Red' && card !== 'Blue') refuse('variant')
-    const v = (name: string) => c.value('PickACard', name)
-    const base = v(card + 'Base') + v('ttAD') * c.stats.attackDamage + v('tt' + card + 'AP') * c.stats.abilityPower
-    const amount = base * (1 + c.stats.critChance * v(card + 'CritMultiplier'))
-    premise(c, `W card: ${card}`, `Carta do W: ${card === 'Gold' ? 'dourada' : card === 'Red' ? 'vermelha' : 'azul'}`)
-    return [{ ...hit('magic', amount), attack: true, onHit: true }]
+    // The ratios are written in the calculation. The ttRedAP rows only repeat them for the tooltip.
+    const [damage, name] = cards[card]
+    premise(c, `W card: ${card}`, `Carta do W: ${name}`)
+    return [{ ...hit('magic', c.spell('PickACard', damage)), attack: true, onHit: true }]
   }),
   E: isolated((c) => {
     premise(c, 'Bonus on the fourth attack', 'Bônus do quarto ataque')

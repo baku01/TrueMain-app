@@ -9,6 +9,17 @@ export const stat = (mCoefficient: number, mStat = 0, mStatFormula = 0) =>
 export const calc = (...mFormulaParts: unknown[]) => ({ __type: 'GameCalculation', mFormulaParts })
 export const modified = (mModifiedGameCalculation: string, mMultiplier: unknown) =>
   ({ __type: 'GameCalculationModified', mModifiedGameCalculation, mMultiplier })
+const parts = (...mSubparts: unknown[]) => ({ __type: 'SumOfSubPartsCalculationPart', mSubparts })
+const product = (mPart1: unknown, mPart2: unknown) => ({ __type: 'ProductOfSubPartsCalculationPart', mPart1, mPart2 })
+/** 1 + ratio x critical chance x (critical damage - 1), the multiplier of several files. */
+export const critBonus = (ratio: number) => parts(num(1), product(stat(ratio, 8), parts(stat(1, 9), num(-1))))
+/** A Pick a Card calculation. Critical chance scales the whole hit. */
+export const card = (name: string, ap: number) => {
+  const terms = [named(`${name}Base`), stat(1, 2), stat(ap)]
+  return calc(...terms, {
+    __type: 'StatBySubPartCalculationPart', mStat: 8, mSubpart: product(named(`${name}CritMultiplier`), parts(...terms)),
+  })
+}
 export const linear = (base: number, ap: number, ad = 0, bonus = 0) =>
   calc(num(base), stat(ap), stat(ad, 2), stat(bonus, 2, 2))
 

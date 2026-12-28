@@ -7,7 +7,14 @@ describe('static data and calculation guards', () => {
   it('loads only selected champion files for the exact patch and retries a failed bin', async () => {
     const { stats } = setup(99)
     const roster = { data: { Lux: { id: 'Lux', key: '99', stats }, Annie: { id: 'Annie', key: '1', stats } } }
-    const fetch = vi.fn().mockResolvedValueOnce(roster).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})
+    let bins = 0
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith('/champion.json')) return roster
+      if (!url.endsWith('.bin.json') || url.endsWith('/items.cdtb.bin.json')) return []
+      if (!bins++) throw new Error('offline')
+      return {}
+    })
+    const asked = (end: string) => fetch.mock.calls.map(([url]) => url).filter(url => url.endsWith(end))
     vi.stubGlobal('$fetch', fetch)
     try {
       const first = await loadDamageData('16.24.1', [99, 99])
@@ -15,9 +22,11 @@ describe('static data and calculation guards', () => {
       const second = await loadDamageData('16.24.1', [99])
       expect(Object.keys(second.champions)).toEqual(['99'])
       expect(second.champions[99]?.bin).toEqual({})
-      expect(fetch).toHaveBeenCalledTimes(3)
-      expect(fetch).toHaveBeenNthCalledWith(1, 'https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion.json')
-      expect(fetch).toHaveBeenNthCalledWith(3, 'https://raw.communitydragon.org/16.24/game/data/characters/lux/lux.bin.json')
+      expect(asked('/champion.json')).toEqual(['https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion.json'])
+      const lux = 'https://raw.communitydragon.org/16.24/game/data/characters/lux/lux.bin.json'
+      expect(asked('/lux.bin.json')).toEqual([lux, lux])
+      expect(asked('/annie.bin.json')).toEqual([])
+      expect(asked('/items.cdtb.bin.json')).toHaveLength(1)
     }
     finally {
       vi.unstubAllGlobals()

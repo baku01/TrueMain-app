@@ -26,7 +26,7 @@ it('checks impairment before a hit and distinguishes a slow from a root', () => 
 
 it('Sejuani consumes four fresh Frost stacks and shatters once before stun expiry', () => {
   const { scenario, run } = trial(113, [
-    spell('SejuaniE', { TotalDamage: linear(55, 0.7) }, { CCDuration: 1 }),
+    spell('SejuaniE', { TotalDamage: linear(55, 0.7) }, { CCDuration: 1, MaxStacks: 4 }),
     spell('SejuaniPassive', { PercentHPDamage: calc(num(0.1)) }),
   ])
   scenario.targets[0]!.marks = [{ key: 'freeze', stacks: 4, remaining: 5 }]
@@ -41,7 +41,7 @@ const treads = { 3111: item(3111, { totalGold: 1250, tags: ['Boots'], descriptio
 
 it('Sejuani refuses a shatter that target tenacity could have ended', () => {
   const { data, scenario, run } = setup(113, [
-    spell('SejuaniE', { TotalDamage: linear(55, 0.7) }, { CCDuration: 1 }),
+    spell('SejuaniE', { TotalDamage: linear(55, 0.7) }, { CCDuration: 1, MaxStacks: 4 }),
     spell('SejuaniPassive', { PercentHPDamage: calc(num(0.1)) }),
   ])
   data.resolveBuild = createResolveBuild(data.patch, treads, null, data.champions, 'en')

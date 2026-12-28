@@ -5,6 +5,8 @@ import { numeric, positive, refuse } from './errors'
 import { valueAt } from './formula'
 import { initialState } from './initial'
 import { baseMana } from './mana'
+import { supportedPatch, unmovedRules } from './patch'
+import { unwatchedPremises } from './review'
 import { baseStats, equipped, targetBase } from './stats'
 
 const skills: AbilityKey[] = ['Q', 'W', 'E', 'R']
@@ -14,12 +16,15 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
   const { patch } = scenario
   const initial = initialState(scenario.attacker, target)
   const attacker = { ...scenario.attacker, conditions: initial.conditions }
-  if (patch !== data.patch || !/^16\.24(?:\.1)?$/.test(patch)) refuse('patch')
+  if (patch !== data.patch || !supportedPatch(patch)) refuse('patch')
+  // Numbers of a later patch are only usable once compared with the reviewed ones.
+  if (!data.review && !unmovedRules(patch)) refuse('patch')
   if (!['never', 'always', 'average'].includes(scenario.crit)) refuse('stats')
   const kit = kits[attacker.championId]
   if (!kit) refuse('champion')
   const numbers = data.champions[attacker.championId]
   if (!numbers) refuse('data')
+  if ([...attacker.initial ?? [], ...target.marks ?? []].some(({ key }) => numbers.stale?.has(key))) refuse('changed')
   const base = baseStats(numbers, attacker.level)
   let spent = 0
   for (const key of skills) {
@@ -57,7 +62,7 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
   const health = positive(target.currentHealth ?? enemy.stats.health, 'target')
   const shield = numeric(target.shield ?? 0, 'target')
   if (health > enemy.stats.health || shield < 0) refuse('target')
-  const assumptions = [...(own.effects.assumptions ?? []), ...(enemy.effects.assumptions ?? [])]
+  const assumptions = [...(own.effects.assumptions ?? []), ...(enemy.effects.assumptions ?? []), ...unwatchedPremises(patch, attacker, target)]
   if (target.kind === 'champion') assumptions.push('baseTarget')
   if (shield) assumptions.push('shield')
   if (scenario.crit === 'average' && own.stats.critChance > 0) assumptions.push('expected')

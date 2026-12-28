@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { simple, trial } from './batch-cases'
-import { calc, linear, modified, num, spell, stat } from './motor-fixtures'
+import { calc, card, linear, modified, named, num, spell, stat } from './motor-fixtures'
 
 it('Karthus: isolated Q and one second of E', () => {
   const { check, run } = trial(30, [
@@ -94,9 +94,8 @@ it('Viktor: the Q attack replaces physical damage', () => {
 it('Twisted Fate: one chosen card with no Stacked Deck proc', () => {
   const { check, scenario, run } = trial(4, [
     simple('WildCards', 60, 0.85, 'TotalDamage', 0, 0.5), spell('CardmasterStack', { BonusDamage: linear(65, 0.4, 0, 0.2) }, { AttackSpeedBonus: 15 }),
-    spell('PickACard', {}, {
-      ttAD: 1, GoldBase: 15, ttGoldAP: 0.5, GoldCritMultiplier: 0.25, RedBase: 30, ttRedAP: 0.7, RedCritMultiplier: 0.35,
-      BlueBase: 40, ttBlueAP: 1, BlueCritMultiplier: 0.575,
+    spell('PickACard', { GoldDamage: card('Gold', 0.5), RedDamage: card('Red', 0.7), BlueDamage: card('Blue', 1) }, {
+      GoldBase: 15, GoldCritMultiplier: 0.25, RedBase: 30, RedCritMultiplier: 0.35, BlueBase: 40, BlueCritMultiplier: 0.575,
     }),
   ], 0.5)
   check(60 + 10 + 85, (15 + 120 + 50) * 1.125, 65 + 4 + 40, 0, 120)
@@ -120,7 +119,7 @@ it('Corki: passive true damage and third missile', () => {
 
 it('Lulu: two Q bolts and three Pix projectiles', () => {
   const { check, run, scenario } = trial(117, [
-    spell('LuluPassive', { TotalDamage: calc({ __type: 'ByCharLevelInterpolationCalculationPart', mStartValue: 5, mEndValue: 39 }, stat(0.05)) }),
+    spell('LuluPassive', { TotalDamage: calc({ __type: 'ByCharLevelInterpolationCalculationPart', mStartValue: 5, mEndValue: 39 }, stat(0.05)) }, { NumberOfBolts: 3 }),
     spell('LuluQ', { TotalDamage: linear(60, 0.5), BonusMissileDamage: modified('TotalDamage', num(0.5)) }),
     spell('LuluE', { TotalDamage: linear(70, 0.5) }, { PixOnEnemyDuration: 4 }),
   ])
@@ -197,7 +196,7 @@ it('Alistar: full E, no inferred follow-up proc', () => {
 
 it('Maokai: Q scales off target max HP, sapling off own bonus HP', () => {
   trial(57, [
-    spell('MaokaiQ', { TotalDamage: linear(75, 0.5) }, { BasePercentHealth: 0.025 }),
+    spell('MaokaiQ', { TotalDamage: linear(75, 0.5), TotalPercentHealth: calc(named('BasePercentHealth')) }, { BasePercentHealth: 0.025 }),
     simple('MaokaiW', 60, 0.4), simple('MaokaiR', 150, 0.75),
     spell('MaokaiE', { TotalDamage: calc(num(50), stat(0.25), stat(0.05, 12, 2)) }),
   ]).check(75 + 50 + 0.025 * 3000, 60 + 40, 50 + 25 + 0.05 * 0, 150 + 75, 120)

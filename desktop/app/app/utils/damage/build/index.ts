@@ -5,6 +5,7 @@ import type { BuildItems, DamageShop } from './shop'
 import { getActiveLocale } from '#common/utils/i18n'
 import { after, before } from '../clock'
 import { failure, refuse } from '../errors'
+import { supportedPatch } from '../patch'
 import { amplifiable } from './amplification'
 import { attributes } from './attributes'
 import { giantSlayer, outgoingItems } from './item-amplifiers'
@@ -168,7 +169,7 @@ export function createResolveBuild(
 ): ResolveBuild {
   const shop = createDamageShop(items)
   return (owner) => {
-    if (patch !== owner.patch || !/^16\.24(?:\.1)?$/.test(patch)) return { reason: 'patch' }
+    if (patch !== owner.patch || !supportedPatch(patch)) return { reason: 'patch' }
     try {
       return resolve(owner, shop, runeTree, roster, locale.startsWith('pt'))
     }

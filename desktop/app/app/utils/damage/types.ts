@@ -227,11 +227,35 @@ export interface ChampionNumbers {
   /** Unmodified files. Data Dragon stats only cross-check the CommunityDragon champion bin. */
   stats: Record<string, number>
   bin?: Record<string, unknown>
+  /** Calculations equal to the reviewed ones, as `script/calculation`. Set by loadDamageData. */
+  reviewed?: ReadonlySet<string>
+  /** Calculations that differ from the reviewed ones. The engine refuses the lines that read them. */
+  changes?: readonly string[]
+  /** Buttons and marks whose duration, copied into our code, no longer matches the file. */
+  stale?: ReadonlySet<string>
+}
+/** Ids that match the reviewed patch. Null: the source could not be read, so nothing is vouched for. */
+export interface PatchReview {
+  /** Patch whose rules a person checked, e.g. 16.24. */
+  rules: string
+  items: ReadonlySet<number> | null
+  runes: ReadonlySet<number> | null
+  spells: ReadonlySet<number> | null
 }
 export interface DamageData {
   patch: string
   champions: Record<number, ChampionNumbers>
   resolveBuild?: ResolveBuild
+  review?: PatchReview
+}
+export interface PatchChoice {
+  /** Newest usable patch, e.g. 16.24.1. Every asset of the calculator must come from it. */
+  patch: string
+  /** Newest patch Data Dragon lists. */
+  game: string
+  rules: string
+  /** Why `patch` is older than `game`. */
+  reason: 'patchSeason' | 'patchSources' | null
 }
 
 /** Implemented and exported from ~/utils/damage/index. Loading is separate from pure evaluation. */

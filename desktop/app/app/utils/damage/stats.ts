@@ -1,6 +1,7 @@
 import type { BuildContext, BuildEffects, ChampionNumbers, CombatStats, CritMode, DamageData, DamageTarget, DamageType } from './types'
 import { championStat } from './champion-stats'
 import { numeric, positive, refuse } from './errors'
+import { checkBuild } from './review'
 
 export function growth(level: number): number {
   if (!Number.isInteger(level) || level < 1 || level > 18) refuse('level')
@@ -60,6 +61,7 @@ export function equipped(context: BuildContext, data: DamageData) {
   const { base, build } = context
   if (build.items.length > 6 || build.spells.length > 2) refuse('build')
   if (!data.resolveBuild && (build.items.length || build.runes.length)) refuse('build')
+  checkBuild(data.review, context)
   const effects: BuildEffects = data.resolveBuild?.(context) ?? {}
   if (effects.reason) refuse(effects.reason)
   const stats = { ...base }

@@ -163,6 +163,8 @@ function run(input: Prepared, key: DamageLine['key'], steps: ComboStep[], window
       attacker, target: enemy.stats, currentHealth: health.balance, counters,
       conditions,
     }
+    // The repeat window in our code came from a duration that has moved.
+    if (input.numbers.stale?.has(action.key) && counters['cast:' + action.key] != null) refuse('changed')
     if (activation(scenario.attacker.championId, context, scenario.attacker.ranks.R) === 'zero') {
       // The command is visible but must not cast again, refresh marks or proc items.
       events.push({
