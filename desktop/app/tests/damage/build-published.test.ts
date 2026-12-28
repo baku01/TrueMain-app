@@ -41,13 +41,17 @@ const onAttack = [
 ] as const
 
 // wiki.leagueoflegends.com/en-us/Attack_effects: this Q is on-attack. It takes the bolt of Lethal Tempo at six
-// stacks, and attack, Q, attack are three attacks for Hail of Blades and for the Phantom Hit.
+// stacks, and attack, Q, attack are three attacks for the Phantom Hit. For Hail of Blades the pages disagree.
 describe.each(onAttack)('the on-attack Q of champion %d', (id, script) => {
   const conditions = { melee: false, adaptive: 'physical', sameTarget: true }
 
-  it('counts for Lethal Tempo and Hail of Blades', () => {
+  it('counts for Lethal Tempo', () => {
     expect(hits(play({ conditions, runes: [{ id: 8008, stacks: 6 }] }, [q()], id, [script]), '8008')).toHaveLength(1)
-    expect(hits(play({ conditions, runes: [{ id: 9923 }] }, [aa(), q(0.5), aa(0.5)], id, [script]), '9923')).toHaveLength(3)
+  })
+
+  it('is refused with Hail of Blades', () => {
+    const { run } = play({ conditions, runes: [{ id: 9923 }] }, [q()], id, [script])
+    expect(run().combo.reason).toContain('sets off Hail of Blades')
   })
 
   it('counts for the Phantom Hit of Guinsoo', () => {
@@ -113,6 +117,12 @@ it('refuses a second trap on Caitlyn\'s target within 3 s', () => {
   expect(run().combo.reason).toBe('trapImmune')
   scenario.combo = [w(), aa(), w(3), aa()]
   expect(run().combo.total).toBeCloseTo(2 * (100 + 50 + 125))
+  // A trap mark already on the target is a catch too.
+  scenario.targets[0]!.marks = [{ key: 'trap', stacks: 1, remaining: 1.8 }]
+  scenario.combo = [aa(), w(1), aa()]
+  expect(run().combo.reason).toBe('trapImmune')
+  scenario.combo = [aa(), w(3), aa()]
+  expect(run().combo.total).toBeCloseTo(2 * (100 + 50 + 125))
 })
 
 // wiki.leagueoflegends.com/en-us/Guinsoo's_Rageblade#Notes: an empowered attack is an attack, on any button.
@@ -127,9 +137,49 @@ describe('empowered attacks off the AA step', () => {
     expect(garen.run().combo.total).toBeCloseTo(634.706, 2)
   })
 
-  it('refuses on-attack items where nothing says how the attack counts', () => {
-    expect(play({ items: [{ id: 3032, stacks: 0 }] }, [q()], 86, garenQ()).run().combo.reason).toBe('effect')
-    expect(play({ items: [{ id: 3124, stacks: 4 }] }, [{ key: 'W' }], 4, card()).run().combo.reason).toBe('effect')
+  // One hit is the same however it counts: 30 + 1.5 x 150 AD, and the card's 88.94 with the 30 of Guinsoo.
+  it('computes one hit and refuses what would follow it where nothing says how it counts', () => {
+    const garen = play({ items: [{ id: 3032, stacks: 0 }] }, [q()], 86, garenQ())
+    expect(garen.run().combo.total).toBeCloseTo(255)
+    garen.scenario.combo = [q(), aa()]
+    expect(garen.run().combo.reason).toBe('effect')
+    const fate = play({ items: [{ id: 3124, stacks: 4 }] }, [{ key: 'W' }], 4, card())
+    expect(fate.run().combo.total).toBeCloseTo(88.94 + 30)
+    fate.scenario.combo = [{ key: 'W' }, aa()]
+    expect(fate.run().combo.reason).toBe('effect')
+  })
+
+  // Jinx's rocket is her basic attack: 1.1 x (85.325 base AD at level 11 + 50) = 148.86.
+  it('keeps the rocket of Jinx with Yun Tal', () => {
+    const rocket = spell('JinxQ', { RocketDamage: calc(stat(1.1, 2)) })
+    const jinx = play({ items: [{ id: 3032, stacks: 0 }], conditions: { melee: false } }, [q()], 222, [rocket])
+    Object.assign(jinx.stats, { attackdamage: 59, attackdamageperlevel: 3 })
+    expect(jinx.run().line('Q').total).toBeCloseTo(148.8575, 2)
+  })
+
+  // The pages of Pantheon and Renekton: an empowered attack sets off on-attack effects once, and they name both
+  // runes. Decisive Strike at level 11 is 30 + 1.5 x 108.4875 = 192.73.
+  function decisive(runes: DamageBuild['runes'], combo: ComboStep[]) {
+    const garen = play({ runes }, combo, 86, garenQ())
+    Object.assign(garen.stats, { attackdamage: 69, attackdamageperlevel: 4.5 })
+    return garen.run().combo
+  }
+
+  it('gives Decisive Strike the bolt and the stack of Lethal Tempo', () => {
+    // At six stacks of 6%: (9 + 21 x 10/17) x 1.36 = 29.04 on top.
+    expect(decisive([{ id: 8008, stacks: 6 }], [q()]).total).toBeCloseTo(192.731 + 29.04, 2)
+    expect(decisive([{ id: 8008, stacks: 5 }], [q(), aa(1)]).events.filter(h => h.source === '8008')).toHaveLength(1)
+  })
+
+  it('starts Hail of Blades with Decisive Strike, and refuses it while the rune runs', () => {
+    // 2 + 18 x 10/17 = 12.59 true damage.
+    expect(decisive([{ id: 9923 }], [q()]).total).toBeCloseTo(192.731 + 12.588, 2)
+    expect(decisive([{ id: 9923 }], [q(), aa(0.5), aa(0.5)]).events.filter(h => h.source === '9923')).toHaveLength(3)
+    expect(decisive([{ id: 9923 }], [aa(), q(0.5)]).reason).toContain('reset the attack')
+  })
+
+  it.each([8008, 9923])('refuses the card of Twisted Fate with rune %d', (id) => {
+    expect(play({ runes: [{ id, stacks: 0 }] }, [{ key: 'W' }], 4, card()).run().combo.reason).toContain('not known')
   })
 })
 
