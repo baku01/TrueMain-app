@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ActionKey, Ranks, RotationPlan } from '~/utils/damage'
 import { damageReason, rotationOptions, suggestedRotation } from '~/utils/damage'
-import { actionStats } from '~/utils/damage/action-stats'
 import { castings } from '~/utils/damage/champions/casting'
-import { prepare } from '~/utils/damage/prepare'
-import { combat } from '~/utils/damage/timeline'
 import { unwatched } from '~/utils/damage/wiki'
 import { calc, champion, modified, named, num, setup, spell, stat } from './motor-fixtures'
 
@@ -212,34 +209,94 @@ describe('attack speed from an ability', () => {
     expect(rotation().mana!.spent).toBe(90)
   })
 
-  it('speeds Tristana up for the 7 s of Q, though her unreviewed kit refuses the rotation', () => {
+  it('refuses a champion whose kit was not read for rotations, and still counts the attacks', () => {
     const kit: Kit = {
-      id: 18, level: 9, ranks: { Q: 5, W: 0, E: 0, R: 0 },
-      stats: { attackdamage: 60, attackdamageperlevel: 3.4, attackspeed: 0.656, attackspeedperlevel: 1.5, attackspeedratio: 0.694 },
-      mana: [300, 32, 1.44, 0.09],
-      attack: { mAttackDelayCastOffsetPercent: -0.15199999511241913 },
-      names: ['TristanaQ', 'TristanaW', 'TristanaE', 'TristanaR'],
-      spells: [timed(spell('TristanaQ', {}, { AttackSpeedMod: [0.4, 0.6, 0.8, 1, 1.2], BuffDuration: Array(5).fill(7) }),
-        { cooldown: [20, 19, 18, 17, 16], mana: [15, 20, 25, 30, 35], flags: 4 })],
+      id: 15, level: 9, ranks: { Q: 5, W: 0, E: 0, R: 0 },
+      stats: { attackdamage: 58, attackdamageperlevel: 2.8, attackspeed: 0.625, attackspeedperlevel: 2, attackspeedratio: 0.625 },
+      attack: {}, names: ['SivirQ', 'SivirW', 'SivirE', 'SivirR'], spells: [],
     }
     const { scenario, data, run } = play(kit, 12)
-    const input = prepare(scenario, scenario.targets[0]!, data)
-    const line = combat(input, 'fight', 12, () => {})
-    line.act({ key: 'Q' }, 0, 0, wait => wait)
-    const speed = (time: number) =>
-      actionStats(input, line.counters, time, { key: 'AA' }, 1, {}, 'interval').stats.attackSpeed
-    // 0.656 + 0.694 x 0.015 x 6.74, plus 0.694 x 1.2 during Q.
-    expect(speed(0)).toBeCloseTo(0.7261634 + 0.8328)
-    expect(speed(6.999)).toBeCloseTo(0.7261634 + 0.8328)
-    expect(speed(7)).toBeCloseTo(0.7261634)
-
-    expect(castings[18]).toBeUndefined()
+    expect(castings[15]).toBeUndefined()
     const { rotation, fight, combo } = run()
     expect(rotation).toMatchObject({ state: 'unsupported', reason: 'rotationKit', total: null, dps: null, casts: [] })
     expect(rotation!.rows.find(row => row.key === 'Q')?.reason).toBe('rotationKit')
     expect(fight.dps).toBeGreaterThan(0)
-    expect(combo.total).toBeCloseTo(60 + 3.4 * 6.74)
+    expect(combo.total).toBeCloseTo(58 + 2.8 * 6.74)
     expect(suggestedRotation(scenario.attacker, data).priority).toEqual([])
+  })
+})
+
+describe('Tristana', () => {
+  const tristana: Kit = {
+    id: 18, level: 9, ranks: { Q: 3, W: 0, E: 5, R: 1 },
+    stats: { attackdamage: 60, attackdamageperlevel: 3.4, attackspeed: 0.656, attackspeedperlevel: 1.5, attackspeedratio: 0.694 },
+    mana: [300, 32, 1.44, 0.09],
+    attack: { mAttackDelayCastOffsetPercent: -0.15199999511241913 },
+    names: ['TristanaQ', 'TristanaW', 'TristanaE', 'TristanaR'],
+    spells: [
+      timed(spell('TristanaQ', {}, { AttackSpeedMod: [0.4, 0.6, 0.8, 1, 1.2], BuffDuration: Array(5).fill(7) }),
+        { cooldown: [20, 19, 18, 17, 16], mana: [15, 20, 25, 30, 35], flags: 4 }),
+      timed(spell('TristanaE', { ActiveDamage: calc(named('ActiveBaseDamage'), byName('APRatio')) }, {
+        ActiveBaseDamage: [60, 85, 110, 135, 160], APRatio: Array(5).fill(0.5), ActiveMaxStacks: Array(5).fill(4),
+        ActiveDuration: Array(5).fill(4), ActivePerStackAmp: Array(5).fill(0.25),
+      }), { cooldown: [16, 15.5, 15, 14.5, 14], mana: [50, 55, 60, 65, 70] }),
+      timed(spell('TristanaR', { DamageCalc: calc(named('BaseDamage'), byName('APRatio')) }, {
+        BaseDamage: [225, 275, 325], APRatio: Array(3).fill(1), KnockbackDistance: [600, 800, 1000],
+      }), { cooldown: Array(3).fill(100), mana: Array(3).fill(100), spellCastTime: 0.25 }),
+    ],
+  }
+  // 60 + 3.4 x 6.74 AD. 0.656 + 0.694 x 0.015 x 6.74 = 0.7261634 attacks a second, 1.2813634 during Q.
+  const attack = 82.916
+  const bombs = (events: { source: string, time: number, damage: number }[]) =>
+    events.filter(event => event.source === 'E').map(({ time, damage }) => [Number(time.toFixed(3)), damage])
+
+  it('explodes E on its fourth stack, R among them, with the attack speed of Q', () => {
+    const plan: RotationPlan = { priority: [{ key: 'Q' }, { key: 'E' }, { key: 'AA' }, { key: 'R' }] }
+    const { rotation, times } = play(tristana, 12, plan)
+    const { events, total, mana, rows, assumptions } = rotation()
+    // Windups of 0.148 / 1.2813634 = 0.1155 s, which E shares. Q ends at 7 s: the
+    // attack after the one at 6.359 s comes a whole interval later, with the slow windup.
+    close(times('Q'), [0])
+    close(times('E'), [0.231])
+    close(times('AA'), [
+      0.116, 0.896, 1.676, 2.457, 3.237, 4.018, 4.798, 5.578, 6.359, 7.228, 8.605, 9.982, 11.359,
+    ])
+    close(times('R'), [0.481])
+    // R and three attacks after E: 160 x (1 + 4 x 25%).
+    expect(bombs(events)).toEqual([[2.457, 320]])
+    expect(total).toBeCloseTo(13 * attack + 225 + 320)
+    // 300 + 32 x 6.74 at the start. 25 + 70 + 100 spent.
+    expect(mana!.start).toBeCloseTo(515.68)
+    expect(mana!.spent).toBe(195)
+    expect(rows.find(row => row.key === 'E')).toMatchObject({ cooldown: 14, castTime: expect.closeTo(0.148 / 0.7261634, 6) })
+    // W is not learned, so nothing was left out.
+    expect(assumptions).not.toContain('rotationPartial')
+  })
+
+  it('lets E expire at 4 s with the stacks it has, and loses it past the window', () => {
+    const kit = { ...tristana, ranks: { Q: 0, W: 0, E: 5, R: 0 } }
+    const plan: RotationPlan = { priority: [{ key: 'E' }, { key: 'AA' }] }
+    // Attacks at 0.204, 1.581 and 2.958 s: 160 x 1.75. The one at 4.335 s comes too late.
+    const five = play(kit, 5, plan).rotation()
+    expect(bombs(five.events)).toEqual([[4, 280]])
+    expect(five.total).toBeCloseTo(4 * attack + 280)
+    const three = play(kit, 3, plan).rotation()
+    expect(bombs(three.events)).toEqual([])
+    expect(three.total).toBeCloseTo(3 * attack)
+  })
+
+  it('brings an explosion that would fall after the window back into it', () => {
+    // Cast at 0.231 s it would expire at 4.231 s. The fourth attack after it lands at 3.237 s.
+    const { events, total } = play(tristana, 4, { priority: [{ key: 'Q' }, { key: 'E' }, { key: 'AA' }] }).rotation()
+    expect(bombs(events)).toEqual([[3.237, 320]])
+    expect(total).toBeCloseTo(5 * attack + 320)
+  })
+
+  it('says that W, whose landing depends on the distance, stays out', () => {
+    const { rotation } = play({ ...tristana, ranks: { Q: 1, W: 1, E: 5, R: 1 } }, 6)
+    expect(rotation().rows.find(row => row.key === 'W')?.reason).toBe('rotation')
+    expect(rotation().assumptions).toContain('rotationPartial')
+    expect(rotation().plan.priority.map(row => row.key)).toEqual(['Q', 'R', 'E', 'AA'])
   })
 })
 

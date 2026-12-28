@@ -1,5 +1,5 @@
 import type {
-  AbilityKey, ActionKey, CombatStats, Conditions, ControlKind, DamageHit, DamageReason, DamageType,
+  AbilityKey, ActionKey, CombatStats, Conditions, ControlKind, DamageHit, DamageReason, DamageTag, DamageType,
 } from './types'
 
 /** Before an action, and read-only when the pause after an attack is measured. */
@@ -42,6 +42,8 @@ export interface Impact {
   raw: number
   attack: boolean
   onHit: boolean
+  /** Stated by the kit. It wins over whatever source and key suggest. */
+  tag?: DamageTag
   /** A mean over critical strikes. No threshold may be decided with it. */
   random: boolean
   /** Snapshot of the cast. */
@@ -92,6 +94,7 @@ export interface ImpactOutcome extends Impact {
   damage: number
   /** What lands now: damage minus the stored share. */
   dealt: number
+  /** Never refused once the shield is known to be gone. */
   readonly absorbed: number
   readonly healthLost: number
   readonly healthAfter: number

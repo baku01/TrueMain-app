@@ -60,7 +60,8 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
   const conditionsOf = (row: RotationRow) => ({ ...input.initial.conditions, ...row.conditions })
   const statsOf = (row: RotationRow, time: number) =>
     actionStats(input, counters, time, row, casts.length, conditionsOf(row), 'interval')
-  const windup = (row: RotationRow) => attackWindup(numbers, attackSpeed(statsOf(row, clock)))
+  const speedOf = (row: RotationRow) => attackSpeed(statsOf(row, clock))
+  const windup = (row: RotationRow) => attackWindup(numbers, speedOf(row))
   const costOf = ({ key }: RotationRow) => isSkill(key) ? manaCost(input, key) : 0
 
   function available(row: RotationRow, limited: boolean): number {
@@ -170,7 +171,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     const { key, itemId } = row
     const timing = timingOf(championId, key)
     const { channel = 0, lands = 0, locked = 0 } = timing ?? {}
-    const wait = isSkill(key) && timing ? castTime(input, key, timing) : 0
+    const wait = isSkill(key) && timing ? castTime(input, key, timing, () => speedOf(row)) : 0
     if (!casts.length) clock = 0 - wait
     const start = clock
     const release = after(start, wait)

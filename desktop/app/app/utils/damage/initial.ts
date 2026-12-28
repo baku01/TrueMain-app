@@ -25,24 +25,33 @@ const options: Record<number, Option[]> = {
   4: [own('deck', 3, 'Stacked Deck', 'Baralho Marcado')],
   13: [mark('flux', 1, 4, 'Spell Flux', 'Fluxo de Feitiço')],
   22: [{ ...own('focus', 4, 'Focus', 'Foco'), seconds: 4 }, mark('frost', 1, 2, 'Frost', 'Gelo')],
+  24: [{ ...own('relentless', 8, 'Relentless Assault stacks', 'Cargas da passiva'), seconds: 2.5 },
+    { ...own('lantern', 2, 'Grandmaster-at-Arms stacks', 'Cargas do R'), seconds: 2.5 }],
   31: [own('feastStacks', 1000, 'Feast', 'Banquete')],
   32: [mark('curse', 1, 3, 'Curse', 'Maldição')],
+  34: [mark('iced', 1, 3, 'Iced target', 'Alvo congelado')],
   51: [own('headshot', 5, 'Headshot counter', 'Contador de Bem na Mira'),
     mark('trap', 1, headshotWindow, 'Trap mark', 'Marca da armadilha'), mark('net', 1, headshotWindow, 'Net mark', 'Marca da rede')],
   67: [mark('vayne', 2, 3.5, 'Silver Bolts', 'Dardos de Prata')],
+  69: [mark('poisoned', 1, 3, 'Poisoned target', 'Alvo envenenado')],
   75: [own('nasusStacks', 100000, 'Siphoning Strike', 'Ataque Sifão')],
   81: [mark('ezreal', 1, 4, 'Essence Flux', 'Fluxo Essencial')],
   85: [own('surge', 4, 'Electrical Surge', 'Surto Elétrico'), mark('marks', 2, 6, 'Storm marks', 'Marcas da Tempestade')],
+  91: [mark('wounds', 3, 6, 'Passive wounds', 'Feridas da passiva')],
   99: [mark('lux', 1, 6, 'Illumination', 'Iluminação')],
   110: [mark('blight', 3, 6, 'Blight', 'Mácula')],
   113: [mark('freeze', 4, 5, 'Frost stacks', 'Cargas de Congelamento')],
   115: [{ ...own('fuse', 1, 'Short Fuse cooldown', 'Recarga do Pavio Curto'), seconds: 12 }],
   117: [mark('pixAway', 1, 4, 'Pix on enemy', 'Pix no inimigo')],
+  131: [{ ...own('moon', 2, 'Moonsilver stacks', 'Cargas da Lâmina de Prata Lunar'), seconds: 5 }],
   134: [own('splinters', 120, 'Splinters', 'Fragmentos')],
   161: [mark('research', 2, 7, 'Deconstruction', 'Desconstrução')],
   201: [mark('braum', 3, 4, 'Concussive Blows', 'Golpes Concussivos')],
+  245: [mark('resonance', 2, 4, 'Resonance stacks', 'Cargas de Ressonância')],
+  254: [mark('denting', 2, 4, 'Denting Blows stacks', 'Cargas do W')],
   412: [own('souls', 100000, 'Souls', 'Almas')],
   711: [mark('gloom', 1, 6, 'Gloom', 'Melancolia')],
+  875: [{ ...own('right', 1, 'Next punch is the right one', 'Próximo soco é o direito'), seconds: 2 }],
   888: [mark('renata', 1, 6, 'Leverage', 'Influência')],
 }
 
@@ -51,7 +60,8 @@ export function initialOptions(id: number): readonly Readonly<Option>[] {
 }
 
 const until: Record<string, string> = {
-  focus: 'focusExpires', marks: 'markUntil', pixAway: 'pixAway', gloom: 'gloom', fuse: 'fuseReady',
+  focus: 'focusExpires', marks: 'markUntil', pixAway: 'pixAway', gloom: 'gloom', fuse: 'fuseReady', wounds: 'woundUntil',
+  poisoned: 'poisonUntil', relentless: 'kitSpeedUntil',
 }
 
 export function initialState(attacker: DamageAttacker, target: DamageTarget) {

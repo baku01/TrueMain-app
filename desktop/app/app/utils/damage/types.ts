@@ -10,6 +10,8 @@ export type * from './rotation-types'
 export type AbilityKey = 'Q' | 'W' | 'E' | 'R'
 export type ActionKey = AbilityKey | 'AA' | 'P' | 'D' | 'F' | 'item'
 export type DamageType = 'physical' | 'magic' | 'true'
+/** `both`: basic damage that also sets off ability effects, as Siphoning Strike does. */
+export type DamageTag = 'ability' | 'basic' | 'both' | 'proc'
 export type DamageSplit = Record<DamageType, number>
 export type Ranks = Record<AbilityKey, number>
 export type CritMode = 'never' | 'always' | 'average'
@@ -118,8 +120,13 @@ export interface DamageHit {
   fixedAttack?: boolean
   onHit?: boolean
   attack?: boolean
+  /** How the game tags the damage, when source and key would mislead items and runes: an ability spent by an
+   * attack, the half of an attack without its contact, or a passive that sets off nothing. */
+  tag?: DamageTag
   /** Tick of a burn applied `delay` seconds after the cast. A later application of the group drops the ticks still to come. */
   renew?: { group: string, delay?: number }
+  /** Name by which later casts can still change this hit, until it lands (`Cast.amend`). */
+  charge?: string
   /** Damage over time, which does not wake a sleeping target. Implied by `renew`. */
   periodic?: true
 }

@@ -8,7 +8,7 @@ import { missingRune } from './rune-state'
 // Damage categories, not the number of targets selected in the calculator.
 // wiki.leagueoflegends.com/en-us/Deathfire_Touch and Axiom_Arcanist.
 const single = new Set(['1Q', '17Q', '25Q', '31R', '63Q', '76Q', '81Q', '81E', '86R', '103E', '122R'])
-const area = new Set(['1W', '1R', '22W', '25R', '31Q', '31W', '63W', '81R', '99Q', '99E', '99R',
+const area = new Set(['1W', '1R', '22W', '25R', '31Q', '31W', '55P', '63W', '81R', '99Q', '99E', '99R',
   '103Q', '115Q', '115W', '115E', '115R', '122Q'])
 const periodic = new Set(['17R', '21E', '25W', '75R'])
 

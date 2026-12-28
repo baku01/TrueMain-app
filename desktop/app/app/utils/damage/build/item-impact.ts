@@ -1,6 +1,7 @@
 import type { BuildContext, DamageItem, Impact, ImpactChange } from '../types'
 import { after, before } from '../clock'
 import { numeric, refuse } from '../errors'
+import { swords } from '../stats'
 import { amplifiable, spellItems } from './amplification'
 import { enabled, stacks } from './runes'
 import { wholeSeconds } from './seconds'
@@ -63,7 +64,8 @@ function voltaic(owner: BuildContext, item: DamageItem, impact: Impact, result: 
 /** Damage of the champion's own ability or passive. Item, rune and summoner
  * damage carry their id or slot as the source. */
 export function abilitySource(impact: Impact) {
-  const { attack, key, origin, source } = impact
+  const { attack, key, origin, source, tag } = impact
+  if (tag) return origin !== 'stored' && (tag === 'ability' || tag === 'both')
   return origin !== 'stored' && !attack && ['Q', 'W', 'E', 'R', 'P'].includes(key)
     && !/^\d+$/.test(source) && source !== 'D' && source !== 'F'
 }
@@ -143,8 +145,11 @@ function attacking(owner: BuildContext, impact: Impact, result: ImpactChange & {
         break
       case 4645: // Shadowflame: magic and true damage strike critically below 40%
         if (type === 'physical' || !amplifiable(impact)) break
-        if (impact.healthBefore < target.health * 0.4)
+        if (impact.healthBefore < target.health * 0.4) {
+          // Yasuo and Yone carry their own critical damage factor, and no source says how it enters here.
+          if (swords[owner.championId ?? 0]) refuse('effect')
           result.multiplier *= 1 + 0.2 * (1 + (impact.attacker.critDamage - owner.base.critDamage))
+        }
         break
     }
   }
@@ -160,8 +165,10 @@ function defending(owner: BuildContext, impact: Impact, result: ImpactChange & {
   const { counters, time, type } = impact
   const items = owner.build.items
   const has = (id: number) => items.find(item => item.id === id)
-  // Plated Steelcaps reduce the basic attack, not what rides on it.
-  if (has(3047) && impact.attack && type !== 'true') result.multiplier *= 0.9
+  // Plated Steelcaps reduce basic damage, not what rides on an attack.
+  // A stated tag decides alone: the card of Twisted Fate is an attack and no basic damage.
+  const basic = impact.tag ? impact.tag === 'basic' || impact.tag === 'both' : impact.attack
+  if (has(3047) && basic && type !== 'true') result.multiplier *= 0.9
   const force = has(4401)
   let resist = 0
   if (force) { // Force of Nature, BonusMagicResist at MaxStacks

@@ -1,4 +1,4 @@
-import type { ActionKey, CombatStats, Conditions, DamageEvent, DamageHit, DamageType, Impact, Penetration } from './types'
+import type { ActionKey, CombatStats, Conditions, DamageEvent, DamageHit, DamageTag, DamageType, Impact, Penetration } from './types'
 import { numeric, refuse } from './errors'
 
 export type Place = (wait: number) => number
@@ -17,9 +17,20 @@ export interface Blow {
   random: boolean
   attack: boolean
   onHit: boolean
+  tag?: DamageTag
   wakes?: boolean
   cast: number
   renew?: { group: string, at: number }
+}
+/** A change to a hit in flight. */
+export interface Amendment {
+  charge: string
+  /** Its new factor over the amount of its own cast. */
+  factor?: number
+  /** Raw amount on top, which no factor scales. */
+  add?: number
+  /** Wait from now until it lands instead. */
+  delay?: number
 }
 export interface Launch {
   key: ActionKey

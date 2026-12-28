@@ -34,6 +34,10 @@ const reasons: Record<string, [string, string]> = {
   'tenacity': ['Target tenacity may have ended this control', 'A tenacidade do alvo pode ter encerrado este controle'],
   'summoner': ['Spell not configured', 'Feitiço não configurado'],
   'fight': ['Sustained rotation not supported', 'Rotação contínua sem suporte'],
+  'rightPunch': [
+    'Sett’s right punch follows the left almost at once, with no timing in any source',
+    'O soco direito do Sett sai logo após o esquerdo, e nenhuma fonte dá o tempo',
+  ],
   'average': ['Random critical strikes change time to kill', 'Críticos aleatórios alteram o tempo para matar'],
   'dead': ['This effect needs a living target', 'Este efeito exige um alvo vivo'],
   'randomHealth': ['HP and shield balances depend on random critical strikes', 'Saldos de vida e escudo dependem de críticos aleatórios'],

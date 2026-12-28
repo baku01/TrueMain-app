@@ -33,6 +33,13 @@ function conquerorStacks(counters: Record<string, number>, rune: DamageRune, tim
   return counters.conq ?? stacks(rune.stacks ?? 0, conqueror.maxStacks)
 }
 
+// wiki.leagueoflegends.com/en-us/Attack_effects: the Q of Yasuo, Yone, Ezreal and Miss Fortune is also on-attack.
+// Hail of Blades does not follow that list, so `hail` says what each of them does to it.
+const attackingQ = [157, 777, 81, 21]
+function attacks(owner: BuildContext, key: Moment['key']) {
+  return key === 'AA' || (key === 'Q' && attackingQ.includes(owner.championId ?? 0))
+}
+
 /** Hail of Blades starts with the attack's windup, and that attack already has it. */
 function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
   const { counters, time, step, key, phase } = moment
@@ -43,14 +50,21 @@ function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
     counters.hailEnd = after(counters.hailLast!, hailOfBlades.duration)
   }
   const active = (counters.hailLeft ?? 0) > 0
-  if (key !== 'AA') {
+  if (!attacks(owner, key)) {
     if (active && key !== 'D' && key !== 'F') missingRune(
       'This action may reset the attack and give Hail of Blades another one.',
       'Esta ação pode reiniciar o ataque e dar mais um à Chuva de Lâminas.',
     )
     return
   }
+  // The rune's page makes Yasuo and Yone special cases. For Ezreal and Miss Fortune the pages disagree.
+  if (key === 'Q' && (owner.championId === 81 || owner.championId === 21)) missingRune(
+    'Whether this Q starts or spends Hail of Blades is not known.',
+    'Não se sabe se este Q ativa ou gasta a Chuva de Lâminas.',
+  )
   if (!active) {
+    // Yone's Q spends a running Hail of Blades and never starts one.
+    if (key === 'Q' && owner.championId === 777) return
     // wiki.leagueoflegends.com/en-us/Hail_of_Blades: the cooldown starts when the effect ends.
     if (counters.hailEnd != null && before(time, after(counters.hailEnd, hailOfBlades.cooldown))) return
     counters.hailLeft = hailOfBlades.attacks
@@ -97,7 +111,7 @@ function statsAt(owner: BuildContext, moment: Moment): StatChange | undefined {
 
 /** The bolt of Lethal Tempo and the damage of Hail of Blades, and Lethal Tempo's new stack: once per cast. */
 export function runeOnCast(owner: BuildContext, cast: EffectContext, added: DamageHit[], numbers?: ChampionNumbers) {
-  if (owner.side !== 'attacker' || cast.key !== 'AA') return
+  if (owner.side !== 'attacker' || !attacks(owner, cast.key)) return
   const { counters, time, attacker, step } = cast
   const bonusAd = attacker.attackDamage - owner.base.attackDamage
   const tempo = find(owner, 8008)

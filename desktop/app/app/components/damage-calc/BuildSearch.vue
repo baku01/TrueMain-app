@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { calculateDamage } from '~/utils/damage'
+import { declared } from './declare'
 import { reasonText } from './reasons'
 import { seconds, tenth, whole } from './results'
 import type { DamageData, DamageScenario } from '~/utils/damage/types'
@@ -44,7 +45,9 @@ async function run() {
   busy.value = true
   const id = task
   try {
-    const value = await searchBuilds(query, shop.value, props.input, props.data, calculateDamage, () => id !== task)
+    // A build the search cannot rank says which condition is missing, like the screen does.
+    const calculate = (input: DamageScenario, data: DamageData) => declared(calculateDamage(input, data), input)
+    const value = await searchBuilds(query, shop.value, props.input, props.data, calculate, () => id !== task)
     if (id === task) answer.value = value
   }
   catch {

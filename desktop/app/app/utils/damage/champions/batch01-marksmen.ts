@@ -1,17 +1,18 @@
-import type { Cast, Kit } from './rule'
-import { after, before } from '../clock'
+import type { Cast, Kit, Rule } from './rule'
+import { after, before, elapsed } from '../clock'
 import { refuse } from '../errors'
 import { headshotWindow } from '../initial'
 import { isolated, noCrit, physical, premise } from './impacts'
 import { attack, hit, magic, utility } from './rule'
 
+// Tags: `spelleffects` of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
 // CDragon 16.24, champion 110. VarusQ's minimum is a hashed calculation.
 function consumeBlight(c: Cast, factor: number) {
   const stacks = before(c.time, c.counters.blightUntil ?? 0) ? c.counters.blight ?? 0 : 0
   c.counters.blight = 0
   if (!stacks) return []
   const ratio = c.spell('VarusW', 'PercentHPPerStack', c.ranks.W)
-  return [hit('magic', c.target.health * stacks * ratio * factor, 'W')]
+  return [{ ...hit('magic', c.target.health * stacks * ratio * factor, 'W'), tag: 'proc' as const }]
 }
 
 export const varus: Kit = {
@@ -22,7 +23,7 @@ export const varus: Kit = {
     const prior = before(c.time, c.counters.blightUntil ?? 0) ? c.counters.blight ?? 0 : 0
     c.counters.blight = Math.min(c.value('VarusW', 'MaxStacks', rank), prior + 1)
     c.counters.blightUntil = after(c.time, c.value('VarusW', 'DebuffDuration', rank))
-    return [...hits, hit('magic', c.spell('VarusW', 'OnHitDamage', rank), 'W')]
+    return [...hits, { ...hit('magic', c.spell('VarusW', 'OnHitDamage', rank), 'W'), tag: 'proc' }]
   },
   Q: (c) => {
     const full = c.conditions.charged === true
@@ -34,25 +35,59 @@ export const varus: Kit = {
   },
   W: isolated((c) => {
     premise(c, 'Passive W on-hit only', 'Só o contato da passiva do W')
-    return [hit('magic', c.spell('VarusW', 'OnHitDamage'))]
+    return [{ ...hit('magic', c.spell('VarusW', 'OnHitDamage')), tag: 'proc' }]
   }, 'variant'),
   E: c => [hit('physical', c.spell('VarusE', 'TotalDamage')), ...consumeBlight(c, 1)],
   R: isolated(magic('VarusR')),
 }
 
-// CDragon 16.24, champion 18. The bomb needs an event reschedule on each added stack.
+// CDragon 16.24, champion 18. The charge explodes with the stats of its own cast.
+// Units per second, from the page of Buster Shot. The file only has the distance.
+const knockbackSpeed = 1500
+
+/** An attack or ability that hits adds a stack to a charge already on the target. */
+function primed(rule: Rule): Rule {
+  return (c) => {
+    const hits = rule(c)
+    const { counters, ranks, time } = c
+    const until = counters.bombUntil ?? 0
+    if (!before(time, until)) return hits
+    const max = c.value('TristanaE', 'ActiveMaxStacks', ranks.E)
+    if (counters.bomb! >= max) return hits
+    const stacks = ++counters.bomb!
+    const factor = 1 + stacks * c.value('TristanaE', 'ActivePerStackAmp', ranks.E)
+    if (stacks < max) c.amend({ charge: 'bomb', factor })
+    else {
+      // Buster Shot holds the explosion back until its knockback ends, or the charge does.
+      const pushed = c.key === 'R' && !c.conditions.ccImmune
+      const wait = pushed ? c.value('TristanaR', 'KnockbackDistance') / knockbackSpeed : 0
+      const delay = Math.min(wait, elapsed(until, time))
+      if (delay) premise(c, 'E explodes when the knockback of R ends', 'E explode quando o empurrão do R termina')
+      c.amend({ charge: 'bomb', factor, delay })
+      counters.bombUntil = after(time, delay)
+    }
+    return hits
+  }
+}
+
 export const tristana: Kit = {
-  AA: attack,
+  AA: primed(attack),
   Q: (c) => {
     if (c.refund) c.counters.rapidUntil = after(c.time, c.value('TristanaQ', 'BuffDuration'))
     return []
   },
-  W: magic('TristanaW', 'LandingDamage'),
-  E: isolated((c) => {
-    premise(c, 'E expires without additional stacks', 'E expira sem cargas adicionais')
-    return [{ ...hit('physical', c.spell('TristanaE', 'ActiveDamage')), delay: c.value('TristanaE', 'ActiveDuration') }]
-  }),
-  R: magic('TristanaR', 'DamageCalc'),
+  W: primed(magic('TristanaW', 'LandingDamage')),
+  E: (c) => {
+    if (before(c.time, c.counters.bombUntil ?? 0)) refuse('timing')
+    if (c.isolated) premise(c, 'E expires without additional stacks', 'E expira sem cargas adicionais')
+    else premise(c, 'Each attack or ability strengthens E, which explodes on its fourth stack or when it expires',
+      'Cada ataque ou habilidade fortalece o E, que explode na quarta carga ou ao expirar')
+    const duration = c.value('TristanaE', 'ActiveDuration')
+    c.counters.bomb = 0
+    c.counters.bombUntil = after(c.time, duration)
+    return [{ ...hit('physical', c.spell('TristanaE', 'ActiveDamage')), delay: duration, charge: 'bomb' }]
+  },
+  R: primed(magic('TristanaR', 'DamageCalc')),
 }
 
 // CDragon 16.24, champion 222. Weapon-switching changes attack speed.
@@ -98,8 +133,8 @@ export const caitlyn: Kit = {
     const ready = pending + bonus >= threshold
     if (trap || net || ready) {
       if ((trap || net) && ready) refuse('passive')
-      hits.push(hit('physical', c.spell(script, 'HeadShotBonusDamage'), 'P'))
-      if (trap) hits.push(hit('physical', c.spell('CaitlynW', 'HeadShotBonusDamage', c.ranks.W), 'W'))
+      hits.push({ ...hit('physical', c.spell(script, 'HeadShotBonusDamage'), 'P'), tag: 'basic' })
+      if (trap) hits.push({ ...hit('physical', c.spell('CaitlynW', 'HeadShotBonusDamage', c.ranks.W), 'W'), tag: 'basic' })
       if (trap) c.counters.trapUntil = 0
       else if (net) c.counters.netUntil = 0
       else c.counters.headshot = 0

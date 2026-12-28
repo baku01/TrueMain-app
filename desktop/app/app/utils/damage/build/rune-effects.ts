@@ -3,7 +3,7 @@ import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { adaptive } from './attributes'
 import { abilityDamage } from './item-effects'
-import { unmarkedDash } from './rune-coverage'
+import { katarinaDagger, unmarkedDash } from './rune-coverage'
 import { harvest } from './rune-domination'
 import { runeOnCast } from './rune-impact'
 import { resolveRunes } from './rune-resolve'
@@ -13,7 +13,18 @@ import { stacks } from './runes'
 // Sources: https://wiki.leagueoflegends.com/en-us/ + the named rune.
 // All scalings below are for levels 1–18. The extended top-lane level
 // table on the wiki includes levels 19–20, not the endpoints used here.
-function electrocute(owner: BuildContext, cast: EffectContext): DamageHit | undefined {
+// One stack per cast. The exceptions on the page: each hit of Renekton's W counts as a use of its own,
+// and Zed's Razor Shuriken and Shadow Slash give a stack per hit while his Shadows are out.
+function electroStacks(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[]) {
+  const split = (owner.championId === 238 && cast.key === 'Q') || (owner.championId === 58 && cast.key === 'W')
+  if (split) return Math.max(1, original.filter(hit => hit.amount > 0).length)
+  // How many slashes of Zed's E reach the target is not known.
+  if (owner.championId === 238 && cast.key === 'E'
+    && ['wShadow', 'rShadow'].some(name => before(cast.time, cast.counters[name] ?? 0))) refuse('effect')
+  return 1
+}
+
+function electrocute(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[]): DamageHit | undefined {
   const { counters, attacker, time } = cast
   if (before(time, counters.electroReady ?? 0)) return
   // Electrocute: the first hit sets one deadline for the entire group.
@@ -21,7 +32,7 @@ function electrocute(owner: BuildContext, cast: EffectContext): DamageHit | unde
     counters.electroUntil = after(time, 3)
     counters.electroCount = 0
   }
-  counters.electroCount = (counters.electroCount ?? 0) + 1
+  counters.electroCount = (counters.electroCount ?? 0) + electroStacks(owner, cast, original)
   if (counters.electroCount < 3) return
   counters.electroReady = after(time, 20)
   // Unlike adaptive force, compare the scaled contributions. Ties are magic.
@@ -44,7 +55,8 @@ function press(owner: BuildContext, cast: EffectContext, original: readonly Dama
   }
   const expires = after(Math.max(time, counters.pressBurnUntil ?? 0), 5)
   if (before(time, counters.pressUntil ?? 0)) counters.pressUntil = expires
-  const contacts = original.filter(h => h.onHit || h.attack)
+  // Press_the_Attack: area damage with on-hit, Katarina's daggers included, does not count.
+  const contacts = katarinaDagger(owner, cast) ? [] : original.filter(h => h.onHit || h.attack)
   if (contacts.length && !before(time, counters.pressReady ?? 0)) {
     if (contacts.length > 1 || contacts.some(h => h.delay)) refuse('timing')
     const count = !before(time, counters.pressExpires ?? 4) ? 0 : counters.pressCount ?? stacks(initial ?? 0, 2)
@@ -95,7 +107,7 @@ export function runeEffects(
     if (id === 8005) press(owner, cast, original, added, initial)
     const source = String(id)
     if (id === 8112) { // Electrocute, once per damaging cast, not per missile
-      const proc = electrocute(owner, cast)
+      const proc = electrocute(owner, cast, original)
       if (proc) added.push(proc)
     }
     if (id === 8237 && abilityDamage(cast, original) && !before(time, counters.scorchReady ?? 0)) {

@@ -31,7 +31,7 @@ function presets(id: number) {
 }
 
 it('each reviewed button declares independent, repeated, zero or unsupported damage at its initial thresholds', () => {
-  expect(Object.keys(kits)).toHaveLength(56)
+  expect(Object.keys(kits)).toHaveLength(80)
   expect(Object.keys(activations).sort()).toEqual(Object.keys(kits).sort())
   const tested = new Set<string>()
   const zero = new Set<string>()
@@ -47,11 +47,13 @@ it('each reviewed button declares independent, repeated, zero or unsupported dam
         const c: Cast = {
           key, time: 0, step: 0, rank: 1, level: 11, counters, conditions, numbers, stats,
           base: stats, attacker: stats, target: stats, currentHealth: 1000,
-          ranks: scenario.attacker.ranks, isolated: false, equipped: false, speed: {}, crit: 'never',
-          note: () => {}, controlEnd: (kind, seconds) => controlEnd(kind, c.time, seconds, 0),
+          ranks: scenario.attacker.ranks, isolated: false, equipped: false, build: { items: [], runes: [] }, shield: 0, targetBase: stats, speed: {}, crit: 'never',
+          note: () => {}, amend: () => {}, controlEnd: (kind, seconds) => controlEnd(kind, c.time, seconds, 0),
           spell: (_, name) => name === 'StacksPerProc' ? 2 : 10,
           value: (_, name) => name === 'MaxStacks' && [110, 161].includes(id) ? 3 : thresholds[name] ?? 1,
         }
+        // A kit never writes in what the player stated.
+        Object.freeze(conditions)
         const press = () => {
           try {
             if (activation(id, c) === 'zero') return 0
@@ -77,6 +79,6 @@ it('each reviewed button declares independent, repeated, zero or unsupported dam
       }
     }
   }
-  expect(tested.size).toBe(56 * 4)
+  expect(tested.size).toBe(80 * 4)
   expect([...zero].sort()).toEqual(Object.keys(noRepeat).sort())
 })

@@ -1,5 +1,6 @@
 import type { ChampionNumbers, CombatStats } from './types'
 import { resolveCalculation } from '../ability-data'
+import { growth } from './champion-stats'
 import { numeric, refuse } from './errors'
 
 type Node = Record<string, unknown>
@@ -109,15 +110,23 @@ function statOf(input: FormulaInput, id: number, formula: number) {
   return formula === 2 ? total - base : formula === 1 ? base : total
 }
 
+const interpolation = new Set([
+  '__type', 'mStartValue', 'mEndValue', 'mScaleByStatProgressionMultiplier', 'mUseChangeFormulaInsteadOfRange',
+])
+
 /** Keep the real intermediate levels. Tooltip ranges discard the internal breakpoints. */
 function levelValue(part: Node, level: number) {
   if (part.__type === 'ByCharLevelFormulaCalculationPart') {
     return numeric(array(part.values ?? part.mValues)[level])
   }
   if (part.__type === 'ByCharLevelInterpolationCalculationPart') {
-    if (part.mUseChangeFormulaInsteadOfRange) refuse('formula')
+    // An unknown flag may bend the curve, as the progression one does.
+    if (part.mUseChangeFormulaInsteadOfRange || Object.keys(part).some(name => part[name] !== false && !interpolation.has(name)))
+      refuse('formula')
     const start = numeric(part.mStartValue)
-    return start + (numeric(part.mEndValue) - start) * (level - 1) / 17
+    // The curve of the champion's own stats, which also gives 17 at level 18.
+    const progress = part.mScaleByStatProgressionMultiplier ? growth(level) : level - 1
+    return start + (numeric(part.mEndValue) - start) * progress / 17
   }
   let value = numeric(part.mLevel1Value)
   let increment = numeric(part.mInitialBonusPerLevel ?? 0)

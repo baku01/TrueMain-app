@@ -107,6 +107,9 @@ const SCREENS = [
   })],
   // Corki's E is one the engine refuses: what "not calculated" looks like.
   ['damage-refused', 'no-client', '/damage', damageScenario(42)],
+  // Vladimir's E needs its charge stated: the same combo with it, and without.
+  ['damage-condition', 'no-client', '/damage', damageScenario(8, { conditions: { charged: true } })],
+  ['damage-condition-missing', 'no-client', '/damage', damageScenario(8)],
   ['damage-combo', 'no-client', '/damage', page => button(page, 'Combo')],
   ['damage-target', 'no-client', '/damage', page => button(page, 'Alvo')],
   // Ashe with Plated Steelcaps and Spirit Visage, beside a training dummy.

@@ -1,3 +1,4 @@
+import type { DamageHit } from '../types'
 import type { Cast, Kit, Rule } from './rule'
 import { championStat } from '../champion-stats'
 import { after, before } from '../clock'
@@ -53,6 +54,7 @@ export const sona: Kit = {
   R: magic('SonaR'),
 }
 
+// Tags here and in champion 40: `spelleffects` of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
 // CDragon 16.24, champion 267. Assume the selected enemy is W's first target.
 function ebb(rule: Rule): Rule {
   return (c) => {
@@ -60,7 +62,7 @@ function ebb(rule: Rule): Rule {
     if ((c.counters.tide ?? 0) > 0 && before(c.time, c.counters.tideUntil ?? 0)) {
       // Area spells have a separate modifier. The basic attack case is unambiguous.
       if (c.key !== 'AA') refuse('variant')
-      hits.push(hit('magic', c.spell('NamiE', 'TotalDamage', c.ranks.E), 'E'))
+      hits.push({ ...hit('magic', c.spell('NamiE', 'TotalDamage', c.ranks.E), 'E'), tag: 'proc' })
       c.counters.tide = c.counters.tide! - 1
     }
     return hits
@@ -77,7 +79,7 @@ export const nami: Kit = {
   E: (c) => {
     if (c.isolated) {
       premise(c, 'E bonus for one basic attack', 'Bônus de E para um ataque básico')
-      return [hit('magic', c.spell('NamiE', 'TotalDamage'))]
+      return [{ ...hit('magic', c.spell('NamiE', 'TotalDamage')), tag: 'proc' }]
     }
     c.counters.tide = count(c.value('NamiE', 'HitCount'), 1, 3)
     c.counters.tideUntil = after(c.time, c.value('NamiE', 'BuffDuration'))
@@ -87,7 +89,7 @@ export const nami: Kit = {
 }
 
 // CDragon 16.24, champion 40. A supplied speed is the final bonus after soft caps.
-function tailwind(c: Parameters<Rule>[0]) {
+function tailwind(c: Cast): DamageHit {
   const { moveSpeedFlat: flat, moveSpeedPercent: percent } = c.speed
   let speed: unknown
   if (flat != null && percent != null) {
@@ -101,7 +103,7 @@ function tailwind(c: Parameters<Rule>[0]) {
   }
   else if (!c.equipped && flat == null && percent == null) speed = c.conditions.bonusMoveSpeed
   if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0) refuse('stats')
-  return hit('magic', speed * c.value('TailwindSelf', 'MSBonusMagicDamage', 1), 'P')
+  return { ...hit('magic', speed * c.value('TailwindSelf', 'MSBonusMagicDamage', 1), 'P'), tag: 'proc' }
 }
 
 export const janna: Kit = {

@@ -7,13 +7,26 @@ import { missingRune } from './rune-state'
 
 // Shields that can land on the caster. A one-sided duel has no other ally.
 const shields = new Set([
-  '1E', '25E', '37W', '43E', '61E', '86W', '99W', '111W', '112Q', '147W', '412W', '711W', '888E', '902E',
+  '1E', '25E', '37W', '43E', '61E', '86W', '99W', '111W', '112Q', '131W', '147W', '245W', '412W', '711W',
+  '888E', '902E', '64W', '254Q', '254E', '254R', '777W', '875W', '14W', '82W', '106E',
 ])
 // Dashes, leaps, blinks, teleports and stealth exits of the reviewed kits.
 const dashes = new Set([
   '4R', '12W', '13R', '18W', '32Q', '42W', '51E', '54R', '57W', '67Q', '81E', '89E', '103R',
   '111Q', '113Q', '115W', '122R', '142R', '201W', '236E', '497W', '497E', '518W', '518R', '711R',
+  '55E', '84W', '84E', '84R', '91Q', '91E', '91R', '105Q', '105E', '121E', '121R', '131E', '238W', '238R',
+  '245E', '245R', '106Q', '106R', '516E', '516R',
+  // Sion's R and Ornn's W lunge forward, so they are asked about too.
+  '14R', '516W',
+  // Only the second Q of Lee Sin and the third of Yone move them; every press of the button is asked about.
+  '24Q', '39Q', '58E', '64Q', '64W', '157E', '157R', '254Q', '254R', '777Q', '777E', '777R', '875R',
 ])
+
+/** Katarina's dagger step: area damage with on-hit effects. */
+export function katarinaDagger(owner: BuildContext, cast: Pick<EffectContext, 'key'>) {
+  return owner.championId === 55 && cast.key === 'P'
+}
+
 export function shieldsSelf(owner: BuildContext, cast: EffectContext) {
   return shields.has(String(owner.championId) + cast.key) && cast.conditions.selfShield !== false
 }

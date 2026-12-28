@@ -11,7 +11,7 @@ export const activations: Readonly<Record<number, string>> = {
   1: 'FFFX', 17: 'FFFH', 21: 'FFFX', 22: 'HFFF', 25: 'FFFX', 31: 'FFHF',
   63: 'XXXX', 67: 'FXFH', 75: 'FFXX', 76: 'FFFX', 81: 'FHFF', 86: 'FFHF',
   99: 'FFZF', 103: 'FFFH', 115: 'FZFF', 122: 'FFFX',
-  15: 'FFFF', 16: 'FFFF', 18: 'FFXF', 32: 'HXFF', 37: 'FFFF', 40: 'ZFFX',
+  15: 'FFFF', 16: 'FFFF', 18: 'FFHF', 32: 'HXFF', 37: 'FFFF', 40: 'ZFFX',
   45: 'FFFF', 51: 'FHFF', 53: 'FFFX', 54: 'FHFF', 61: 'FFFF',
   89: 'FFFF', 101: 'XFFH', 110: 'ZXFF', 111: 'FFFF', 147: 'FFFF',
   222: 'XFFF', 236: 'FFFH', 267: 'FFHF', 518: 'FZFF',
@@ -19,6 +19,10 @@ export const activations: Readonly<Record<number, string>> = {
   43: 'FFFH', 57: 'FFFF', 85: 'FHZX', 112: 'HFFH', 113: 'FFHX',
   117: 'FFHF', 134: 'HXFF', 142: 'XXFX', 161: 'FHFX', 201: 'HFFF',
   412: 'ZFFF', 497: 'FFZF', 711: 'FFFH', 888: 'ZFFF', 902: 'FZFF',
+  8: 'FFFX', 24: 'FFFF', 34: 'XFFX', 39: 'FFFF', 55: 'FFFF', 58: 'FFHF', 64: 'HZZF', 69: 'FFFF',
+  84: 'FFHH', 90: 'FXFX', 91: 'FFFX', 105: 'FFXF', 121: 'FFFF', 131: 'FFFF', 157: 'FFHF',
+  238: 'FHFF', 245: 'FFFF', 254: 'FFFF', 777: 'FFFF', 875: 'FFFF',
+  14: 'ZZFZ', 82: 'FFFF', 106: 'FFFF', 516: 'FFFX',
 }
 
 // The first activation resolves the selected hit. A command during these
@@ -34,6 +38,11 @@ export const noRepeat: Readonly<Record<string, number>> = {
   '518W': 3, // NeekoW.CloneDuration
   '497E': 5, // RakanE.RecastWindow
   '902W': 6, // MilioW.ZoneDuration
+  '64W': 3, // LeeSinWOne.W1ReactivateTime
+  '64E': 3, // LeeSinEOne.ReactivateTime
+  '14Q': 2, // SionQ channel, the step already holds the release
+  '14W': 6, // SionW.ShieldDuration, the step already holds the detonation
+  '14R': 8, // SionR channel
   '4R': 6, // Destiny.RecastDuration, +2 seconds per additional rank
 }
 

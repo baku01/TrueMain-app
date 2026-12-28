@@ -1,4 +1,4 @@
-import type { Place } from './blow'
+import type { Amendment, Place } from './blow'
 import type { Cast } from './champions/rule'
 import type { Prepared } from './prepare'
 import type { ComboStep, DamageHit, DamageLine, EffectContext } from './types'
@@ -29,7 +29,9 @@ function checkedHealth<T extends EffectContext>(context: T, reason?: string): T 
   }
 }
 
-function resolveCast(input: Prepared, context: EffectContext, isolated: boolean, note: Cast['note'], refund?: Cast['refund'], guard?: string) {
+type Asks = Pick<Cast, 'note' | 'amend' | 'refund' | 'stated'>
+
+function resolveCast(input: Prepared, context: EffectContext, isolated: boolean, asks: Asks, guard?: string) {
   const { scenario, kit, numbers, base, own } = input
   const { attacker, crit } = scenario
   const { key } = context
@@ -50,8 +52,10 @@ function resolveCast(input: Prepared, context: EffectContext, isolated: boolean,
     maxMana: () => manaState(input).maximum,
   }
   const cast: Cast = {
-    ...context, ...formula, isolated, crit, rank, note, refund, ranks: attacker.ranks,
+    ...context, ...formula, ...asks, isolated, crit, rank, ranks: attacker.ranks,
     equipped: Boolean(attacker.items.length || attacker.runes.length),
+    build: attacker,
+    shield: input.shield, targetBase: input.defense,
     speed: own.effects,
     controlEnd: (kind, seconds) => controlEnd(kind, context.time, seconds, input.tenacity),
     spell: (script, name, at = rank, stacks) => calculateSpell(formula, script, name, at, stacks),
@@ -82,7 +86,7 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
     const conditions = { ...input.initial.conditions, ...action.conditions }
     const { stats: attacker } = actionStats(input, counters, time, action, step, conditions)
     const armorReduction = before(time, counters.shredUntil ?? 0) ? numeric(counters.shredAmount) : 0
-    if (action.conditions && ['souls', 'feastStacks', 'nasusStacks', 'silverStacks', 'shortFuse', 'splinters', 'deckStacks']
+    if (action.conditions && ['souls', 'feastStacks', 'nasusStacks', 'silverStacks', 'shortFuse', 'splinters', 'deckStacks', 'soulHealth']
       .some(key => action.conditions?.[key] != null)) refuse('stacks')
     if (championId === 22 && action.key === 'AA' && before(time, counters.focusUntil ?? 0)
       && items.some(item => item.id === 3071)) refuse('timing')
@@ -102,7 +106,9 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
       return
     }
     const guard = queue.balance === 0 ? 'dead' : queue.blurred ? 'randomHealth' : undefined
-    const hits: DamageHit[] = resolveCast(input, context, isolated, note, refund, guard)
+    const amendments: Amendment[] = []
+    const asks: Asks = { note, refund, stated: action.conditions, amend: change => amendments.push(change) }
+    const hits: DamageHit[] = resolveCast(input, context, isolated, asks, guard)
     beforeCast(input, context, hits[0]?.type)
     const checked = checkedHealth(context, guard)
     const extra = own.effects.onCast?.(checked, hits)
@@ -118,6 +124,7 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
       scale: type => numeric(extra?.multipliers?.[type] ?? 1) * numeric(response?.multipliers?.[type] ?? 1),
       first: event => controlOnHit(input, context, event),
     })
+    for (const change of amendments) queue.amend(change, place)
     queue.control(extra?.controls, conditions, place)
     if (extra?.refund) refund?.(extra.refund)
   }

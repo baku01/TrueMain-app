@@ -32,12 +32,13 @@ export const karthus: Kit = {
   },
 }
 
+// Tags here and in 711: `spelleffects` of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
 // 161. A second fissure mark needs an explicit impact time for sequencing.
 function researchHit(c: Cast, hits: DamageHit[], delay: number) {
   const at = after(c.time, delay)
   const stacks = before(at, c.counters.researchUntil ?? 0) ? c.counters.research ?? 0 : 0
   const cap = c.value('VelkozPassive', 'MaxStacks', 1)
-  if (stacks + 1 === cap) hits.push({ ...hit('true', c.spell('VelkozPassive', 'TotalDamage', 1), 'P'), delay })
+  if (stacks + 1 === cap) hits.push({ ...hit('true', c.spell('VelkozPassive', 'TotalDamage', 1), 'P'), delay, tag: 'proc' })
   c.counters.research = (stacks + 1) % cap
   c.counters.researchUntil = after(at, c.value('VelkozPassive', 'Duration', 1))
 }
@@ -88,7 +89,7 @@ function gloom(rule: Rule): Rule {
   return (c) => {
     const hits = rule(c)
     if (before(c.time, c.counters.gloom ?? 0)) {
-      hits.push(hit('magic', c.spell('VexP', 'GloomProcCalc', 1), 'P'))
+      hits.push({ ...hit('magic', c.spell('VexP', 'GloomProcCalc', 1), 'P'), tag: 'proc' })
       c.counters.gloom = 0
     }
     return hits

@@ -44,7 +44,9 @@ export function manaCost(input: Prepared, key: AbilityKey) {
   return decimal(numeric(values?.[rank - 1], 'data'))
 }
 
-export function castTime(input: Prepared, key: AbilityKey, { cast, channel = 0 }: Timing) {
+/** `speed`: attacks per second when the cast begins. */
+export function castTime(input: Prepared, key: AbilityKey, { cast, channel = 0 }: Timing, speed: () => number) {
+  if (cast === 'windup') return attackWindup(input.numbers, speed()) + channel
   const { spell } = read(input, key)
   // Bit 4 marks a cast without a cast time, though some of these have one.
   const flagged = (numeric(spell.flags ?? 0, 'data') & 4) !== 0
@@ -84,7 +86,7 @@ function skill(input: Prepared, key: AbilityKey): RotationInfo {
   const timing = timingOf(championId, key)
   Object.assign(info, {
     cooldown: known(() => hasted(baseCooldown(input, key), input.own.stats.abilityHaste + hasteOf(input, key))),
-    castTime: timing ? known(() => castTime(input, key, timing)) : null,
+    castTime: timing ? known(() => castTime(input, key, timing, () => input.own.stats.attackSpeed)) : null,
     cost: known(() => manaCost(input, key)),
   })
   const button = castings[championId]
@@ -94,7 +96,7 @@ function skill(input: Prepared, key: AbilityKey): RotationInfo {
     if (!input.kit[key]) refuse('ability')
     hasteOf(input, key)
     baseCooldown(input, key)
-    castTime(input, key, timing)
+    castTime(input, key, timing, () => input.own.stats.attackSpeed)
     if (manaCost(input, key) && resourceType(input.numbers) !== 0) refuse('rotation')
   }
   catch (error) {

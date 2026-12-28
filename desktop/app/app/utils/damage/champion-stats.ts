@@ -26,6 +26,12 @@ const keys = {
 }
 export type ChampionStat = keyof typeof keys
 
+/** Levels gained, on the curve every growing stat follows. */
+export function growth(level: number): number {
+  if (!Number.isInteger(level) || level < 1 || level > 18) refuse('level')
+  return (level - 1) * (0.7025 + 0.0175 * (level - 1))
+}
+
 /** The files store 32-bit floats: 1.55 arrives as 1.5499999523162842. */
 export function decimal(value: number) {
   const short = Number(value.toPrecision(7))
@@ -62,6 +68,11 @@ export function championStat(numbers: ChampionNumbers, name: ChampionStat): numb
   const value = decimal(numeric(typeof field === 'object' ? field?.baseValue : field, 'stats'))
   if (value === 0 && stats[name]) refuse('stats')
   return value
+}
+
+/** Whether the record has the field at all. */
+export function hasStat(numbers: ChampionNumbers, name: ChampionStat) {
+  return root(numbers)?.[keys[name]] != null
 }
 
 /** 0 is mana, 1 is energy. Undefined: the champion has no bar to spend. */

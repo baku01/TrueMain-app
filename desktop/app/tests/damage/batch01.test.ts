@@ -211,15 +211,30 @@ it('Varus: Blight consumes capped stacks once', () => {
   expect(run('AA', 'AA', 'AA', 'AA', 'Q', 'E').combo.total).toBeCloseTo(4 * 158 + (66 + 3 * 117) * 1.7 + 78)
 })
 
-it('Tristana: a four-second zero-stack charge with 25% crit chance', () => {
-  const { check, run } = trial(18, [
+it('Tristana: a charge that grows with each hit, with 25% crit chance', () => {
+  const { check, run, scenario } = trial(18, [
     spell('TristanaW', { LandingDamage: linear(70, 0.5, 0, 1) }),
-    spell('TristanaE', { ActiveDamage: { ...linear(60, 0.5, 0, 0.8), mMultiplier: critBonus(0.4) } }, { ActiveDuration: 4 }),
-    spell('TristanaR', { DamageCalc: linear(225, 1, 0, 0.7) }),
+    spell('TristanaE', { ActiveDamage: { ...linear(60, 0.5, 0, 0.8), mMultiplier: critBonus(0.4) } }, { ActiveDuration: 4, ActiveMaxStacks: 4, ActivePerStackAmp: 0.25 }),
+    spell('TristanaR', { DamageCalc: linear(225, 1, 0, 0.7) }, { KnockbackDistance: 600 }),
   ], 0.25)
   check(0, 70 + 20 + 50, (60 + 16 + 50) * 1.1, 225 + 14 + 100, 120)
   expect(run().line('E').events[0]?.time).toBe(4)
-  expect(run('E', 'AA').combo.total).toBeNull()
+  // 126 x 1.1 = 138.6, and 25% of it per attack or ability. It still explodes at 4 s.
+  const charge = (combo: ReturnType<typeof run>['combo']) => combo.events.find(event => event.source === 'E')
+  expect(run('E', 'AA').combo.total).toBeCloseTo(120 + 138.6 * 1.25)
+  expect(charge(run('E', 'W', 'AA').combo)).toMatchObject({ time: 4, step: 0, damage: expect.closeTo(138.6 * 1.5, 6) })
+  // The fourth stack sets it off right behind the attack that gave it.
+  const { events, total } = run('E', 'AA', 'AA', 'AA', 'AA', 'AA').combo
+  expect(events.map(event => event.source)).toEqual(['AA', 'AA', 'AA', 'AA', 'E', 'AA'])
+  expect(total).toBeCloseTo(5 * 120 + 138.6 * 2)
+  // From R it waits for the knockback, 600 units at 1500 a second, or for its own 4 s.
+  scenario.combo = [{ key: 'E' }, { key: 'AA' }, { key: 'AA' }, { key: 'AA' }, { key: 'R', delay: 1 }]
+  expect(charge(run().combo)).toMatchObject({ time: 1.4, damage: expect.closeTo(277.2, 6) })
+  scenario.combo[4]!.delay = 3.75
+  expect(charge(run().combo)?.time).toBe(4)
+  // Two charges at once cannot happen with its cooldown.
+  expect(run('E', 'AA', 'E').combo.reason).toBe('timing')
+  expect(run('E', 'AA', 'AA', 'AA', 'AA', 'E').combo.total).toBeCloseTo(480 + 138.6 * 3)
 })
 
 it('Jinx: primary target R reads the current missing HP', () => {

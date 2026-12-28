@@ -1,3 +1,4 @@
+import type { DamageHit } from '../types'
 import type { Cast, Kit } from './rule'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
@@ -51,10 +52,15 @@ function marked(c: Cast) {
   return before(c.time, c.counters.luxUntil ?? -1)
 }
 
+/** https://wiki.leagueoflegends.com/en-us/Template:Data_Lux/Illumination: proc damage. */
+function illumination(c: Cast): DamageHit {
+  return { ...hit('magic', c.spell('LuxIlluminationPassive', 'TotalDamage', 1), 'P'), tag: 'proc' }
+}
+
 function luxSpell(script: string, name: string) {
   return (c: Cast) => {
     const events = [hit('magic', c.spell(script, name))]
-    if (script === 'LuxR' && marked(c)) events.push(hit('magic', c.spell('LuxIlluminationPassive', 'TotalDamage', 1), 'P'))
+    if (script === 'LuxR' && marked(c)) events.push(illumination(c))
     c.counters.luxUntil = after(c.time, c.value('LuxIlluminationPassive', 'DebuffDuration', 1))
     c.note('mark')
     return events
@@ -65,12 +71,12 @@ export const lux: Kit = {
   P: (c) => {
     if (!c.isolated) refuse('passive')
     c.note('detonation')
-    return [hit('magic', c.spell('LuxIlluminationPassive', 'TotalDamage'))]
+    return [illumination(c)]
   },
   AA: (c) => {
     const events = attack(c)
     if (marked(c)) {
-      events.push(hit('magic', c.spell('LuxIlluminationPassive', 'TotalDamage', 1), 'P'))
+      events.push(illumination(c))
       c.counters.luxUntil = -1
     }
     return events
@@ -104,11 +110,16 @@ export const brand: Kit = {
   }),
 }
 
+/** https://wiki.leagueoflegends.com/en-us/Template:Data_Ziggs/Short_Fuse: proc damage. */
+function fuse(c: Cast): DamageHit {
+  return { ...hit('magic', c.spell('ZiggsPassiveBuff', 'TotalDamage'), 'P'), tag: 'proc' }
+}
+
 export const ziggs: Kit = {
   P: (c) => {
     if (!c.isolated) refuse('passive')
     c.note('detonation')
-    return [hit('magic', c.spell('ZiggsPassiveBuff', 'TotalDamage'))]
+    return [fuse(c)]
   },
   AA: (c) => {
     if (typeof c.conditions.shortFuse !== 'boolean' && c.counters.fuseReady == null) refuse('passive')
@@ -122,7 +133,7 @@ export const ziggs: Kit = {
       return attack(c)
     }
     if (!c.isolated) c.counters.fuseReady = after(c.time, spellField(c.numbers, 'ZiggsPassiveBuff', 'cooldownTime', 1))
-    return [...attack(c), hit('magic', c.spell('ZiggsPassiveBuff', 'TotalDamage'), 'P')]
+    return [...attack(c), fuse(c)]
   },
   Q: magic('ZiggsQ'),
   W: magic('ZiggsW'),

@@ -1,4 +1,4 @@
-import type { BuildContext, DamageItem, EffectContext, Moment, SlotHaste, StatChange } from '../types'
+import type { ActionKey, BuildContext, DamageItem, EffectContext, Moment, SlotHaste, StatChange } from '../types'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { lethality } from './item-impact'
@@ -68,6 +68,22 @@ function flurry(cast: EffectContext) {
   counters.flurryUntil = after(time, 6) // ASDuration
 }
 
+// Buttons on-attack as a basic attack is: these Qs (wiki, Attack effects) and
+// Frenzied Maul (wiki, its own page).
+const onAttack: Partial<Record<ActionKey, number[]>> = { Q: [21, 81, 157, 777], W: [106] }
+// Buttons that are themselves an empowered attack, which Guinsoo's_Rageblade#Notes counts as attacks.
+// No source says whether Yun Tal or Navori count them.
+const empowered: Record<number, ActionKey> = {
+  53: 'E', 54: 'W', 67: 'Q', 75: 'Q', 86: 'Q', 89: 'Q', 106: 'Q', 122: 'W', 222: 'Q', 254: 'E',
+}
+// Attacks nobody says how to count: Twisted Fate's card and the strikes of Renekton's W.
+const uncounted: Record<number, ActionKey> = { 4: 'W', 58: 'W' }
+
+export function swings(owner: BuildContext, cast: EffectContext) {
+  const id = owner.championId ?? 0
+  return cast.key === 'AA' || empowered[id] === cast.key || !!onAttack[cast.key]?.includes(id)
+}
+
 /** Once per cast, before its impacts land. Returns Navori's cooldown refund. */
 export function itemStacksOnCast(owner: BuildContext, cast: EffectContext, haste: number) {
   if (owner.side !== 'attacker') return
@@ -79,7 +95,10 @@ export function itemStacksOnCast(owner: BuildContext, cast: EffectContext, haste
     counters.overdriveUntil = after(time, 8) // HasteDuration
     counters.overdriveReady = after(time, cooldown(30, haste))
   }
-  if (key !== 'AA') return
+  const id = owner.championId ?? 0
+  if ((empowered[id] === key || uncounted[id] === key) && (owned(owner, 3032) || owned(owner, 6675))) refuse('effect')
+  if (uncounted[id] === key && owned(owner, 3124)) refuse('effect')
+  if (!swings(owner, cast)) return
   const rage = owned(owner, 3124)
   if (rage) {
     counters.seethe = Math.min(4, seethe(rage, counters, time) + 1)

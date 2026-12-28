@@ -1,7 +1,9 @@
 import type { AbilityKey, ChampionNumbers, Conditions, DamageData, DamageScenario, DamageTarget } from './types'
 import { isMelee } from './champion-stats'
 import { applyPassives, kits } from './champions'
+import { premise } from './champions/impacts'
 import { count } from './champions/rule'
+import { convertsHealth, startingSpeed } from './champions/starting'
 import { tenacity } from './control'
 import { numeric, positive, refuse } from './errors'
 import { valueAt } from './formula'
@@ -55,11 +57,12 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
     const stacks = count(attacker.conditions.feastStacks, 0, 1000)
     if (stacks && !attacker.ranks.R) refuse('rank')
     // Reject unresolved health-to-AP and multiplicative health conversions.
-    if (stacks && (attacker.items.some(i => i.id === 4633) || attacker.runes.some(r => r.id === 8451))) refuse('effect')
+    if (stacks && convertsHealth(attacker)) refuse('effect')
     if (stacks) own.stats.health += stacks * valueAt(numbers, 'Feast', 'RHealthPerStack', attacker.ranks.R)
     initial.counters.feastApplied = stacks
   }
-  applyPassives(own.stats, attacker, numbers)
+  applyPassives(own.stats, attacker, numbers, base)
+  startingSpeed(initial.counters, attacker, numbers, own.stats, base)
   const defense = targetBase(target, data)
   const targetConditions = { ...target.conditions }
   if (target.championId != null) fillMelee(targetConditions, data.champions[target.championId])
@@ -76,6 +79,10 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
   const assumptions = [...(own.effects.assumptions ?? []), ...(enemy.effects.assumptions ?? []), ...unwatchedPremises(patch, attacker, target)]
   if (target.kind === 'champion') assumptions.push('baseTarget')
   if (shield) assumptions.push('shield')
+  if (attacker.championId === 14 && attacker.conditions.soulHealth == null) {
+    premise({ note: text => assumptions.push(text) },
+      'Health stored by Soul Furnace: 0, not declared', 'Vida acumulada pelo W: 0, não declarada')
+  }
   if (scenario.crit === 'average' && own.stats.critChance > 0) assumptions.push('expected')
   return { initial, kit, numbers, base, own, defense, enemy, health, shield, assumptions, scenario, target, tenacity: tenacity(target) }
 }
