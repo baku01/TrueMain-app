@@ -4,6 +4,7 @@ import { choices, conditionLabel } from './conditions'
 
 /** What a kit cannot guess, by champion and button: each condition with the refusal it raises while unstated. */
 const needed: Record<number, Partial<Record<ActionKey, Record<string, string>>>> = {
+  7: { R: { mimic: 'variant' } },
   8: { E: { charged: 'variant' } },
   14: { Q: { charged: 'variant' }, R: { fullCharge: 'variant' } },
   34: { R: { fullyFormed: 'variant', ticks: 'stacks' } },
@@ -15,6 +16,7 @@ const needed: Record<number, Partial<Record<ActionKey, Record<string, string>>>>
   105: { R: { fish: 'variant' } },
   121: { Q: { isolation: 'variant' }, AA: { unseen: 'passive' } },
   131: { W: { orbs: 'variant' } },
+  163: { Q: { workedGround: 'variant' }, W: { stones: 'stacks' }, E: { stones: 'stacks' } },
   238: { Q: { shurikens: 'variant' } },
   245: { Q: { returnAfter: 'timing' } },
   516: { R: { redirected: 'variant' } },

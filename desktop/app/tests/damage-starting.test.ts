@@ -226,7 +226,8 @@ it('uses rank costs, warns below the cost and restores full mana when cleared', 
 
 it('exposes the matching champion and action defaults in both languages', () => {
   for (const id of [1, 4, 16, 21, 25, 30, 31, 32, 40, 43, 45, 51, 53, 54, 57, 63, 67, 75, 76, 86, 101,
-    103, 110, 111, 112, 113, 115, 122, 134, 142, 161, 222, 412, 518]) {
+    103, 110, 111, 112, 113, 115, 122, 134, 142, 161, 222, 412, 518,
+    3, 7, 23, 50, 56, 79, 120, 143, 163, 887]) {
     for (const [key, choice] of Object.entries(choices(id, 'attacker'))) {
       const label = 'dc.' + conditionLabel(id, key, choice)
       for (const locale of ['en', 'pt-BR'] as const) {
@@ -241,6 +242,9 @@ it('exposes the matching champion and action defaults in both languages', () => 
   expect(choices(40, 'step', 'W')).not.toHaveProperty('selfShield')
   expect(choices(40, 'target')).not.toHaveProperty('bonusMoveSpeed')
   expect(choices(54, 'step', 'W')).toHaveProperty('graniteShield')
+  expect(choices(120, 'step', 'AA')).toHaveProperty('charged')
+  expect(validConditions({ mimic: 'W' }, 7, 'step', 'R')).toBe(true)
+  expect(validConditions({ mimic: 'R' }, 7, 'attacker')).toBe(false)
   expect(choices(99, 'attacker')).not.toHaveProperty('graniteShield')
   expect(validConditions({ markSeconds: 1.8 }, 51, 'step', 'W')).toBe(true)
   expect(validConditions({ markSeconds: 1.81 }, 51, 'step', 'W')).toBe(false)
