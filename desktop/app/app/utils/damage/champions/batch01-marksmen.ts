@@ -5,13 +5,14 @@ import { headshotWindow } from '../initial'
 import { isolated, noCrit, physical, premise } from './impacts'
 import { attack, hit, magic, utility } from './rule'
 
+// Tags: `spelleffects` of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
 // CDragon 16.24, champion 110. VarusQ's minimum is a hashed calculation.
 function consumeBlight(c: Cast, factor: number) {
   const stacks = before(c.time, c.counters.blightUntil ?? 0) ? c.counters.blight ?? 0 : 0
   c.counters.blight = 0
   if (!stacks) return []
   const ratio = c.spell('VarusW', 'PercentHPPerStack', c.ranks.W)
-  return [hit('magic', c.target.health * stacks * ratio * factor, 'W')]
+  return [{ ...hit('magic', c.target.health * stacks * ratio * factor, 'W'), tag: 'proc' as const }]
 }
 
 export const varus: Kit = {
@@ -22,7 +23,7 @@ export const varus: Kit = {
     const prior = before(c.time, c.counters.blightUntil ?? 0) ? c.counters.blight ?? 0 : 0
     c.counters.blight = Math.min(c.value('VarusW', 'MaxStacks', rank), prior + 1)
     c.counters.blightUntil = after(c.time, c.value('VarusW', 'DebuffDuration', rank))
-    return [...hits, hit('magic', c.spell('VarusW', 'OnHitDamage', rank), 'W')]
+    return [...hits, { ...hit('magic', c.spell('VarusW', 'OnHitDamage', rank), 'W'), tag: 'proc' }]
   },
   Q: (c) => {
     const full = c.conditions.charged === true
@@ -34,7 +35,7 @@ export const varus: Kit = {
   },
   W: isolated((c) => {
     premise(c, 'Passive W on-hit only', 'Só o contato da passiva do W')
-    return [hit('magic', c.spell('VarusW', 'OnHitDamage'))]
+    return [{ ...hit('magic', c.spell('VarusW', 'OnHitDamage')), tag: 'proc' }]
   }, 'variant'),
   E: c => [hit('physical', c.spell('VarusE', 'TotalDamage')), ...consumeBlight(c, 1)],
   R: isolated(magic('VarusR')),
@@ -98,8 +99,8 @@ export const caitlyn: Kit = {
     const ready = pending + bonus >= threshold
     if (trap || net || ready) {
       if ((trap || net) && ready) refuse('passive')
-      hits.push(hit('physical', c.spell(script, 'HeadShotBonusDamage'), 'P'))
-      if (trap) hits.push(hit('physical', c.spell('CaitlynW', 'HeadShotBonusDamage', c.ranks.W), 'W'))
+      hits.push({ ...hit('physical', c.spell(script, 'HeadShotBonusDamage'), 'P'), tag: 'basic' })
+      if (trap) hits.push({ ...hit('physical', c.spell('CaitlynW', 'HeadShotBonusDamage', c.ranks.W), 'W'), tag: 'basic' })
       if (trap) c.counters.trapUntil = 0
       else if (net) c.counters.netUntil = 0
       else c.counters.headshot = 0
@@ -112,7 +113,14 @@ export const caitlyn: Kit = {
     return [hit('physical', c.spell('CaitlynQ', 'InitialDamage'))]
   },
   W: (c) => {
-    if (c.conditions.trapped === true) aim(c, 'trapUntil')
+    if (c.conditions.trapped === true) {
+      const previous = c.counters.trapEnds
+      aim(c, 'trapUntil')
+      // wiki.leagueoflegends.com/en-us/Template:Data_Caitlyn/Yordle_Snap_Trap: no second catch
+      // within 3 s. Each catch opens an equal window, so their ends are as far apart as the catches.
+      if (previous != null && before(c.counters.trapUntil!, after(previous, 3))) refuse('trapImmune')
+      c.counters.trapEnds = c.counters.trapUntil!
+    }
     else if (c.conditions.trapped !== false) c.counters.unknownMark = 1
     return []
   },

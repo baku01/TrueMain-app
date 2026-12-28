@@ -1,14 +1,17 @@
+import type { DamageHit } from '../types'
 import type { Cast, Kit, Rule } from './rule'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { hasSpell } from '../formula'
 import { attack, count, hit, magic, needsControl, timed, utility } from './rule'
 
+// Tags: `spelleffects` and the notes of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
+
 function detonate(rule: Rule): Rule {
   return (c) => {
     const events = rule(c)
     if (before(c.time, c.counters.ezrealUntil ?? -1)) {
-      events.push(hit('magic', c.spell('EzrealW', 'Damage', c.ranks.W), 'W'))
+      events.push({ ...hit('magic', c.spell('EzrealW', 'Damage', c.ranks.W), 'W'), tag: 'ability' })
       c.counters.ezrealUntil = -1
     }
     return events
@@ -31,7 +34,7 @@ export const ezreal: Kit = {
   AA: detonate(attack),
   Q: force(detonate((c) => {
     c.refund?.({ keys: ['Q', 'W', 'E', 'R'], seconds: c.value('EzrealQ', 'CDRefund') })
-    return [{ ...hit('physical', c.spell('EzrealQ', 'Damage')), onHit: true }]
+    return [{ ...hit('physical', c.spell('EzrealQ', 'Damage')), onHit: true, tag: 'both' }]
   })),
   W: (c) => {
     c.counters.ezrealUntil = after(c.time, c.value('EzrealW', 'DetonationTimeout'))
@@ -97,11 +100,11 @@ export const ashe: Kit = {
   },
 }
 
-function silverDamage(c: Cast) {
+function silverDamage(c: Cast): DamageHit {
   const rank = c.ranks.W
   const ratio = c.spell('VayneSilveredBolts', 'TotalDamage', rank)
   const floor = c.value('VayneSilveredBolts', 'DamageFloor', rank)
-  return hit('true', Math.max(floor, c.target.health * ratio), 'W')
+  return { ...hit('true', Math.max(floor, c.target.health * ratio), 'W'), tag: 'proc' }
 }
 
 function silver(rule: Rule): Rule {
@@ -125,7 +128,7 @@ export const vayne: Kit = {
   Q: silver((c) => {
     c.note('empowered')
     if (c.crit !== 'never' && (c.stats.critChance || c.crit === 'always')) refuse('effect')
-    return [...attack(c), hit('physical', c.spell('VayneTumble', 'ADRatioBonus'))]
+    return [{ ...attack(c)[0]!, tag: 'both' }, { ...hit('physical', c.spell('VayneTumble', 'ADRatioBonus')), tag: 'ability' }]
   }),
   W: (c) => {
     if (!c.isolated) refuse('passive')
@@ -151,7 +154,7 @@ function loveTap(rule: Rule): Rule {
   return (c) => {
     const hits = rule(c)
     if (!c.counters.loveTap && c.conditions.sameTarget !== true) {
-      hits.push(hit('physical', c.spell('MissFortunePassive', 'TotalDamage', 1), 'P'))
+      hits.push({ ...hit('physical', c.spell('MissFortunePassive', 'TotalDamage', 1), 'P'), tag: 'proc' })
       c.note('newTarget')
       if (c.refund && c.ranks.W) {
         const seconds = c.value('MissFortuneViciousStrikes', 'LoveTapBaseRefund', c.ranks.W)
@@ -168,7 +171,7 @@ export const missFortune: Kit = {
   Q: loveTap((c) => {
     if (c.conditions.bounce) refuse('variant')
     c.note('first')
-    return [{ ...hit('physical', c.spell('MissFortuneRicochetShot', 'TotalDamageTooltip')), onHit: true }]
+    return [{ ...hit('physical', c.spell('MissFortuneRicochetShot', 'TotalDamageTooltip')), onHit: true, tag: 'both' }]
   }),
   W: (c) => {
     if (c.refund) c.counters.strutUntil = after(c.time, c.value('MissFortuneViciousStrikes', 'ActiveDuration'))

@@ -1,3 +1,4 @@
+import type { DamageHit } from '../types'
 import type { Cast, Kit, Rule } from './rule'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
@@ -20,11 +21,17 @@ export const leona: Kit = {
   R: magic('LeonaSolarFlare', 'ExplosionCalculatedDamage'),
 }
 
+/** https://wiki.leagueoflegends.com/en-us/Template:Data_Malphite/Thunderclap: the main hit is basic
+ * damage, and the cone sets off neither spell effects nor what reads basic damage. */
+function cone(c: Cast): DamageHit {
+  return { ...hit('physical', c.spell('Obduracy', 'ThunderclapSplash', c.ranks.W), 'W'), tag: 'proc' }
+}
+
 // CDragon 16.24, champion 54. Armor scaling needs both the shield and W rank.
 export const malphite: Kit = {
   AA: (c) => {
     const hits = attack(c)
-    if (before(c.time, c.counters.clapUntil ?? 0)) hits.push(hit('physical', c.spell('Obduracy', 'ThunderclapSplash', c.ranks.W), 'W'))
+    if (before(c.time, c.counters.clapUntil ?? 0)) hits.push(cone(c))
     return hits
   },
   Q: magic('SeismicShard', 'QDamageCalc'),
@@ -32,13 +39,13 @@ export const malphite: Kit = {
     c.counters.clapUntil = after(c.time, c.value('Obduracy', 'ThunderclapBuffDuration'))
     c.note('empowered')
     premise(c, 'Target inside the cone', 'Alvo dentro do cone')
-    return [...attack(c), hit('physical', c.spell('Obduracy', 'TotalBonusDamage')),
-      hit('physical', c.spell('Obduracy', 'ThunderclapSplash'))]
+    return [...attack(c), { ...hit('physical', c.spell('Obduracy', 'TotalBonusDamage')), tag: 'basic' }, cone(c)]
   },
   E: magic('Landslide', 'EDamageCalc'),
   R: magic('UFSlash'),
 }
 
+// Tags: notes of Template:Data_Blitzcrank/Power_Fist and Static_Field, on the same wiki.
 // CDragon 16.24, champion 53. StaticField.PassiveDamage also uses mana.
 function fist(c: Cast) {
   if (c.ranks.R && typeof c.conditions.staticReady !== 'boolean') refuse('passive')
@@ -46,13 +53,13 @@ function fist(c: Cast) {
   if (c.key === 'E') {
     noCrit(c)
     c.note('empowered')
-    hits[0] = { ...hit('physical', c.spell('PowerFist', 'TotalDamage')), attack: true, onHit: true }
+    hits[0] = { ...hit('physical', c.spell('PowerFist', 'TotalDamage')), attack: true, onHit: true, tag: 'both' }
   }
   if (c.ranks.R && c.conditions.staticReady) {
     if (before(c.time, c.counters.shock ?? 0)) refuse('timing')
     const delay = c.value('StaticField', 'ZapCountdown', c.ranks.R)
     c.counters.shock = after(c.time, delay)
-    hits.push({ ...hit('magic', c.spell('StaticField', 'PassiveDamage', c.ranks.R), 'R'), delay })
+    hits.push({ ...hit('magic', c.spell('StaticField', 'PassiveDamage', c.ranks.R), 'R'), delay, tag: 'ability' })
   }
   return hits
 }

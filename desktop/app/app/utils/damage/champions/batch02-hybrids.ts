@@ -4,6 +4,8 @@ import { refuse } from '../errors'
 import { isolated, noCrit, premise } from './impacts'
 import { attack, count, hit, magic, utility } from './rule'
 
+// Tags: `spelleffects` and the notes of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
+
 // 85. A stun consumes all three marks. R's marking cadence differs from its damage ticks.
 function mark(c: Cast) {
   const n = before(c.time, c.counters.markUntil ?? 0) ? c.counters.marks ?? 0 : 0
@@ -28,7 +30,7 @@ export const kennen: Kit = {
       const normal = c.spell('KennenBringTheLight', 'TotalDamagePassive', c.ranks.W)
       const chance = c.crit === 'always' ? 1 : c.crit === 'never' ? 0 : c.stats.critChance
       const crit = chance ? c.spell('KennenBringTheLight', 'TotalDamagePassiveCrit', c.ranks.W) : normal
-      hits.push({ ...hit('magic', normal + chance * (crit - normal), 'W'), canCrit: true })
+      hits.push({ ...hit('magic', normal + chance * (crit - normal), 'W'), canCrit: true, tag: 'ability' })
       mark(c)
     }
     return hits
@@ -59,7 +61,7 @@ export const viktor: Kit = {
     if (!before(c.time, c.counters.siphon ?? 0)) return attack(c)
     noCrit(c)
     c.counters.siphon = 0
-    return [{ ...hit('magic', c.spell('ViktorQ', 'AttackTotalDMG', c.ranks.Q)), attack: true, onHit: true }]
+    return [{ ...hit('magic', c.spell('ViktorQ', 'AttackTotalDMG', c.ranks.Q)), attack: true, onHit: true, tag: 'both' }]
   },
   Q: (c) => {
     c.counters.siphon = after(c.time, 4) // champion-112 Q, independent of shield duration
@@ -96,7 +98,7 @@ function deck(rule: Rule): Rule {
     if (!c.ranks.E) return hits
     const stacks = c.counters.deck ?? count(c.conditions.deckStacks ?? 0, 0, 3)
     c.counters.deck = (stacks + 1) % 4
-    if (stacks === 3) hits.push(hit('magic', c.spell('CardmasterStack', 'BonusDamage', c.ranks.E), 'E'))
+    if (stacks === 3) hits.push({ ...hit('magic', c.spell('CardmasterStack', 'BonusDamage', c.ranks.E), 'E'), tag: 'proc' })
     return hits
   }
 }
@@ -114,11 +116,12 @@ export const twistedfate: Kit = {
     // The ratios are written in the calculation. The ttRedAP rows only repeat them for the tooltip.
     const [damage, name] = cards[card]
     premise(c, `W card: ${card}`, `Carta do W: ${name}`)
-    return [{ ...hit('magic', c.spell('PickACard', damage)), attack: true, onHit: true }]
+    // https://wiki.leagueoflegends.com/en-us/Damage: an attack that is not basic damage.
+    return [{ ...hit('magic', c.spell('PickACard', damage)), attack: true, onHit: true, tag: 'ability' }]
   }),
   E: isolated((c) => {
     premise(c, 'Bonus on the fourth attack', 'Bônus do quarto ataque')
-    return [hit('magic', c.spell('CardmasterStack', 'BonusDamage'))]
+    return [{ ...hit('magic', c.spell('CardmasterStack', 'BonusDamage')), tag: 'proc' }]
   }, 'passive'),
   R: utility,
 }

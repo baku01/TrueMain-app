@@ -116,7 +116,7 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
         random: from.random && raw > 0
           && (from.origin === 'impact' || Boolean((hit.attack && !hit.fixedAttack) || hit.canCrit)),
         attack: hit.attack === true, onHit: hit.onHit === true || hit.attack === true,
-        wakes: wakes(hit),
+        tag: hit.tag, wakes: wakes(hit),
       }
       if (from.now) land(blow)
       else schedule(at, () => land(blow))
@@ -153,7 +153,7 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     if (now.time !== time) Object.assign(now, { time, sources: new Set(), read: false })
     now.sources.add(source)
     const facts = {
-      origin, time, castTime, step, key, source, type, raw, attack: blow.attack, onHit: blow.onHit, random,
+      origin, time, castTime, step, key, source, type, raw, attack: blow.attack, onHit: blow.onHit, tag: blow.tag, random,
       attacker, target: enemy.stats, targetBase: defense, counters, conditions,
       ...(watched && controlled(input, counters, conditions, time, time === castTime)),
     }
@@ -194,7 +194,7 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
         delete later.control
         const tick: Blow = {
           ...blow, event: later, origin: 'stored', scale: 1, amplify: 0, reduction: 0,
-          renew: undefined, attack: false, onHit: false, wakes: false,
+          renew: undefined, attack: false, onHit: false, tag: undefined, wakes: false,
         }
         schedule(at, () => land(tick))
       }
