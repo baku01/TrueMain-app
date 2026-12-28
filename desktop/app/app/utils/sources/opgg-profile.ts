@@ -36,8 +36,15 @@ export function opggRegion(region: string): string {
 
 const profiles = new Map<string, Promise<OpggProfile | null>>()
 
+const profileKey = (region: string, gameName: string, tagLine: string) =>
+  `${opggRegion(region)}:${gameName}#${tagLine}`.toLowerCase()
+
+export function forgetOpggProfile(region: string, gameName: string, tagLine: string) {
+  profiles.delete(profileKey(region, gameName, tagLine))
+}
+
 export function readOpggProfile(region: string, gameName: string, tagLine: string): Promise<OpggProfile | null> {
-  const key = `${opggRegion(region)}:${gameName}#${tagLine}`.toLowerCase()
+  const key = profileKey(region, gameName, tagLine)
   let answer = profiles.get(key)
   if (!answer) {
     answer = callOpgg('lol_get_summoner_profile', {
@@ -69,7 +76,9 @@ export function readOpggProfile(region: string, gameName: string, tagLine: strin
           .sort((a, b) => a.capturedAtUtc.localeCompare(b.capturedAtUtc)),
       }
     })
-    answer.catch(() => profiles.delete(key))
+    answer.catch(() => {
+      if (profiles.get(key) === answer) profiles.delete(key)
+    })
     profiles.set(key, answer)
   }
   return answer

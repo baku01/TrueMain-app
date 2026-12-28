@@ -68,8 +68,9 @@ function boardFor(provider: Provider, championId: number, body: NextItemRequest)
   return answer
 }
 
-export async function nextItemFromSource(provider: Provider, championId: number, body: NextItemRequest): Promise<NextItemResponse> {
+export async function nextItemFromSource(provider: Provider, championId: number, body: NextItemRequest, signal?: AbortSignal): Promise<NextItemResponse> {
   const board = await boardFor(provider, championId, body)
+  if (signal?.aborted) throw new DOMException('Next item read cancelled', 'AbortError')
   const empty = { championId, position: body.position, patch: null, build: null, boots: null, order: [], situation: {} }
   if (!board) return empty
   const opponent = body.enemies.find(enemy => enemy.position === body.position)?.championId ?? null

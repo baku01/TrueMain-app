@@ -225,6 +225,17 @@ describe('the gold lead', () => {
     expect(said.filter(entry => entry.key.startsWith('gold')).map(entry => [entry.key, entry.at])).toEqual([['gold.ahead', 700], ['gold.ahead', 1001]])
   })
 
+  it('keeps the last standing and stays silent while even one price is missing', () => {
+    const partial = items([999])
+    const ahead = run([[items([2]), 700]], ITEMS).memory
+    const result = run([[partial, 1100]], ITEMS, ahead)
+    expect(result.memory.goldStanding).toBe('ahead')
+    expect(result.memory.goldAt).toBe(700)
+    partial.players[0]!.kills = 40
+    expect(goldLead(partial, 'ORDER', 1100, ITEMS)).toBeNull()
+    expect(run([[partial, 1100]], ITEMS).keys).not.toContain('gold.ahead')
+  })
+
   it('says when we fall behind, and nothing before 10:00 or without the item prices', () => {
     const behind = game(state => state.players.forEach((player) => {
       player.items = [{ itemId: player.team === 'ORDER' ? 1 : 2, slot: 0, count: 1 }]

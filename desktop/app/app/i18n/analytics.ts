@@ -1,8 +1,7 @@
-import type { MessageDictionary } from '#common/utils/i18n'
-
 /** The Analytics page: one champion on one lane, section by section, from the source Settings picked. */
 export default {
   'en': {
+    'analytics.summary.noSkillOrder': 'No level-by-level skill order was recorded for this build.',
     'nav.analytics': 'Analysis',
     'analytics.eyebrow': 'Champion analytics',
     'analytics.title': 'Analytics',
@@ -191,6 +190,7 @@ export default {
     'analytics.line.best': 'Its best players win {rate} over {games} games ({players} players, average {elo}); in expert hands it ranks #{rank}.',
   },
   'pt-BR': {
+    'analytics.summary.noSkillOrder': 'Não há sequência de habilidades por nível registrada para esta build.',
     'nav.analytics': 'Análise',
     'analytics.eyebrow': 'Análise do campeão',
     'analytics.title': 'Analytics',
@@ -378,4 +378,4 @@ export default {
     'analytics.line.weak': 'e perde para',
     'analytics.line.best': 'Seus melhores jogadores vencem {rate} em {games} partidas ({players} jogadores, média {elo}); nas mãos de especialistas fica em #{rank}.',
   },
-} satisfies MessageDictionary
+} satisfies import('#common/utils/i18n').MessageDictionary

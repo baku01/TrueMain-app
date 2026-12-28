@@ -48,12 +48,12 @@ const record = computed(() => (viewing.value ? other.record.value : own.record.v
 const loadedGames = computed(() => (viewing.value ? other.games.value : own.games.value))
 const rankHistory = computed(() => (viewing.value ? other.rankHistory.value : own.rankHistory.value))
 const status = computed(() => (viewing.value ? (other.status.value === 'ready' ? 'ready' : other.status.value === 'pending' || other.status.value === 'idle' ? 'pending' : 'error') : own.status.value))
-const hasOlder = computed(() => (viewing.value ? other.hasOlder.value : own.hasOlder.value))
+const hasOlder = computed(() => (viewing.value ? other.hasOlder.value : own.status.value !== 'pending' && own.hasOlder.value))
 const loadingOlder = computed(() => (viewing.value ? other.loadingOlder.value : own.loadingOlder.value))
 const loadOlder = () => (viewing.value ? other.loadOlder() : own.loadOlder())
 const refresh = (force = false) => (viewing.value ? other.refresh() : own.refresh(force))
 const championsById = useStaticChampionsById()
-const { items, summoners, runeTree } = useStaticData()
+const { items, summoners, runeTree, unavailable: staticError, retry: retryStatic } = useStaticData()
 const { aliasOf, patch } = useChampionStatics()
 const backdrop = backdropFraming()
 
@@ -107,13 +107,15 @@ watch(() => (viewing.value && other.account.value ? `${other.region.value}/${oth
 // The detail beyond the history, for whoever is on screen.
 const insightsQueue = computed(() => filter.value)
 const insightsPlayer = computed(() => {
+  // Clear the LP and insights readers even on a same-account refresh with an unchanged history length.
+  if (!viewing.value && own.status.value === 'pending') return null
   const riotId = shownRiotId.value
   const region = viewing.value ? other.region.value : record.value?.platformId ? regionOfPlatform(record.value.platformId) : null
   return riotId && region ? { riotId, region } : null
 })
 const { stats: detailed, opgg, loading: detailLoading } = useProfileInsights(insightsPlayer, insightsQueue)
 
-// The page's tabs, Blitz's + plain-language Insights folded from Nerd Stats.
+// Insights uses local match history and is available only on the player's own profile.
 type ProfileView = 'overview' | 'champions' | 'lp' | 'insights'
 const view = ref<ProfileView>('overview')
 watch(viewedTarget, () => (view.value = 'overview'))
@@ -157,7 +159,7 @@ const QUEUE_LABELS = {
 const queueTabs = computed(() => QUEUE_FILTERS.map(option => ({ label: t(QUEUE_LABELS[option.value]), value: option.value })))
 
 onMounted(() => own.refresh())
-watch(() => state.value.riotId, () => own.refresh())
+watch(() => state.value.connected && state.value.riotId, () => own.refresh())
 
 // A game that ends reaches the history once the client has its stats: read
 // again at the end-of-game screen, and once more on the way back to the lobby.
@@ -236,7 +238,7 @@ function closePostMatch() {
             :queues="queueTabs"
           />
           <DashboardInsights v-else-if="view === 'insights' && !viewing" />
-          <DashboardLpHistory v-else v-model:queue="lpQueue" :history="league" :loading="leagueLoading" :cutoffs="apexCutoffs.cutoffs" />
+          <DashboardLpHistory v-else v-model:queue="lpQueue" :history="league" :loading="!!insightsPlayer && leagueLoading" :cutoffs="apexCutoffs.cutoffs" />
         </template>
 
         <template #header>
@@ -272,7 +274,17 @@ function closePostMatch() {
             @close="closePostMatch"
           />
           <DashboardDetailedStats :games="historyGames" :champions="champions" :stats="detailed" :loading="detailLoading" :benchmark="formBenchmark" :tier="ranked?.tier ?? null" />
+          <UAlert
+            v-if="staticError && counted(historyGames).length"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            :title="t('game.history.staticError')"
+            :actions="[{ label: t('dash.error.retry'), color: 'neutral', variant: 'outline', onClick: retryStatic }]"
+          />
           <DashboardMatchHistory
+            v-else
+            :key="viewing ? viewedTarget?.riotId : own.generation.value"
             :games="historyGames"
             :all-games="loadedGames"
             :rank-history="rankHistory"
@@ -298,7 +310,7 @@ function closePostMatch() {
             :solo="record?.ranked.find(queue => queue.queueType === 'RANKED_SOLO_5x5') ?? null"
             :flex="flex"
             :history="league"
-            :loading="leagueLoading || apexCutoffs.loading"
+            :loading="(!!insightsPlayer && leagueLoading) || apexCutoffs.loading"
             :cutoffs="apexCutoffs.cutoffs"
             :moves="lpMoves"
             @full="view = 'lp'"

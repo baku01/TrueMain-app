@@ -27,7 +27,9 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
 </script>
 
 <template>
-  <section class="surface grid gap-6 rounded-xl px-4 py-3" :class="boots.length ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'">
+  <!-- Keep the board below at the same position through a read, a purchase and an error.
+       Wrapped recipes and long translations can still be scrolled at the smallest window size. -->
+  <section class="surface grid h-[17rem] gap-6 overflow-y-auto rounded-xl px-4 py-3" :class="boots.length ? 'grid-cols-[minmax(0,1fr)_auto]' : 'grid-cols-1'">
     <div class="min-w-0">
       <div v-if="starter" class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-default pb-3">
         <span class="stat-label">{{ t('game.next.starter') }}</span>
@@ -41,7 +43,8 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
             class="size-[30px] rounded ring-1 ring-primary/60"
           />
         </div>
-        <span v-if="affordable(starterGold)" class="text-xs text-stat-gold">{{ t('game.next.canBuy') }}</span>
+        <span v-if="starterGold === null" class="text-xs text-muted">…</span>
+        <span v-else-if="affordable(starterGold)" class="text-xs text-stat-gold">{{ t('game.next.canBuy') }}</span>
         <span v-else class="text-xs tabular-nums text-muted">{{ beforeShort }}<span class="text-stat-gold">{{ formatCount(Math.ceil(starterGold - game.gold)) }}</span>{{ afterShort }}</span>
         <span v-if="!kit" class="text-xs tabular-nums text-dimmed" :title="games(starter.games)">{{ t('game.next.starterShare', { share: percent(starter.pickRate) }) }}</span>
       </div>
@@ -86,7 +89,8 @@ const { answer, pending, statics, build, order, top, runnersUp, boots, why, rema
             </p>
 
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
-              <span v-if="remaining > 0" class="text-xs tabular-nums text-muted">
+              <span v-if="remaining === null" class="text-xs text-muted">…</span>
+              <span v-else-if="remaining > 0" class="text-xs tabular-nums text-muted">
                 {{ beforeComplete }}<span class="text-stat-gold">{{ formatCount(remaining) }}</span>{{ afterComplete }}
               </span>
               <span v-else class="text-xs text-stat-gold">{{ t('game.next.ready') }}</span>

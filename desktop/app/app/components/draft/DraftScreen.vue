@@ -77,7 +77,7 @@ const { byLane, allyRows, enemyRows } = useDraftTeamRows(draft, recommendation, 
 
 const viewed = ref<ViewedPick | null>(null)
 const previewed = ref<number | null>(null)
-const { subject, shownView, duel } = useDraftSubject(draft, enemyLanes, viewed, previewed)
+const { subject, shownView, duel, lockedWithoutLane } = useDraftSubject(draft, enemyLanes, viewed, previewed)
 const { build, pending: buildPending, error: buildError } = useDraftBuild(subject)
 // The build selected for our locked pick written into the client on its own, when Settings say so (`useAutoImport`).
 const importSelection = shallowRef<DraftSelection | null>(null)
@@ -166,11 +166,6 @@ const ALL_SIDE_GROUPS: ('favorites' | 'counters' | 'tiers' | 'jev')[] = ['favori
 const NO_COUNTERS: EnemyCounter[] = []
 const opponentCounters = computed(() => (duel.value.opponentId !== null ? enemyCounters.value.get(duel.value.opponentId) ?? NO_COUNTERS : NO_COUNTERS))
 
-const buildSubjectId = computed(() => subject.value?.championId ?? null)
-const buildSubjectPos = computed(() => subject.value?.request.position ?? props.draft.myPosition ?? null)
-const enemyIdsRef = computed(() => props.draft.enemyChampions)
-const { winsAgainst: subjectWins, counters: subjectCounters, pending: subjectMatchupsPending } = useSubjectMatchups(buildSubjectId, buildSubjectPos, eloBracket, enemyIdsRef)
-
 const { allyDamagePicks, enemyDamagePicks, lockedAllies } = useDraftDamagePicks(draft, allyRows, enemyRows, previewed)
 
 // ─── Jev, in the same screen ────────────────────────────────────────────────
@@ -203,6 +198,14 @@ function openTab(next: 'suggestions' | 'builds') {
   if (next === 'suggestions') back()
   tab.value = next
 }
+
+const buildSubjectId = computed(() => subject.value?.championId ?? null)
+const buildSubjectPos = computed(() => subject.value?.request.position ?? props.draft.myPosition ?? null)
+const enemyIdsRef = computed(() => props.draft.enemyChampions)
+const { winsAgainst: subjectWins, counters: subjectCounters, pending: subjectMatchupsPending } = useSubjectMatchups(
+  buildSubjectId, buildSubjectPos, eloBracket, enemyIdsRef, computed(() => tab.value === 'builds'),
+)
+
 const suggestionKind = computed<'pick' | 'ban'>(() => (banTime.value ? 'ban' : 'pick'))
 /** What the bans protect, on our ban turn. */
 const banTarget = computed(() => (suggestionKind.value === 'ban' && bans.value ? { kind: bans.value.target, championIds: bans.value.targetChampionIds } : null))
@@ -323,7 +326,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
 
       <!-- Builds: full-width runes, spells & items, plus Wins Against / Counters for the selected champion. -->
       <div v-else class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        <DraftJevBuild v-if="withJev" :subject="subject" :jev="jevBuild" :bases="jevBases" @selection="importSelection = shownView === null && previewed === null ? $event : importSelection" />
+        <DraftJevBuild v-if="withJev && !lockedWithoutLane" :subject="subject" :jev="jevBuild" :bases="jevBases" @selection="importSelection = shownView === null && previewed === null ? $event : importSelection" />
 
         <BuildView
           v-else-if="subject"
@@ -355,7 +358,7 @@ const laneWinRate = computed(() => (build.value && build.value.championId === du
 
         <div v-else class="flex min-h-48 flex-col items-center justify-center gap-2 text-center">
           <UIcon name="i-lucide-scroll-text" class="size-6 text-dimmed" />
-          <p class="text-sm text-muted">{{ t('draft.screen.buildEmpty') }}</p>
+          <p class="text-sm text-muted">{{ lockedWithoutLane ? t('draft.screen.noPosition') : t('draft.screen.buildEmpty') }}</p>
         </div>
 
         <DraftMatchupRelations

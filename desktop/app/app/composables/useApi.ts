@@ -29,7 +29,7 @@ export class NotFromSourceError extends Error {
 
 /** How a read is sent: a signal, and whether the window's loading bar ignores it. */
 export interface ReadOptions {
-  /** Reaches the request in `npm run dev` only: the shell's commands cannot be cancelled. */
+  /** A next-item reader can leave a shared board. Already dispatched shell commands cannot be cancelled. */
   signal?: AbortSignal
   /**
    * A read no click asked for — the in-game next item, re-asked as the game
@@ -63,7 +63,7 @@ export function apiGet<T>(path: string, query: Query = {}, options: ReadOptions 
  */
 export function apiPost<T>(path: string, body: unknown, query: Query = {}, options: ReadOptions = {}): Promise<T> {
   return tracked((async () => {
-    const fromSources = answerPostFromSource(path, body, query)
+    const fromSources = answerPostFromSource(path, body, query, options.signal)
     if (fromSources === undefined) throw new NotFromSourceError(path)
     return await fromSources as T
   })(), options)

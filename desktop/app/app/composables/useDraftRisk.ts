@@ -2,6 +2,8 @@ import type { DraftRecommendation } from '~/types/draft'
 import type { DraftState } from '~/types/lcu'
 import type { CounterRow } from '~/utils/counters'
 import { counterRisk, laneOdds, medianRisk, unknownOpponent } from '~/utils/draft-risk'
+import { useDraftReads } from '~/composables/useSubjectMatchups'
+import { keepIfSame } from '~/utils/stable'
 import { readCounters } from '~/utils/sources/counters'
 
 /** Reads asked again after a failure, the first a second later, the next two. */
@@ -21,10 +23,9 @@ const RETRY_MS = 1_000
  */
 export function useDraftRisk(draft: Ref<DraftState>, recommendation: Ref<DraftRecommendation | null>, enabled: Ref<boolean>) {
   const { laneEntries } = useTierList()
-  /** By `champion-lane`; null once asked and not answered. */
-  const answers = useState<Record<string, CounterRow[] | null>>('draft-risk-matchups', () => ({}))
-  /** Reads attempted, by the same key: past `RETRIES` the risk stays unknown. */
-  const attempts = new Map<string, number>()
+  const answers = useState<Record<string, CounterRow[]>>('draft-risk-matchups', () => ({}))
+  const batch = new Map<string, CounterRow[]>()
+  let flush: ReturnType<typeof setTimeout> | undefined
 
   const unknown = computed(() => {
     const answer = recommendation.value
@@ -35,41 +36,56 @@ export function useDraftRisk(draft: Ref<DraftState>, recommendation: Ref<DraftRe
 
   const position = computed(() => draft.value.myPosition)
   const asked = computed(() => (enabled.value && unknown.value > 0 && position.value
-    ? (recommendation.value?.candidates ?? []).map(candidate => ({ championId: candidate.championId, key: `${candidate.championId}-${position.value}` }))
+    ? (recommendation.value?.candidates ?? []).map(candidate => ({ championId: candidate.championId, lane: position.value!, key: `${candidate.championId}-${position.value}` }))
     : []))
 
-  function read(championId: number, position: string, key: string) {
-    const attempt = (attempts.get(key) ?? 0) + 1
-    attempts.set(key, attempt)
-    readCounters(championId, position)
-      .then(answer => (answers.value = { ...answers.value, [key]: answer.rows }))
-      .catch(() => {
-        if (attempt <= RETRIES) setTimeout(() => read(championId, position, key), RETRY_MS * 2 ** (attempt - 1))
-      })
-  }
-
-  watch(asked, (current) => {
-    for (const { championId, key } of current) {
-      if (key in answers.value) continue
-      answers.value = { ...answers.value, [key]: null }
-      read(championId, position.value!, key)
+  // A burst of answers should re-rank the list only once. Cache only actual
+  // measurements, so an empty answer still inherits the median.
+  useDraftReads(asked, async ({ championId, key, lane }) => {
+    if (answers.value[key]?.length || batch.has(key)) return () => {}
+    const { rows } = await readCounters(championId, lane)
+    if (!rows.length) return null
+    return () => {
+      batch.set(key, rows)
+      flush ??= setTimeout(() => {
+        answers.value = { ...answers.value, ...Object.fromEntries(batch) }
+        batch.clear()
+        flush = undefined
+      }, 50)
     }
-  }, { immediate: true })
+  }, RETRIES, RETRY_MS)
+  onScopeDispose(() => clearTimeout(flush))
 
   /** Who the lane may still bring: neither side's picks nor the bans. */
-  const odds = computed(() => laneOdds(laneEntries(position.value), new Set([
+  const odds = computed<Map<number, number>>(previous => keepIfSame(previous, laneOdds(laneEntries(position.value), new Set([
     ...draft.value.allyChampions,
     ...draft.value.enemyChampions,
     ...draft.value.allyBans,
     ...draft.value.enemyBans,
     ...draft.value.myTeam.flatMap(slot => (slot.championId && slot.locked ? [slot.championId] : [])),
-  ])))
+  ]))))
+
+  // A new opponent distribution or confidence changes all scores. Another
+  // candidate's answer changes only its own score and the fallback median.
+  const riskOf = computed(() => {
+    const chances = odds.value
+    const factor = unknown.value
+    const scores = new Map<string, number>()
+    return (key: string, championId: number, rows: CounterRow[]) => {
+      const cached = scores.get(key)
+      if (cached !== undefined) return cached
+      const risk = counterRisk(championId, chances, rows, factor)
+      scores.set(key, risk)
+      return risk
+    }
+  })
 
   return computed(() => {
     const known = new Map<number, number>(asked.value.flatMap(({ championId, key }) => {
       const rows = answers.value[key]
-      return rows ? [[championId, counterRisk(championId, odds.value, rows, unknown.value)]] : []
+      return rows?.length ? [[championId, riskOf.value(key, championId, rows)]] : []
     }))
+    if (!known.size) return known
     const median = medianRisk([...known.values()])
     return new Map<number, number>(asked.value.map(({ championId }) => [championId, known.get(championId) ?? median]))
   })

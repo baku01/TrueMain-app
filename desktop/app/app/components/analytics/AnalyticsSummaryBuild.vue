@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { skillGridChampion } from '~/composables/useStaticData'
+import { winRateTone } from '#common/utils/rate-tone'
 import { formatCount } from '#shared/utils/counts'
 import type { ChampionStaticData, RuneTreeResponse, StaticItemData, StaticSummonerSpellData } from '#shared/types/static-data'
 import type { SummaryBuild } from '~/utils/sources/analytics'
@@ -25,7 +27,9 @@ const { t } = useT()
 const mode = ref<'winning' | 'common'>('winning')
 const build = computed(() => props.summary[mode.value] ?? props.summary.common ?? props.summary.winning)
 
-const spell = (key: string) => props.championStatic?.championSpells[key] ?? null
+// The measured points stand on their own. Missing icons use the grid's letter fallback.
+const champion = computed(() => skillGridChampion(props.championStatic))
+const spell = (key: string) => champion.value.championSpells[key] ?? null
 const page = computed(() => build.value?.runes?.page ?? null)
 const primary = computed(() => props.runeTree?.styles.find(style => style.keystones.includes(page.value?.primaryKeystoneId ?? -1)) ?? null)
 const secondary = computed(() => props.runeTree?.styles.find(style => style.styleId !== primary.value?.styleId && style.subRows.flat().includes(page.value?.secondaryPerk1Id ?? -1)) ?? null)
@@ -59,7 +63,8 @@ const line = (measure: { winRate: number, games: number } | null) => (measure ? 
           <h3 class="text-sm font-semibold text-highlighted">{{ t('analytics.summary.skillPriority') }}</h3>
           <div class="mt-2 flex items-center justify-center gap-1.5">
             <template v-for="(key, index) in build.skillPriority.order" :key="key">
-              <div class="relative size-10"><GameTooltipChampionSpellIcon :spell="spell(key)" :width="40" :height="40" class="size-10 rounded" /><ItemRankBadge :value="key" /></div>
+              <div v-if="spell(key)" class="relative size-10"><GameTooltipChampionSpellIcon :spell="spell(key)" :width="40" :height="40" class="size-10 rounded" /><ItemRankBadge :value="key" /></div>
+              <span v-else class="grid size-10 place-items-center rounded bg-elevated font-semibold">{{ key }}</span>
               <UIcon v-if="index < build.skillPriority.order.length - 1" name="i-lucide-chevron-right" class="size-4 text-dimmed" />
             </template>
           </div>
@@ -79,11 +84,11 @@ const line = (measure: { winRate: number, games: number } | null) => (measure ? 
 
       <div class="min-w-0 text-center">
         <h3 class="text-sm font-semibold text-highlighted">{{ t('analytics.summary.skillOrder') }}</h3>
-        <div v-if="build.skillOrder && championStatic" class="mt-2">
-          <BuildSkillGrid :skill-order="build.skillPriority ? { sequence: build.skillPriority.order, games: build.skillPriority.games, pickRate: 0, winRate: build.skillPriority.winRate } : null" :points="build.skillOrder.points" :champion-static="championStatic" :champion-id="championId ?? null" grid-only />
+        <div v-if="build.skillOrder?.points.length" class="mt-2">
+          <BuildSkillGrid :skill-order="build.skillPriority ? { sequence: build.skillPriority.order, games: build.skillPriority.games, pickRate: 0, winRate: build.skillPriority.winRate } : null" :points="build.skillOrder.points" :champion-static="champion" :champion-id="championId ?? null" grid-only />
           <p class="mt-1 text-xs text-muted">{{ line(build.skillOrder) }}</p>
         </div>
-        <p v-else class="mt-2 text-sm text-dimmed">—</p>
+        <p v-else class="mt-2 text-sm text-dimmed">{{ t('analytics.summary.noSkillOrder') }}</p>
       </div>
 
       <div v-if="page && runeTree" class="text-center">
@@ -129,7 +134,7 @@ const line = (measure: { winRate: number, games: number } | null) => (measure ? 
               <span v-if="index" class="mt-3 text-2xs font-semibold text-dimmed">{{ t('analytics.summary.or') }}</span>
               <div class="w-16">
                 <GameTooltipItemIcon :item="items[option.itemId] ?? null" :width="40" :height="40" class="mx-auto size-10 rounded" />
-                <p class="mt-0.5 text-xs font-semibold tabular-nums" :class="option.winRate >= 0.5 ? 'text-primary' : 'text-error'">{{ rate(option.winRate) }}</p>
+                <p class="mt-0.5 text-xs font-semibold tabular-nums" :class="winRateTone(option.winRate)">{{ rate(option.winRate) }}</p>
                 <p class="text-2xs tabular-nums text-dimmed">{{ formatCount(option.games) }}</p>
               </div>
             </template>

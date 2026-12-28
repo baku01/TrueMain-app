@@ -3,7 +3,7 @@ import type { MatchAnswer, Participant, RiotTimeline } from '~/utils/blitz/playe
 import type { HistoryBackend } from '~/utils/history-store'
 import { marksByParticipant, withMarks } from '~/utils/blitz/marks'
 import { gameOf } from '~/utils/blitz/profile'
-import { gameIdOfMatch, idsToRead, mapLimit, mergeHistory, sourceCounts } from '~/utils/deep-history'
+import { gameIdOfMatch, idsToRead, mapLimit, mergeHistory } from '~/utils/deep-history'
 import { createHistoryStore, memoryBackend } from '~/utils/history-store'
 import { gameValues } from '~/utils/nerd-stats/features'
 import { syntheticHistory } from '~/fixtures/synthetic-history'
@@ -154,11 +154,17 @@ describe('merging the history', () => {
 
   it('keeps one game per id, the first source holding it, newest first, at most the limit', () => {
     const fromBlitz = { ...b, kills: 99 }
-    const merged = mergeHistory([['client', [b]], ['blitz', [fromBlitz, a]], ['saved', [c, a]]], 10)
-    expect(merged.games.map(entry => entry.gameId)).toEqual([3, 2, 1])
-    expect(merged.games[1]!.kills).toBe(b.kills)
-    expect(sourceCounts(merged.sourceOf)).toEqual({ client: 1, blitz: 1, saved: 1 })
-    expect(mergeHistory([['saved', [c, b, a]]], 2).games.map(entry => entry.gameId)).toEqual([3, 2])
+    const saved = { ...a, kills: 17 }
+    const merged = mergeHistory([[b], [fromBlitz, a], [c, saved]], 10)
+    expect(merged.map(entry => entry.gameId)).toEqual([3, 2, 1])
+    expect(merged[0]!.kills).toBe(a.kills)
+    expect(merged[1]!.kills).toBe(b.kills)
+    expect(mergeHistory([[c, b, a]], 2).map(entry => entry.gameId)).toEqual([3, 2])
+  })
+
+  it('breaks equal timestamps by descending game id before applying the limit', () => {
+    const tied = { ...a, playedAt: b.playedAt }
+    expect(mergeHistory([[b], [tied]], 1).map(entry => entry.gameId)).toEqual([3])
   })
 
   it('reads the match id\'s game', () => {

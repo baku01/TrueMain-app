@@ -19,7 +19,7 @@ export function usePlayedWith(player: Ref<ProfilePlayer | null>, own: Ref<boolea
     if (!current) return
     const answer = await readPlayedWith(current, { own: own.value, games: games.value, gamesSource: gamesSource.value })
     if (mine === read) playedWith.value = answer
-  }, { immediate: true })
+  }, { immediate: true, flush: 'sync' })
 
   return { playedWith }
 }

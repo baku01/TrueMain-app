@@ -13,7 +13,13 @@ const gap = computed(() => props.ours - props.theirs)
 <template>
   <div class="flex min-w-14 flex-col items-center leading-none">
     <UIcon
-      v-if="gap !== 0"
+      v-if="!Number.isFinite(gap)"
+      name="i-lucide-ellipsis"
+      class="text-dimmed"
+      :class="large ? 'size-3.5' : 'size-3'"
+    />
+    <UIcon
+      v-else-if="gap !== 0"
       :name="gap > 0 ? 'i-lucide-chevron-left' : 'i-lucide-chevron-right'"
       :class="[gap > 0 ? 'text-ally' : 'text-enemy', large ? 'size-3.5' : 'size-3']"
     />
@@ -21,6 +27,6 @@ const gap = computed(() => props.ours - props.theirs)
     <span
       class="mt-0.5 tabular-nums font-semibold"
       :class="[large ? 'text-xs' : 'text-2xs', gap > 0 ? 'text-ally' : gap < 0 ? 'text-enemy' : 'text-dimmed']"
-    >{{ formatCount(Math.abs(gap)) }}</span>
+    >{{ Number.isFinite(gap) ? formatCount(Math.abs(gap)) : '…' }}</span>
   </div>
 </template>

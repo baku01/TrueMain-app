@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { ChampionMatchupEntry, ChampionMatchups } from '#shared/types/champions/matchups'
 import { wilson } from '~/utils/blitz/stats'
@@ -16,6 +16,68 @@ export interface SubjectMatchupItem {
 const RETRIES = 2
 const RETRY_MS = 3500
 
+/** Only successful reads belong in the session cache. Keep retries and exhausted
+ * keys local to the current selection, so leaving and returning can try again. */
+export function useDraftReads<T extends { key: string }>(
+  asked: Ref<T[]>,
+  read: (entry: T) => Promise<(() => void) | null>,
+  retries: number,
+  delay: number,
+) {
+  const jobs = new Map<string, () => void>()
+  const pending = ref(new Set<string>())
+
+  function start(entry: T) {
+    const { key } = entry
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let cancelled = false
+    jobs.set(key, () => {
+      cancelled = true
+      clearTimeout(timer)
+      pending.value.delete(key)
+    })
+    pending.value.add(key)
+    async function attempt(index: number) {
+      const publish = await read(entry).catch(() => null)
+      if (cancelled) return
+      if (!publish && index < retries) {
+        timer = setTimeout(() => void attempt(index + 1), delay * (index + 1))
+        return
+      }
+      publish?.()
+      pending.value.delete(key)
+    }
+    void attempt(0)
+  }
+
+  watch(asked, (current) => {
+    if (typeof window === 'undefined') return
+    const keys = new Set(current.map(entry => entry.key))
+    for (const [key, cancel] of jobs) {
+      if (keys.has(key)) continue
+      cancel()
+      jobs.delete(key)
+    }
+    for (const entry of current) {
+      if (!jobs.has(entry.key)) start(entry)
+    }
+  }, { immediate: true })
+  onScopeDispose(() => jobs.forEach(cancel => cancel()))
+  return pending
+}
+
+// The inspector and the selected build can ask for the same matchup at once.
+// Share only the transport: each caller still owns its retries and cleanup.
+const inFlight = new Map<string, Promise<ChampionMatchups>>()
+
+export function readDraftMatchups(key: string, championId: number, position: string, eloBracket?: string) {
+  const pending = inFlight.get(key)
+  if (pending) return pending
+  const request = activeProvider().matchups(championId, { position, eloBracket }).finally(() => inFlight.delete(key))
+  inFlight.set(key, request)
+  return request
+}
+
 function boundsOf(row: ChampionMatchupEntry): [number, number] {
   if (row.winRateLowerBound > 0 || row.winRateUpperBound < 1) return [row.winRateLowerBound, row.winRateUpperBound]
   return wilson(Math.round(row.winRate * row.games), row.games)
@@ -32,32 +94,28 @@ export function useSubjectMatchups(
   position: Ref<string | null>,
   eloBracket: Ref<string | null> = ref(null),
   enemyIds: Ref<number[]> = ref([]),
+  enabled: Ref<boolean> = ref(true),
 ) {
   const answers = typeof useState === 'function'
-    ? useState<Record<string, ChampionMatchups | null>>('draft-subject-matchups', () => ({}))
-    : ref<Record<string, ChampionMatchups | null>>({})
+    ? useState<Record<string, ChampionMatchups>>('draft-subject-matchups', () => ({}))
+    : ref<Record<string, ChampionMatchups>>({})
 
-  const key = computed(() => (championId.value !== null && position.value
+  const key = computed(() => (enabled.value && championId.value !== null && position.value
     ? `${championId.value}-${position.value}-${eloBracket.value ?? ''}`
     : null))
 
-  function request(id: number, pos: string, requestKey: string, attempt = 0) {
-    if (typeof window === 'undefined') return
-    void activeProvider().matchups(id, { position: pos, eloBracket: eloBracket.value ?? undefined }).catch(() => null)
-      .then((answer) => {
-        if (answer?.matchups.length) answers.value = { ...answers.value, [requestKey]: answer }
-        else if (attempt < RETRIES) setTimeout(() => request(id, pos, requestKey, attempt + 1), RETRY_MS * (attempt + 1))
-      })
-  }
-
-  watch([championId, position, key], ([id, pos, requestKey]) => {
-    if (id === null || !pos || !requestKey || requestKey in answers.value) return
-    answers.value = { ...answers.value, [requestKey]: null }
-    request(id, pos, requestKey)
-  }, { immediate: true })
+  const asked = computed(() => key.value && championId.value !== null && position.value
+    ? [{ key: key.value, id: championId.value, position: position.value, eloBracket: eloBracket.value ?? undefined }]
+    : [])
+  const reading = useDraftReads(asked, async ({ id, key, position, eloBracket }) => {
+    if (answers.value[key]) return () => {}
+    const answer = await readDraftMatchups(key, id, position, eloBracket)
+    if (!answer?.matchups.length) return null
+    return () => { answers.value[key] = answer }
+  }, RETRIES, RETRY_MS)
 
   const active = computed(() => (key.value ? answers.value[key.value] ?? null : null))
-  const pending = computed(() => key.value !== null && active.value === null)
+  const pending = computed(() => !!key.value && !active.value && reading.value.has(key.value))
   const enemySet = computed(() => new Set(enemyIds.value))
 
   const reliableRows = computed(() => {

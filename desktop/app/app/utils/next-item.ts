@@ -1,6 +1,7 @@
 import type { StaticItemData } from '#shared/types/static-data'
 import type { BuildItemSet, CompositionBuildRequest, CompositionBuildResponse } from '~/types/build'
 import type { GamePlayer, GameState } from '~/types/game'
+import { hasPrice } from '~/utils/item-value'
 import type { ItemRouteStep } from '~/utils/build-path'
 
 /** `POST /champions/{id}/next-item` (#1749), as the app sends it. */
@@ -162,7 +163,10 @@ export function starterBought(held: number[], items: Record<number, StaticItemDa
 
 /** The starter's price: each item of the basket at its shop price, as many times as the basket lists it. */
 export function starterCost(itemIds: number[], items: Record<number, StaticItemData>): number {
-  return itemIds.reduce((sum, id) => sum + (items[id]?.totalGold ?? 0), 0)
+  return itemIds.reduce((sum, id) => {
+    const item = items[id]
+    return hasPrice(item) ? sum + item.totalGold : Number.NaN
+  }, 0)
 }
 
 /** A basket in one line: each item once, with how many when the basket lists it more than once — "Doran's Blade + Health Potion ×2". */
@@ -208,9 +212,10 @@ export function goldToComplete(
       return 0
     }
     const item = items[id]
-    if (!item) return 0
+    if (!hasPrice(item)) return Number.NaN
     const parts = item.from ?? []
-    const combine = item.totalGold - parts.reduce((sum, part) => sum + (items[part]?.totalGold ?? 0), 0)
+    if (!parts.every(part => hasPrice(items[part]))) return Number.NaN
+    const combine = item.totalGold - parts.reduce((sum, part) => sum + items[part]!.totalGold, 0)
     return Math.max(0, combine) + parts.reduce((sum, part) => sum + remaining(part), 0)
   }
   return remaining(itemId)

@@ -4,6 +4,7 @@ import type { QueueFilter } from '~/utils/player-form'
 import type { MatchAnswer } from '~/utils/blitz/player'
 import { readMatch, readPlayerAccount, readPlayerMatchIds, splitRiotId } from '~/utils/blitz/player'
 import { detailedStats } from '~/utils/player-stats'
+import { invalidateProfileReads } from '~/utils/sources/rank-history'
 import { readOpggProfile } from '~/utils/sources/opgg-profile'
 
 /** How many of the player's latest games, in the chosen queue, the detail reads. */
@@ -37,8 +38,8 @@ export function useProfileInsights(player: Ref<{ riotId: string, region: string 
     const parts = current ? splitRiotId(current.riotId) : null
     const mine = ++read
     stats.value = null
-    if (!current || !parts) {
-      opgg.value = null
+    if (!current || !parts?.gameName || !parts.tagLine) {
+      loading.value = false
       return
     }
     loading.value = true
@@ -46,10 +47,12 @@ export function useProfileInsights(player: Ref<{ riotId: string, region: string 
       const account = await readPlayerAccount(current.region, parts.gameName, parts.tagLine)
       if (!account || mine !== read) return
       const ids = (await readPlayerMatchIds(current.region, parts.gameName, parts.tagLine)).slice(0, SCAN)
+      if (mine !== read) return
       const wanted = QUEUES[queue.value]
       const answers: MatchAnswer[] = []
       for (let start = 0; start < ids.length && answers.length < SAMPLE; start += 5) {
         const batch = await Promise.all(ids.slice(start, start + 5).map(id => readMatch(id).catch(() => null)))
+        if (mine !== read) return
         for (const answer of batch) {
           if (answer?.info && (!wanted || wanted.includes(answer.info.queueId)) && answers.length < SAMPLE) answers.push(answer)
         }
@@ -64,14 +67,20 @@ export function useProfileInsights(player: Ref<{ riotId: string, region: string 
     }
   }
 
-  watch(() => (player.value ? `${player.value.riotId}|${player.value.region}|${queue.value}` : ''), () => void load(), { immediate: true })
-  watch(() => (player.value ? `${player.value.riotId}|${player.value.region}` : ''), async () => {
+  const identity = computed(() => (player.value ? `${player.value.riotId}|${player.value.region}` : ''))
+  watch([identity, queue], () => void load(), { immediate: true, flush: 'sync' })
+  watch(identity, async (_, _previous, onCleanup) => {
     opgg.value = null
     const current = player.value
     const parts = current ? splitRiotId(current.riotId) : null
-    if (!current || !parts) return
-    opgg.value = await readOpggProfile(current.region, parts.gameName, parts.tagLine).catch(() => null)
-  }, { immediate: true })
+    if (!current || !parts?.gameName || !parts.tagLine) return
+    // The curve and viewed history start later and share this fresh read.
+    invalidateProfileReads(current)
+    let stale = false
+    onCleanup(() => (stale = true))
+    const profile = await readOpggProfile(current.region, parts.gameName, parts.tagLine).catch(() => null)
+    if (!stale) opgg.value = profile
+  }, { immediate: true, flush: 'sync' })
 
   return { stats, opgg, loading }
 }

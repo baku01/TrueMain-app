@@ -17,7 +17,7 @@ import { game } from './fixtures'
 
 vi.mock('~/composables/useApi', () => ({ apiGet: vi.fn() }))
 vi.mock('~/utils/blitz/client', () => ({ blitzGet: vi.fn() }))
-vi.mock('~/utils/sources/opgg-profile', () => ({ readOpggProfile: vi.fn(async () => null), opggRegion: (region: string) => region.toUpperCase() }))
+vi.mock('~/utils/sources/opgg-profile', () => ({ forgetOpggProfile: vi.fn(), readOpggProfile: vi.fn(async () => null), opggRegion: (region: string) => region.toUpperCase() }))
 vi.mock('~/utils/sources/opgg', () => ({
   callOpgg: vi.fn(),
   asList: (value: unknown) => (Array.isArray(value) ? value : value && typeof value === 'object' ? [value] : []),

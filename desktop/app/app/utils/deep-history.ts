@@ -14,20 +14,10 @@ import { gameOf } from '~/utils/blitz/profile'
  * after the platform in Riot's match id (`KR_8421752997` is game 8421752997).
  */
 
-/** Where a game was read from, this session: the client, Blitz, or this machine's store of earlier ones. */
-export type GameSource = 'client' | 'blitz' | 'saved'
-
 /** A match id (`BR1_3012345678`) to the client's `gameId`; null when it carries none. */
 export function gameIdOfMatch(matchId: string): number | null {
   const id = Number(matchId.slice(matchId.lastIndexOf('_') + 1))
   return Number.isSafeInteger(id) && id > 0 ? id : null
-}
-
-export interface MergedHistory {
-  /** Newest first, one game per `gameId`, at most the limit. */
-  games: PlayerGame[]
-  /** Which source each kept game was taken from. */
-  sourceOf: Map<number, GameSource>
 }
 
 /**
@@ -36,17 +26,16 @@ export interface MergedHistory {
  * before the saved one, so the freshest read of a game is the one kept —
  * and only the newest `limit`.
  */
-export function mergeHistory(lists: readonly (readonly [GameSource, readonly PlayerGame[]])[], limit = Number.POSITIVE_INFINITY): MergedHistory {
-  const byId = new Map<number, { game: PlayerGame, source: GameSource }>()
-  for (const [source, games] of lists) {
+export function mergeHistory(lists: readonly (readonly PlayerGame[])[], limit = Number.POSITIVE_INFINITY): PlayerGame[] {
+  const byId = new Map<number, PlayerGame>()
+  for (const games of lists) {
     for (const game of games) {
-      if (!byId.has(game.gameId)) byId.set(game.gameId, { game, source })
+      if (!byId.has(game.gameId)) byId.set(game.gameId, game)
     }
   }
-  const kept = [...byId.values()]
-    .sort((a, b) => b.game.playedAt - a.game.playedAt || b.game.gameId - a.game.gameId)
+  return [...byId.values()]
+    .sort((a, b) => b.playedAt - a.playedAt || b.gameId - a.gameId)
     .slice(0, Math.max(0, limit))
-  return { games: kept.map(entry => entry.game), sourceOf: new Map(kept.map(entry => [entry.game.gameId, entry.source])) }
 }
 
 /**
@@ -80,13 +69,6 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, work: (
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane))
   return answers
-}
-
-/** How many of the games each source gave. */
-export function sourceCounts(sourceOf: ReadonlyMap<number, GameSource>): Record<GameSource, number> {
-  const counts: Record<GameSource, number> = { client: 0, blitz: 0, saved: 0 }
-  for (const source of sourceOf.values()) counts[source]++
-  return counts
 }
 
 /**

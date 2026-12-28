@@ -1,11 +1,12 @@
 import type { PlayerGame } from '~/types/record'
-import type { BlitzHistorySource, GameSource } from '~/utils/deep-history'
+import { shallowRef } from 'vue'
+import type { BlitzHistorySource } from '~/utils/deep-history'
 import type { MatchAnswer, RiotTimeline } from '~/utils/blitz/player'
-import { HISTORY_DEEP_CEILING } from '~/composables/usePlayerRecord'
+import { HISTORY_DEEP_CEILING, type usePlayerRecord } from '~/composables/usePlayerRecord'
 import { blitzGet } from '~/utils/blitz/client'
 import { readHistoryGames } from '~/utils/blitz/history'
 import { homeRegionOf, readPlayerAccount, readPlayerMatchIds, regionOfPlatform, splitRiotId } from '~/utils/blitz/player'
-import { idsToRead, mapLimit, mergeHistory, readHistoryGame, sourceCounts } from '~/utils/deep-history'
+import { idsToRead, mapLimit, mergeHistory, readHistoryGame } from '~/utils/deep-history'
 import { historyStore } from '~/utils/history-store'
 
 /** Matches read from Blitz at once, where the page reads them itself (`npm run dev`); the shell paces its own. */
@@ -20,17 +21,28 @@ const SAVE_EVERY = 24
 /** Steps in a row that read no game before Blitz is left for the session: its answers are failing (offline, down), not a few old games. */
 const MISSES_BEFORE_STOP = 2
 
-
 /**
  * The account's reading this session — how Blitz is read for it, its match
  * list, the ids that failed — kept across the page's visits like the games
  * themselves (`useState`), so coming back to the page goes on where it was.
  */
-let session: { riotId: string, source: Promise<BlitzHistorySource | null> | null, ids: string[] | null, failed: Set<string>, misses: number, sinceSave: number, puuid: string | null } | null = null
+interface HistorySession {
+  riotId: string
+  generation: number
+  loaded: boolean
+  done: boolean
+  source: BlitzHistorySource | null
+  ids: string[] | null
+  failed: Set<string>
+  misses: number
+  sinceSave: number
+  puuid: string | null
+}
+const session = shallowRef<HistorySession | null>(null)
 
 /**
- * The player's history as far back as it can be read, for a page that reads
- * the whole record (the nerd statistics). The client keeps only its latest
+ * Dashboard Insights reads the player's history beyond the games available
+ * in the profile's match list. The client keeps only its latest
  * twenty games or so — past them its pages answer the same games again — so
  * once its pages end the reading goes on with the player's games on Blitz,
  * which lists about their hundred latest (no Riot key: `utils/blitz/player`),
@@ -41,61 +53,51 @@ let session: { riotId: string, source: Promise<BlitzHistorySource | null> | null
  *
  * One game is one game whichever read it (`mergeHistory`): the client's read
  * first, then Blitz's, then the saved one; newest first, at most
- * `HISTORY_DEEP_CEILING`. `sources` says how many each gave. The dashboard's
+ * `HISTORY_DEEP_CEILING`. The dashboard's
  * own match history reads the record as before (`usePlayerRecord`); only a
  * page calling this reads further.
  */
-export function useDeepHistory() {
-  const own = usePlayerRecord()
+export function useDeepHistory(own: ReturnType<typeof usePlayerRecord>) {
   const { state } = useLcuState()
-  const owner = useState<string | null>('deep-history-owner', () => null)
   // Both lists are replaced whole, never edited in place: held raw (`markRaw`) where they are set, no proxy over hundreds of games.
   const saved = useState<PlayerGame[]>('deep-history-saved', () => [])
   const fetched = useState<PlayerGame[]>('deep-history-blitz', () => [])
-  const phase = useState<'idle' | 'client' | 'blitz' | 'done'>('deep-history-phase', () => 'idle')
-  /** Blitz could not be read this session (no region, no account, no answer): the history is the client's and the saved. */
-  const blitzMissing = useState<boolean>('deep-history-blitz-missing', () => false)
-  /** Match ids still to read from Blitz this session. */
-  const queued = useState<number>('deep-history-queued', () => 0)
-  const paused = useState<boolean>('deep-history-paused', () => false)
+  const games = computed(() => {
+    if (own.status.value !== 'ready') return []
+    if (!session.value || !active(session.value)) return own.games.value
+    return mergeHistory([own.games.value, fetched.value, saved.value], HISTORY_DEEP_CEILING)
+  })
 
-  const merged = computed(() => mergeHistory([['client', own.games.value], ['blitz', fetched.value], ['saved', saved.value]], HISTORY_DEEP_CEILING))
-  const games = computed(() => merged.value.games)
-  const sources = computed(() => sourceCounts(merged.value.sourceOf))
-  const sourceOf = (gameId: number): GameSource | null => merged.value.sourceOf.get(gameId) ?? null
-  const reading = computed(() => !paused.value && own.status.value === 'ready' && phase.value !== 'done')
-
-  let running = false
+  let running: number | null = null
   let disposed = false
   if (getCurrentScope()) onScopeDispose(() => (disposed = true))
 
-  /** A new account (or the first): its saved games, a fresh read of Blitz. */
-  async function adopt(riotId: string) {
-    owner.value = riotId
-    fetched.value = []
-    saved.value = []
-    phase.value = 'idle'
-    blitzMissing.value = false
-    queued.value = 0
-    session = { riotId, source: null, ids: null, failed: new Set(), misses: 0, sinceSave: 0, puuid: null }
-    const stored = await historyStore().load(riotId)
+  function active(current: HistorySession) {
+    return !disposed && current === session.value && current.generation === own.generation.value
+      && state.value.connected && state.value.riotId === current.riotId
+  }
+
+  async function adopt(current: HistorySession) {
+    const stored = await historyStore().load(current.riotId)
+    if (!active(current)) return
     let games = stored.games
     if (import.meta.dev && !games.length && !insideTauri()) games = await useDevScenarios().savedHistory()
-    if (state.value.riotId !== riotId || session?.riotId !== riotId) return
+    if (!active(current)) return
     saved.value = markRaw(games)
-    session.puuid = stored.puuid
+    current.puuid = stored.puuid
+    current.loaded = true
   }
 
   /** How the player's games are read on Blitz: their region (the record's platform, else the one their games are on) and their puuid. */
-  async function blitzSource(riotId: string): Promise<BlitzHistorySource | null> {
+  async function blitzSource(current: HistorySession): Promise<BlitzHistorySource | null> {
     if (!insideTauri()) return import.meta.dev ? useDevScenarios().blitzHistory() : null
-    const parts = splitRiotId(riotId)
+    const parts = splitRiotId(current.riotId)
     if (!parts) return null
     const platform = own.record.value?.platformId
     const region = (platform ? regionOfPlatform(platform) : null) ?? await homeRegionOf(parts.gameName, parts.tagLine)
-    if (!region) return null
-    const puuid = session?.puuid ?? (await readPlayerAccount(region, parts.gameName, parts.tagLine))?.puuid
-    if (!puuid) return null
+    if (!region || !active(current)) return null
+    const puuid = current.puuid ?? (await readPlayerAccount(region, parts.gameName, parts.tagLine))?.puuid
+    if (!puuid || !active(current)) return null
     return {
       puuid,
       matchIds: () => readPlayerMatchIds(region, parts.gameName, parts.tagLine),
@@ -107,30 +109,28 @@ export function useDeepHistory() {
     }
   }
 
-  async function persist(riotId: string) {
-    if (session?.riotId !== riotId) return
-    session.sinceSave = 0
-    await historyStore().save(riotId, games.value, session.puuid)
+  async function persist(current: HistorySession) {
+    if (!active(current)) return
+    current.sinceSave = 0
+    await historyStore().save(current.riotId, games.value, current.puuid)
   }
 
   /** One step on Blitz: false when there is nothing left to read there. */
-  async function blitzStep(riotId: string): Promise<boolean> {
-    const current = session!
-    current.source ??= blitzSource(riotId).catch(() => null)
-    const source = await current.source
-    if (source) current.puuid = source.puuid
-    if (source && !current.ids) current.ids = await source.matchIds().catch(() => null)
-    if (!source || !current.ids) {
-      blitzMissing.value = true
-      return false
+  async function blitzStep(current: HistorySession): Promise<boolean> {
+    const source = current.source ?? await blitzSource(current).catch(() => null)
+    if (!source || !active(current)) return false
+    current.source = source
+    current.puuid = source.puuid
+    if (!current.ids) {
+      const ids = await source.matchIds().catch(() => null)
+      if (!ids || !active(current)) return false
+      current.ids = ids
     }
     const todo = idsToRead(current.ids, games.value, HISTORY_DEEP_CEILING, current.failed)
-    queued.value = todo.length
     if (!todo.length) return false
-    phase.value = 'blitz'
     const step = todo.slice(0, STEP)
     const read = source.games ? await source.games(step) : await mapLimit(step, CONCURRENCY, id => readHistoryGame(source, id))
-    if (session?.riotId !== riotId || state.value.riotId !== riotId) return false
+    if (!active(current)) return false
     step.forEach((id, index) => {
       if (!read[index]) current.failed.add(id)
     })
@@ -139,52 +139,48 @@ export function useDeepHistory() {
     current.misses = landed.length ? 0 : current.misses + 1
     if (current.misses >= MISSES_BEFORE_STOP) {
       // Blitz stopped answering: what it gave stays, the rest waits for the next session.
-      if (!fetched.value.length) blitzMissing.value = true
-      queued.value = 0
       return false
     }
-    queued.value = Math.max(0, todo.length - step.length)
     current.sinceSave += landed.length
-    if (current.sinceSave >= SAVE_EVERY) void persist(riotId)
+    if (current.sinceSave >= SAVE_EVERY) void persist(current)
     return true
   }
 
-  /** Read on — the client's pages, then Blitz — until the history ends, the page pauses or leaves, or the account changes. */
+  /** Read on — the client's pages, then Blitz — until the history ends, the tab closes, or the account changes. */
   async function run() {
-    if (running) return
-    running = true
+    const riotId = state.value.riotId
+    const generation = own.generation.value
+    // A refreshed record can start while the previous generation is still waiting for Blitz.
+    if (!riotId || !state.value.connected || own.status.value !== 'ready' || own.loadingOlder.value || running === generation) return
+    if (session.value?.generation !== generation || session.value.riotId !== riotId) {
+      fetched.value = []
+      saved.value = []
+      session.value = { riotId, generation, loaded: false, done: false, source: null, ids: null, failed: new Set(), misses: 0, sinceSave: 0, puuid: null }
+    }
+    const current = session.value
+    running = generation
     try {
-      while (!paused.value && !disposed) {
-        const riotId = state.value.riotId
-        if (!riotId || !state.value.connected || own.status.value !== 'ready' || own.loadingOlder.value) return
-        if (owner.value !== riotId || session?.riotId !== riotId) await adopt(riotId)
-        if (state.value.riotId !== riotId || phase.value === 'done') return
+      if (!current.loaded) await adopt(current)
+      while (active(current) && !current.done && !own.loadingOlder.value) {
         if (own.canReadOlder(HISTORY_DEEP_CEILING)) {
-          phase.value = 'client'
           await own.loadOlder(HISTORY_DEEP_CEILING)
           continue
         }
-        if (!(await blitzStep(riotId))) {
-          if (session?.riotId === riotId && state.value.riotId === riotId) {
-            phase.value = 'done'
-            await persist(riotId)
+        if (!(await blitzStep(current))) {
+          if (active(current)) {
+            current.done = true
+            await persist(current)
           }
           return
         }
       }
     }
     finally {
-      running = false
+      if (running === generation) running = null
     }
   }
 
-  function toggle() {
-    paused.value = !paused.value
-    const riotId = state.value.riotId
-    if (paused.value && riotId && session?.riotId === riotId) void persist(riotId)
-  }
+  watch([own.generation, own.status, own.loadingOlder, () => state.value.riotId], () => void run(), { immediate: true })
 
-  watch([() => state.value.riotId, () => own.status.value, () => own.loadingOlder.value, paused], () => void run(), { immediate: true })
-
-  return { games, sources, sourceOf, reading, paused, phase, queued, blitzMissing, toggle }
+  return { games }
 }

@@ -22,28 +22,31 @@ export function useViewedPlayer(target: Ref<{ riotId: string, region: string | n
   const rankHistory = shallowRef<RankHistoryEntry[]>([])
   const status = ref<'idle' | 'pending' | 'ready' | 'error' | 'missing'>('idle')
   const loadingOlder = ref(false)
-  let ids: string[] = []
+  const ids = shallowRef<string[]>([])
   /** The next match id to read: a match without the player is skipped, so it runs ahead of the games held. */
   const next = ref(0)
   let read = 0
 
   async function load() {
+    const mine = ++read
     const current = target.value
+    region.value = null
+    loadingOlder.value = false
     const parts = current ? splitRiotId(current.riotId) : null
     account.value = null
     record.value = null
     games.value = []
     rankHistory.value = []
-    ids = []
+    ids.value = []
     next.value = 0
-    if (!current || !parts) {
+    if (!current || !parts?.gameName || !parts.tagLine) {
       status.value = current ? 'missing' : 'idle'
       return
     }
-    const mine = ++read
     status.value = 'pending'
     try {
       const home = current.region ?? await homeRegionOf(parts.gameName, parts.tagLine) ?? 'br'
+      if (mine !== read) return
       const found = await trackLoad(readPlayerAccount(home, parts.gameName, parts.tagLine))
       if (mine !== read) return
       if (!found) {
@@ -52,10 +55,12 @@ export function useViewedPlayer(target: Ref<{ riotId: string, region: string | n
       }
       region.value = home
       account.value = found
-      ids = await profileMatchIds(home, parts.gameName, parts.tagLine)
-      const first = await trackLoad(readProfileGames(ids, found.puuid, 0, PAGE))
-      next.value = PAGE
+      const matches = await profileMatchIds(home, parts.gameName, parts.tagLine)
       if (mine !== read) return
+      const first = await trackLoad(readProfileGames(matches, found.puuid, 0, PAGE))
+      if (mine !== read) return
+      ids.value = matches
+      next.value = PAGE
       games.value = first
       record.value = { platformId: platformOf(home), ranked: rankedOf(found), backgroundSkinId: null, games: first }
       status.value = 'ready'
@@ -71,23 +76,30 @@ export function useViewedPlayer(target: Ref<{ riotId: string, region: string | n
     }
   }
 
-  const hasOlder = computed(() => games.value.length > 0 && next.value < ids.length)
+  const hasOlder = computed(() => status.value === 'ready' && next.value < ids.value.length)
 
   async function loadOlder() {
     const found = account.value
     if (!found || loadingOlder.value || !hasOlder.value) return
+    const mine = read
+    const begin = next.value
     loadingOlder.value = true
     try {
-      const more = await readProfileGames(ids, found.puuid, next.value, PAGE)
-      next.value += PAGE
+      const more = await readProfileGames(ids.value, found.puuid, begin, PAGE)
+      if (mine !== read || next.value !== begin) return
+      next.value = begin + PAGE
       games.value = [...games.value, ...more]
     }
+    catch {
+      // Stop automatic read-ahead for this profile until the next refresh.
+      if (mine === read) ids.value = []
+    }
     finally {
-      loadingOlder.value = false
+      if (mine === read) loadingOlder.value = false
     }
   }
 
-  watch(() => (target.value ? `${target.value.riotId}|${target.value.region ?? ''}` : ''), () => void load(), { immediate: true })
+  watch(() => (target.value ? `${target.value.riotId}|${target.value.region ?? ''}` : ''), () => void load(), { immediate: true, flush: 'sync' })
 
   return { account, region, record, games, rankHistory, status, hasOlder, loadingOlder, loadOlder, refresh: load }
 }

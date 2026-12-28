@@ -17,9 +17,10 @@ const tone = computed(() => (props.plate.ahead === null ? 'text-white/50 ring-wh
   <div
     class="flex h-5 min-w-12 items-center justify-center gap-0.5 rounded-md bg-neutral-950/90 px-1.5 text-mini leading-none font-bold tabular-nums shadow-md ring-1"
     :class="tone"
-    :data-ahead="plate.ahead ?? 'even'"
+    :data-ahead="plate.gold === null ? 'pending' : plate.ahead ?? 'even'"
   >
-    <template v-if="plate.ahead">
+    <span v-if="plate.gold === null">…</span>
+    <template v-else-if="plate.ahead">
       <UIcon v-if="plate.ahead === 'left'" name="i-lucide-chevron-left" class="size-3 shrink-0" />
       <span>{{ plateGold(plate.gold) }}</span>
       <UIcon v-if="plate.ahead === 'right'" name="i-lucide-chevron-right" class="size-3 shrink-0" />

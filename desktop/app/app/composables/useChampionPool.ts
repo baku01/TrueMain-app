@@ -18,13 +18,17 @@ export function useChampionPool(player: Ref<ProfilePlayer | null>, filter: Ref<Q
   watch(() => (enabled.value && player.value ? `${player.value.riotId}|${player.value.region}|${filter.value}` : ''), async (key) => {
     const mine = ++read
     const current = player.value
-    if (!key || !current) return
+    pool.value = null
+    if (!key || !current) {
+      status.value = 'idle'
+      return
+    }
     status.value = 'pending'
     const answer = await readChampionPool(current, filter.value)
     if (mine !== read) return
     pool.value = answer ? { source: answer.source, roles: poolRoles(answer.rows) } : null
     status.value = 'ready'
-  }, { immediate: true })
+  }, { immediate: true, flush: 'sync' })
 
   return { pool, status }
 }

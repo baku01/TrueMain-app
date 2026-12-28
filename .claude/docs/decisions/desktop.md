@@ -2,6 +2,20 @@
 
 Part of the [decision log](../decisions.md). Format: **Decision** — why — `source`.
 
+**Retire the standalone Stats for nerds page and keep Dashboard Insights.** Players can review coaching, duration, streaks and play times in one place on their own profile. Keep chart tooltips and expandable details. (2026-12-28) — #26.
+
+**Overlay panels use their own foreground colours for dark surfaces.** Both win probabilities stay fully opaque for readability across main-window themes. Font weight marks the leading side. (2026-12-28) — #26.
+
+**Small tier-list win rates keep the one-sided bands from #1096.** Text needs at least 4.5∶1 contrast against the row, including on hover, so the numbers remain readable. (2026-12-28) — #26.
+
+**Narrow draft headers keep a localised damage key in bar order.** Mirror the enemy key with its bar so players can identify damage types at a glance. Exact shares remain available on hover. (2026-12-28) — #26.
+
+**Each profile refresh starts a new read generation, even for the same Riot ID.** LP history and profile insights share fresh provider reads within it. Late results and failures cannot overwrite the current profile or evict newer reads. (2026-12-28) — #26.
+
+**The loading roster sends a snapshot, versioned player rows and a final revision.** Readers recover gaps from the current snapshot so a missed row cannot leave the roster stale. Loading-only timelines live for one roster read. (2026-12-28) — #26.
+
+**Preserve the phone link identity on a read error.** If an existing file cannot be read, keep changes in memory for the session to avoid overwriting a valid identity. (2026-12-28) — #26.
+
 **The app is laid out like the reference client (DPM): a sidebar to every section the site has, and the gameflow
 phase still opens the draft.** #1671 made the phase *the* navigation; the product owner asked for the reference
 layout instead, so the player can reach the site's sections from the app. The phase rule survives as a push: entering

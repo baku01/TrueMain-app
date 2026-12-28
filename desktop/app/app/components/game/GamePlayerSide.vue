@@ -33,7 +33,7 @@ const props = withDefaults(defineProps<{
 }>(), { respawnIn: null, mirrored: false, line: null, reading: false, premade: null, mastery: null })
 
 const { champions, portraitOf, patch } = useChampionStatics()
-const { summoners, pending } = useStaticData()
+const { summoners, summonersPending: pending } = useStaticData()
 
 /** Data Dragon ids by alias, without case: the game writes `FiddleSticks` where Data Dragon has `Fiddlesticks`. */
 const byAlias = computed(() => new Map([...champions.value.values()].map(champion => [champion.alias.toLowerCase(), champion.id])))

@@ -7,7 +7,8 @@ import type { GameChange, GameState, GameUpdate } from '~/types/game'
  * this one equal: every change carries the new value, never a delta.
  */
 export function applyGameChanges(game: GameState, changes: GameChange[]): GameState {
-  const players = game.players.map(player => ({ ...player }))
+  // Copy on the first write, once per affected player. Global changes keep even the array.
+  let players = game.players
   let gold = game.gold
   let objectives = game.objectives
   let pace = game.pace
@@ -29,8 +30,11 @@ export function applyGameChanges(game: GameState, changes: GameChange[]): GameSt
       vitals = change.vitals
       continue
     }
-    const player = players[change.player]
-    if (!player) continue
+    const previous = players[change.player]
+    if (!previous) continue
+    if (players === game.players) players = players.slice()
+    const player = previous === game.players[change.player] ? { ...previous } : previous
+    players[change.player] = player
     switch (change.kind) {
       case 'items': player.items = change.items; break
       case 'levelUp': player.level = change.level; break

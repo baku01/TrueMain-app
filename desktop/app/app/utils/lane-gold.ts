@@ -30,8 +30,8 @@ export function scoreboardPairs(game: GameState): ScoreboardPair[] {
 }
 
 export interface LanePlate {
-  /** The gap's size, in gold. */
-  gold: number
+  /** The gap's size, in gold. Null until both inventories are priced. */
+  gold: number | null
   /** The scoreboard side ahead; null when even. */
   ahead: 'left' | 'right' | null
   /** The side ahead is ours (blue side's when spectating), for its colour. */
@@ -47,6 +47,7 @@ export function lanePlates(game: GameState, items: Record<number, StaticItemData
   return scoreboardPairs(game).map(({ left, right }) => {
     if (!left || !right) return null
     const gap = itemGold(left, items) - itemGold(right, items)
+    if (!Number.isFinite(gap)) return { gold: null, ahead: null, ours: false }
     const ahead = gap > 0 ? 'left' : gap < 0 ? 'right' : null
     const team = gap < 0 ? right.team : left.team
     return { gold: Math.abs(gap), ahead, ours: ahead !== null && team === ours }

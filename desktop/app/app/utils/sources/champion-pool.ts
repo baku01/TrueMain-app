@@ -49,13 +49,21 @@ interface BlitzAggregate {
 
 const reads = new Map<string, Promise<PoolRow[]>>()
 
-/** One read per player and source, kept for the session: every queue filter folds the same rows. */
+const poolKey = (source: string, player: ProfilePlayer) => `${source}:${platformOf(player.region)}:${player.riotId}`.toLowerCase()
+
+export function forgetChampionPool(player: ProfilePlayer) {
+  for (const source of Object.keys(CHAMPION_POOL_CARRIERS)) reads.delete(poolKey(source, player))
+}
+
+/** Every queue filter folds the same rows until the profile is refreshed. */
 function kept(source: string, player: ProfilePlayer, read: () => Promise<PoolRow[]>): Promise<PoolRow[]> {
-  const key = `${source}:${platformOf(player.region)}:${player.riotId}`.toLowerCase()
+  const key = poolKey(source, player)
   let answer = reads.get(key)
   if (!answer) {
     answer = read()
-    answer.catch(() => reads.delete(key))
+    answer.catch(() => {
+      if (reads.get(key) === answer) reads.delete(key)
+    })
     keepBounded(reads, key, answer, 20)
   }
   return answer

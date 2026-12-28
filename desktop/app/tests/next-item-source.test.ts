@@ -10,8 +10,17 @@ const ITEMS: Record<number, StaticItemData> = Object.fromEntries([
   item(3065, 2900, [], ['SpellBlock', 'Health']), item(3135, 3000, [], ['SpellDamage', 'MagicPenetration']),
 ].map(entry => [entry.id, entry]))
 
-vi.mock('~/utils/sources/champions', () => ({ championTraits: async () => new Map(), liveItems: async () => ITEMS }))
-vi.mock('~/utils/blitz/pro', () => ({ readProMatches: async () => [] }))
+vi.mock('~/utils/sources/champions', async (original) => ({
+  ...await original<typeof import('~/utils/sources/champions')>(),
+  championTraits: async () => new Map(),
+  liveItems: async () => ITEMS,
+}))
+vi.mock('~/utils/blitz/pro', async (original) => ({
+  ...await original<typeof import('~/utils/blitz/pro')>(),
+  readProMatches: async () => [],
+}))
+const board = vi.hoisted(() => ({ options: vi.fn() }))
+vi.mock('~/utils/sources/first-answering', () => ({ firstAnswering: () => board }))
 
 const measure = { games: 100, pickRate: 0.5, winRate: 0.5 }
 const provider = {
@@ -30,6 +39,30 @@ const states = (answer: Awaited<ReturnType<typeof ask>>) => answer.order.map(ste
 
 describe('the overlay\'s next item, read from a source', () => {
   beforeEach(() => { champion++ })
+
+  it('drops the cancelled calculation after a shared board resolves through apiPost', async () => {
+    const { apiPost } = await import('~/composables/useApi')
+    const controller = new AbortController()
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    board.options.mockImplementationOnce(async () => {
+      await gate
+      return provider.options(champion, 'MIDDLE')
+    })
+    const path = `/champions/${champion}/next-item`
+    const body = { position: 'MIDDLE', items: [], allies: [], enemies: [] }
+    const discarded = vi.fn(() => body.enemies)
+    const staleBody = { ...body, get enemies() { return discarded() } }
+    const stale = apiPost(path, staleBody, {}, { background: true, signal: controller.signal })
+    const current = apiPost(path, body, {}, { background: true })
+    expect(board.options).toHaveBeenCalledTimes(1)
+    controller.abort()
+    release()
+    await expect(stale).rejects.toMatchObject({ name: 'AbortError' })
+    // Only the board key used the discarded request's enemies.
+    expect(discarded).toHaveBeenCalledTimes(1)
+    await expect(current).resolves.toMatchObject({ patch: '16.22' })
+  })
 
   it('walks the build in order', async () => {
     expect(states(await ask([]))).toBe('3118:N 3020:U 4645:U 3089:U 3157:U')

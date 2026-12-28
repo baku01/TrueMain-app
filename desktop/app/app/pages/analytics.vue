@@ -17,7 +17,7 @@ import { LOLALYTICS_REGIONS } from '~/utils/sources/lolalytics'
 const { t } = useT()
 const route = useRoute()
 const router = useRouter()
-const { champions, nameOf, portraitOf } = useChampionStatics()
+const { champions, nameOf, portraitOf, patch } = useChampionStatics()
 const { items, summoners, runeTree, loadChampion, championStatic } = useStaticData()
 const { mainEntryOf } = useTierList()
 
@@ -77,10 +77,12 @@ function pick(id: number | null) {
     return
   }
   position.value = mainEntryOf(id)?.position ?? 'MIDDLE'
-  loadChampion(id)
 }
 
-if (championId.value !== null) loadChampion(championId.value)
+// A direct link can have its champion before Data Dragon has supplied the version and alias.
+watch([championId, patch, champions], ([id, version, roster]) => {
+  if (id && version && roster.has(id)) void loadChampion(id)
+}, { immediate: true })
 
 watch([championId, position, elo, region, opponentId], ([id, lane, bracket, area, opponent]) => {
   const nextQuery: Record<string, string | undefined> = {
@@ -97,8 +99,11 @@ watch([championId, position, elo, region, opponentId], ([id, lane, bracket, area
 let latest = 0
 const attempt = ref(0)
 watch([championId, position, elo, region, opponentId, attempt], async ([id, lane, bracket, area, opponent]) => {
-  if (id === null || !lane) return
   const read = ++latest
+  if (id === null || !lane) {
+    reading.value = false
+    return
+  }
   reading.value = true
   failed.value = false
   try {
@@ -180,9 +185,12 @@ const trendEmpty = computed(() => !analytics.value || Object.values(analytics.va
               <UIcon v-if="reading" name="i-lucide-loader-circle" class="size-4 animate-spin text-primary" />
             </h2>
             <p v-if="analytics?.patch && loadedChampionId === championId" class="text-xs text-muted">Patch {{ analytics.patch }}</p>
-            <div v-if="championStatic(championId)" class="mt-1.5 flex gap-1">
+            <div class="mt-1.5 flex gap-1">
               <span v-for="key in ABILITIES" :key="key" class="relative size-7">
-                <GameTooltipChampionSpellIcon :spell="championStatic(championId)?.championSpells[key] ?? null" :width="28" :height="28" class="size-7 rounded" /><ItemRankBadge :value="key" />
+                <template v-if="championStatic(championId)?.championSpells[key]?.iconUrl">
+                  <GameTooltipChampionSpellIcon :spell="championStatic(championId)?.championSpells[key] ?? null" :width="28" :height="28" class="size-7 rounded" /><ItemRankBadge :value="key" />
+                </template>
+                <span v-else class="grid size-7 place-items-center rounded bg-elevated text-xs font-semibold">{{ key }}</span>
               </span>
             </div>
           </div>

@@ -41,6 +41,7 @@ export function useStarter(game: Ref<GameState>) {
     const mine = ++generation
     try {
       const composition = await apiPost<CompositionBuildResponse>(`/champions/${current.championId}/composition-build`, current.body, {}, { background: true })
+      if (mine !== generation) return
       const drafted = starterApart(compositionStarter(composition))
       // The lane's build where the draft's names no starter — or, for a support, no reward.
       const lane = !drafted.starter || (!drafted.reward && current.body.position === 'UTILITY') ? await laneCore(current.championId, current.body.position).catch(() => null) : null
@@ -56,15 +57,15 @@ export function useStarter(game: Ref<GameState>) {
   // Keyed on the draft, not the game state: items and gold move every reading.
   watch(
     () => (bought.value || !request.value ? '' : JSON.stringify(request.value)),
-    (key, previous) => {
+    (key, previous, onCleanup) => {
       if (key === previous) return
+      onCleanup(() => { generation++ })
       // A starter read for another game, or another draft, must not stand in
       // while this one's is asked.
       answer.value = null
-      ++generation
       if (key) ask(request.value!)
     },
-    { immediate: true },
+    { immediate: true, flush: 'sync' },
   )
 
   const starter = computed(() => (bought.value ? null : answer.value?.starter ?? null))

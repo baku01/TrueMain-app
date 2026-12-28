@@ -7,7 +7,9 @@ import { platformOf, splitRiotId } from '~/utils/blitz/player'
 import { keepBounded } from '~/utils/bounded'
 import { leadSource } from '~/utils/data-source'
 import { leagueSnapshots } from '~/utils/league-history'
-import { readOpggProfile } from '~/utils/sources/opgg-profile'
+import { forgetOpggProfile, readOpggProfile } from '~/utils/sources/opgg-profile'
+import { forgetChampionPool } from '~/utils/sources/champion-pool'
+import { forgetPlayedWith } from '~/utils/sources/played-with'
 
 /**
  * A player's LP over time in one ranked queue — the ranked card's curve and
@@ -46,15 +48,30 @@ type AccountLeagues = { league_lol?: Record<string, BlitzLeagueRow[] | null> | n
 
 const accounts = new Map<string, Promise<AccountLeagues>>()
 
-/** Blitz's account read, kept for the session: both queues come in the one answer. */
+const accountKey = (region: string, gameName: string, tagLine: string) =>
+  `${platformOf(region)}/${gameName}/${tagLine}`.toLowerCase()
+
+/** Refresh the profile's cached reads together before the new readers start. */
+export function invalidateProfileReads(player: ProfilePlayer) {
+  const parts = splitRiotId(player.riotId)
+  if (!parts) return
+  accounts.delete(accountKey(player.region, parts.gameName, parts.tagLine))
+  forgetOpggProfile(player.region, parts.gameName, parts.tagLine)
+  forgetChampionPool(player)
+  forgetPlayedWith(player)
+}
+
+/** Both queues come in the one answer, kept until the profile is refreshed. */
 function blitzLeagues(player: ProfilePlayer): Promise<AccountLeagues> {
   const parts = splitRiotId(player.riotId)
   if (!parts) return Promise.resolve({})
-  const key = `${platformOf(player.region)}/${parts.gameName}/${parts.tagLine}`.toLowerCase()
+  const key = accountKey(player.region, parts.gameName, parts.tagLine)
   let answer = accounts.get(key)
   if (!answer) {
     answer = blitzGet<AccountLeagues>('lol', `riot_account_v2/lol/${platformOf(player.region)}/${encodeURIComponent(parts.gameName)}/${encodeURIComponent(parts.tagLine)}`)
-    answer.catch(() => accounts.delete(key))
+    answer.catch(() => {
+      if (accounts.get(key) === answer) accounts.delete(key)
+    })
     keepBounded(accounts, key, answer, 30)
   }
   return answer
