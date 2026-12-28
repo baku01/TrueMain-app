@@ -1,4 +1,8 @@
-import type { AbilityKey, BuildEffects, CooldownRefund, ControlKind, CritMode, DamageEvent, DamageHit, DamageType, EffectContext, Ranks } from '../types'
+import type {
+  AbilityKey, BuildEffects, CombatStats, Conditions, CooldownRefund, ControlKind, CritMode, DamageAttacker, DamageEvent, DamageHit, DamageType,
+  EffectContext, Impact, ImpactChange, ImpactEffect, ImpactOutcome, Ranks,
+} from '../types'
+import type { Amendment } from '../blow'
 import type { FormulaInput } from '../formula'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
@@ -13,10 +17,20 @@ export interface Cast extends EffectContext, FormulaInput {
   crit: CritMode
   isolated: boolean
   equipped: boolean
+  /** The attacker's items and runes, for a kit that must refuse some of them. Read only. */
+  build: Readonly<Pick<DamageAttacker, 'items' | 'runes'>>
+  /** What this step alone declares, for a state that one cast spends. `conditions` also holds the scenario's. */
+  stated?: Readonly<Conditions>
+  /** Shield of the target at the start. */
+  shield: number
+  /** Target stats without items and runes. */
+  targetBase: Readonly<CombatStats>
   speed: Pick<BuildEffects, 'itemAttackSpeed' | 'moveSpeedFlat' | 'moveSpeedPercent'>
   note: (code: string) => void
   /** Only in a rotation, where cooldowns and attack speed decide what comes next. */
   refund?: (refund: Refund) => void
+  /** Change a hit still in flight, once the hits of this cast are on their way. */
+  amend: (change: Amendment) => void
   /** End of a slow or disable cast now, after the target's tenacity. */
   controlEnd: (kind: ControlKind, seconds: number) => number
   spell: (script: string, calculation: string, rank?: number, stacks?: number) => number
@@ -24,9 +38,14 @@ export interface Cast extends EffectContext, FormulaInput {
 }
 
 export type Rule = (cast: Cast) => DamageHit[]
+/** Only a kit changes its own hits in flight. The amounts it adds keep their uncertainty. */
+export type KitEffect = ImpactEffect & { amend?: Amendment[] }
 export type Kit = Partial<Record<AbilityKey | 'P' | 'AA', Rule>> & {
   /** Also sees item, rune and delayed impacts, in chronological order. */
   checkImpact?: (event: Readonly<DamageEvent>, counters: Readonly<Record<string, number>>, cursed: boolean) => void
+  /** Same contract as items, ahead of them. Never called for a stored share. */
+  onImpact?: (impact: Impact) => ImpactChange | undefined
+  afterImpact?: (outcome: ImpactOutcome) => KitEffect | undefined
 }
 
 export const hit = (type: DamageType, amount: number, source?: string): DamageHit => ({ type, amount, source })

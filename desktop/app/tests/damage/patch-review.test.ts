@@ -5,6 +5,7 @@ import { noRepeat } from '~/utils/damage/champions/activation'
 import { championPrints } from '~/utils/damage/fingerprint'
 import { initialOptions } from '~/utils/damage/initial'
 import { pins } from '~/utils/damage/pins'
+import { reviewChampion } from '~/utils/damage/review'
 import reviewed from '~/utils/damage/reviewed.json'
 import { calc, named, setup, stat } from './motor-fixtures'
 import { aliases, cutPrints, file, httpError, play, rowIn, serve, spellIn } from './patch-fixtures'
@@ -193,6 +194,17 @@ describe('fingerprints', () => {
       if (/^[QWER]$/.test(use)) expect(noRepeat[id + use], id + use).toBeDefined()
       else expect(initialOptions(id).find(({ key }) => key === use)?.seconds, id + use).toBe(seconds)
     }
+  })
+
+  it('watch the channel of a spell, which is not one of its named values', () => {
+    const seconds = (value: number) => Array<number>(7).fill(value)
+    const sion = (q: number) => reviewChampion(14, {
+      q: { mScriptName: 'SionQ', mSpell: { mChannelDuration: seconds(q) } },
+      w: { mScriptName: 'SionW', mSpell: { DataValues: [{ name: 'ShieldDuration', values: seconds(6) }] } },
+      r: { mScriptName: 'SionR', mSpell: { mChannelDuration: seconds(8) } },
+    }, {}).stale
+    expect(sion(2)).toEqual(new Set())
+    expect(sion(2.5)).toEqual(new Set(['Q']))
   })
 
   // Fails until the file written by the "Damage patch" workflow is committed.

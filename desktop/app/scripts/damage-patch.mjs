@@ -78,6 +78,7 @@ function rowOf(bin, script, name) {
     const rows = [...entry.mSpell.DataValues ?? [], ...entry.mSpell.mDataValues ?? []]
     const row = rows.find(row => (row.name ?? row.mName).toLowerCase() === name.toLowerCase())
     if (row) return row.values ?? row.mValues
+    if (Array.isArray(entry.mSpell[name])) return entry.mSpell[name]
   }
 }
 

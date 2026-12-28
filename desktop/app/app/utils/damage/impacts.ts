@@ -1,4 +1,5 @@
-import type { Blow, Launch, Place } from './blow'
+import type { Amendment, Blow, Launch, Place } from './blow'
+import type { KitEffect } from './champions/rule'
 import type { Prepared } from './prepare'
 import type {
   CombatStats, Conditions, ControlRequest, DamageEvent, DamageHit, DamageSplit, Impact, ImpactChange, ImpactEffect, ImpactOutcome,
@@ -12,6 +13,7 @@ import { mitigation } from './stats'
 
 interface Pending { at: number, run: () => void }
 interface Application { at: number, cast: number }
+interface Charge { entry: Pending, blow: Blow, raw: number, factor: number, added: number }
 
 function portion(value: number) {
   if (numeric(value, 'effect') < 0 || value > 1) refuse('effect')
@@ -25,12 +27,13 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
   const { target } = input
   const equipped = items.length + runes.length > 0
   const guarded = (target.items?.length ?? 0) + (target.runes?.length ?? 0) > 0
-  const watched = [own, enemy].some(({ effects }) => effects.onImpact || effects.afterImpact)
+  const watched = [kit, own.effects, enemy.effects].some(side => side.onImpact || side.afterImpact)
   const health = pool(input.health, input.shield)
   const events: DamageEvent[] = []
   const byType: DamageSplit = { physical: 0, magic: 0, true: 0 }
   const pending: Pending[] = []
   const burns = new Map<string, Application[]>()
+  const charges = new Map<string, Charge>()
   let launched = 0
   let casts = 0
   // From the first average critical strike the balance is a mean, not a state.
@@ -55,7 +58,9 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
   function schedule(at: number, run: () => void) {
     let i = pending.length
     while (i && compareTime(pending[i - 1]!.at, at) <= 0) i--
-    pending.splice(i, 0, { at, run })
+    const entry = { at, run }
+    pending.splice(i, 0, entry)
+    return entry
   }
 
   function flush(until: number) {
@@ -100,7 +105,8 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
       const at = from.place(wait)
       const renew = hit.renew && applied(hit.renew.group, from.place(numeric(hit.renew.delay ?? 0, 'timing')), cast)
       // Also a hit whose whole cast lands late. No action is ever released at the cutoff.
-      if (!before(at, cutoff)) continue
+      // A later cast can still bring a charge forward.
+      if (!before(at, cutoff) && !hit.charge) continue
       const { armorReduction = 0 } = from
       if (armorReduction && type === 'physical' && wait && !before(at, counters.shredUntil!)) refuse('timing')
       const event: DamageEvent = {
@@ -119,8 +125,37 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
         tag: hit.tag, wakes: wakes(hit),
       }
       if (from.now) land(blow)
+      else if (hit.charge) hold(hit.charge, blow)
       else schedule(at, () => land(blow))
     }
+  }
+
+  /** One charge of each name at a time. It keeps the stats of its own cast. */
+  function hold(charge: string, blow: Blow) {
+    if (charges.has(charge)) refuse('timing')
+    const { event } = blow
+    const entry = schedule(event.time, () => {
+      charges.delete(charge)
+      if (before(event.time, cutoff)) land(blow)
+    })
+    charges.set(charge, { entry, blow, raw: event.raw, factor: 1, added: 0 })
+  }
+
+  /** Behind the hits of the cast that asks for it, when it now lands at this same instant. */
+  function amend({ charge, factor, add = 0, delay }: Amendment, place: Place, random = false) {
+    const held = charges.get(charge) ?? refuse('timing')
+    const { entry, blow } = held
+    const { event } = blow
+    held.factor = factor ?? held.factor
+    held.added += numeric(add, 'effect')
+    event.raw = numeric(held.raw * held.factor + held.added, 'effect')
+    if (event.raw < 0) refuse('effect')
+    // A share of a mean is a mean.
+    blow.random ||= random && add !== 0
+    if (delay == null) return
+    event.time = place(delay)
+    pending.splice(pending.indexOf(entry), 1)
+    held.entry = schedule(event.time, entry.run)
   }
 
   function mitigated({ event, reduction }: Blow, attacker: CombatStats, changes: readonly (ImpactChange | undefined)[]) {
@@ -130,9 +165,9 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     let champion = reduction
     // A cast can apply a resistance debuff between launch and impact.
     if (!physical && before(event.time, counters.mrUntil ?? 0)) champion = numeric(counters.mrReduction)
-    const own = changes[0]?.[physical ? 'armorReductionPercent' : 'magicReductionPercent']
+    const built = changes[1]?.[physical ? 'armorReductionPercent' : 'magicReductionPercent']
     // Without its own field, this item's reduction still hides in the factor of the cast.
-    if (champion && own == null && items.some(item => item.id === (physical ? 3071 : 8010))) refuse('effect')
+    if (champion && built == null && items.some(item => item.id === (physical ? 3071 : 8010))) refuse('effect')
     let flat = 0
     let left = 1 - portion(champion)
     for (const change of changes) {
@@ -161,19 +196,21 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     const obstacle = () => blurred ? 'randomHealth' : health.balance === 0 ? 'dead' : undefined
     const impact = sealed(facts, state(), obstacle()) as unknown as Impact
 
-    const changes = origin === 'stored' ? [] : [own.effects.onImpact?.(impact), enemy.effects.onImpact?.(impact)]
+    // The kit, then the build, then the target. None sees the answer of another.
+    const changes = origin === 'stored' ? [] : [kit, own.effects, enemy.effects].map(side => side.onImpact?.(impact))
     for (const change of changes) if (change?.reason) refuse(change.reason)
-    const [mine, theirs] = changes
+    const [champion, mine, theirs] = changes
     // No cast-wide factor reaches a hit born later. Silence would be a wrong number.
     if (origin === 'impact' && ((equipped && mine?.multiplier == null) || (guarded && theirs?.multiplier == null))) refuse('effect')
+    if (champion?.flat || champion?.store || champion?.before || champion?.penetration || champion?.shieldKept != null) refuse('effect')
     if (mine?.flat || mine?.store || theirs?.amplify || theirs?.penetration || theirs?.before?.length) refuse('effect')
     if (mine?.before?.length) {
       if (mine.before.some(hit => hit.delay || hit.renew)) refuse('timing')
       launch(mine.before, { key, step, time, attacker, conditions, place, origin: 'impact', now: true, random: false })
     }
     if (time !== castTime && latest && penetrations.some(name => latest![name] !== attacker[name])) note('castPenetration')
-    const bonus = 1 + blow.amplify + numeric(mine?.amplify ?? 0)
-    const factor = numeric(mine?.multiplier ?? 1) * numeric(theirs?.multiplier ?? 1)
+    const bonus = 1 + blow.amplify + numeric(champion?.amplify ?? 0) + numeric(mine?.amplify ?? 0)
+    const factor = changes.reduce((product, change) => product * numeric(change?.multiplier ?? 1), 1)
     const hurt = numeric(raw * mitigated(blow, pierced(attacker, mine?.penetration), changes) * blow.scale * bonus * factor)
     const flat = numeric(theirs?.flat ?? 0, 'effect')
     if (hurt < 0 || flat < 0) refuse('effect')
@@ -213,19 +250,25 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     if (now.read && now.sources.size > 1) note('sameInstant')
     wake(counters, time, event.damage, blow.wakes)
     if (event.control) startControl(counters, event.control)
-    if (!own.effects.afterImpact && !enemy.effects.afterImpact) return
+    if (!kit.afterImpact && !own.effects.afterImpact && !enemy.effects.afterImpact) return
 
     const { absorbed, healthLost, healthAfter } = event
-    const result = { ...held, absorbed, healthLost, healthAfter, shieldAfter: health.shield }
+    const result = { ...held, healthLost, healthAfter, shieldAfter: health.shield }
+    const known = { ...facts, damage, dealt: event.damage }
+    // The balance of the shield stops at the first average hit, so an empty one was empty before it.
     const outcome = sealed(
-      { ...facts, damage, dealt: event.damage }, result, blurred ? 'randomHealth' : barred,
+      held.shieldBefore ? known : { ...known, absorbed: 0 },
+      held.shieldBefore ? { ...result, absorbed } : result, blurred ? 'randomHealth' : barred,
     ) as unknown as ImpactOutcome
+    const trait: KitEffect | undefined = origin === 'stored' ? undefined : kit.afterImpact?.(outcome)
     const gain = own.effects.afterImpact?.(outcome)
     const reply = enemy.effects.afterImpact?.(outcome)
-    const effects = [gain, reply]
+    const effects = [trait, gain, reply]
     for (const effect of effects) if (effect?.reason) refuse(effect.reason)
     if (reply?.hits?.length) refuse('effect')
-    if (gain?.hits?.length) launch(gain.hits, { key, step, time, attacker, conditions, place, origin: 'impact', random })
+    for (const effect of [trait, gain])
+      if (effect?.hits?.length) launch(effect.hits, { key, step, time, attacker, conditions, place, origin: 'impact', random })
+    for (const change of trait?.amend ?? []) amend(change, place, random)
     for (const effect of effects) control(effect?.controls, conditions, place)
     settle(effects, event, origin)
     if (now.read && now.sources.size > 1) note('sameInstant')
@@ -249,7 +292,7 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
   }
 
   return {
-    events, byType, flush, launch, control,
+    events, byType, flush, launch, amend, control,
     get balance() { return health.balance },
     get blurred() { return blurred },
   }

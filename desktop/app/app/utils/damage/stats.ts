@@ -1,12 +1,10 @@
 import type { BuildContext, BuildEffects, ChampionNumbers, CombatStats, CritMode, DamageData, DamageTarget, DamageType } from './types'
-import { championStat } from './champion-stats'
+import { championStat, decimal, growth, hasStat } from './champion-stats'
 import { numeric, positive, refuse } from './errors'
+import { hasSpell, valueAt } from './formula'
 import { checkBuild } from './review'
 
-export function growth(level: number): number {
-  if (!Number.isInteger(level) || level < 1 || level > 18) refuse('level')
-  return (level - 1) * (0.7025 + 0.0175 * (level - 1))
-}
+export { growth }
 
 function blank(): CombatStats {
   return {
@@ -27,16 +25,34 @@ function defenses(numbers: ChampionNumbers, level: number) {
   }
 }
 
+/**
+ * Jhin's record has a ratio of zero and no growth, because levels are all that raise his attack
+ * speed. Both numbers are in his passive, `JhinPassive` of the 16.24 champion file.
+ * https://wiki.leagueoflegends.com/en-us/Template:Data_Jhin/Whisper
+ */
+function whisper(numbers: ChampionNumbers, speed: number, progress: number) {
+  const read = (name: string) => positive(decimal(valueAt(numbers, 'JhinPassive', name, 1)), 'stats')
+  if (read('BaseAttackSpeed') !== speed) refuse('stats')
+  return speed * (1 + read('PercentAttackSpeedPerLevel') * progress)
+}
+
+function speedAt(numbers: ChampionNumbers, progress: number) {
+  const speed = positive(championStat(numbers, 'attackspeed'), 'stats')
+  // Attack speed uses its own ratio, which need not equal base attack speed.
+  const ratio = championStat(numbers, 'attackspeedratio')
+  if (ratio === 0 && !hasStat(numbers, 'attackspeedperlevel') && hasSpell(numbers, 'JhinPassive')) {
+    return whisper(numbers, speed, progress)
+  }
+  return speed + positive(ratio, 'stats') * championStat(numbers, 'attackspeedperlevel') * progress / 100
+}
+
 export function baseStats(numbers: ChampionNumbers, level: number): CombatStats {
   const progress = growth(level)
-  // Attack speed uses its own ratio, which need not equal base attack speed.
-  const ratio = positive(championStat(numbers, 'attackspeedratio'), 'stats')
-  const speed = positive(championStat(numbers, 'attackspeed'), 'stats')
   // Champions have no critical strike chance of their own, nor a field for it.
   return {
     ...defenses(numbers, level),
     attackDamage: championStat(numbers, 'attackdamage') + progress * championStat(numbers, 'attackdamageperlevel'),
-    attackSpeed: speed + ratio * championStat(numbers, 'attackspeedperlevel') * progress / 100,
+    attackSpeed: speedAt(numbers, progress),
     critDamage: positive(championStat(numbers, 'critdamage'), 'stats'),
   }
 }
@@ -57,6 +73,9 @@ export function targetBase(target: DamageTarget, data: DamageData): CombatStats 
   }
 }
 
+/** Critical chance over 100% still counts for these: swordCrit turns it into attack damage. */
+export const swords: Readonly<Record<number, 'Yasuo' | 'Yone'>> = { 157: 'Yasuo', 777: 'Yone' }
+
 export function equipped(context: BuildContext, data: DamageData) {
   const { base, build } = context
   if (build.items.length > 6 || build.spells.length > 2) refuse('build')
@@ -69,7 +88,7 @@ export function equipped(context: BuildContext, data: DamageData) {
     stats[key] = numeric(base[key] + numeric(effects.bonus?.[key] ?? 0, 'stats'), 'stats')
   }
   if (stats.health <= 0 || stats.attackDamage < 0 || stats.attackSpeed < 0 || stats.critChance < 0) refuse('stats')
-  stats.critChance = Math.min(1, stats.critChance)
+  if (context.side === 'target' || !swords[context.championId ?? 0]) stats.critChance = Math.min(1, stats.critChance)
   return { stats, effects }
 }
 

@@ -55,6 +55,14 @@ season. Then update `patch` in `wiki.ts`, and the cut files and expected numbers
 The `check` job compares the committed file with the patch it names. It therefore fails between accepting a
 later patch and ticking `rules`, so do both in one review.
 
+## Adding a champion
+
+The script only walks the champions already in `reviewed.json`. Whoever adds a kit also adds the champion there, with
+an empty entry: `"<id>": {}` under `champions`. The first push fails `check`, and its artifact `damage-reviewed` holds
+the filled file. Check the new values in its `report.md`, then commit that `reviewed.json`.
+
+Without the empty entry the patch check passes, and only the test `cover every calculated champion` warns you.
+
 ## First run
 
 `reviewed.json` starts empty, and an empty file refuses every champion. The first push fails `check` and one test, and

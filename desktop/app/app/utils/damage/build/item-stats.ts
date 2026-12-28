@@ -68,8 +68,9 @@ function flurry(cast: EffectContext) {
   counters.flurryUntil = after(time, 6) // ASDuration
 }
 
-// Their Q is on-attack as a basic attack is (wiki, Attack effects).
-const onAttackQ = [21, 81, 157, 777]
+// Buttons on-attack as a basic attack is: these Qs (wiki, Attack effects) and
+// Frenzied Maul (wiki, its own page).
+const onAttack: Partial<Record<ActionKey, number[]>> = { Q: [21, 81, 157, 777], W: [106] }
 // Buttons that are themselves an empowered attack, which Guinsoo's_Rageblade#Notes counts as attacks.
 // No source says whether Yun Tal or Navori count them.
 const empowered: Record<number, ActionKey> = {
@@ -80,7 +81,7 @@ const uncounted: Record<number, ActionKey> = { 4: 'W', 58: 'W' }
 
 export function swings(owner: BuildContext, cast: Pick<EffectContext, 'key'>) {
   const id = owner.championId ?? 0
-  return cast.key === 'AA' || empowered[id] === cast.key || (cast.key === 'Q' && onAttackQ.includes(id))
+  return cast.key === 'AA' || empowered[id] === cast.key || !!onAttack[cast.key]?.includes(id)
 }
 
 export function uncountedSwing(owner: BuildContext, cast: Pick<EffectContext, 'key'>) {

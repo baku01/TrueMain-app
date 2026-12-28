@@ -94,6 +94,7 @@ export interface ImpactOutcome extends Impact {
   damage: number
   /** What lands now: damage minus the stored share. */
   dealt: number
+  /** Never refused once the shield is known to be gone. */
   readonly absorbed: number
   readonly healthLost: number
   readonly healthAfter: number

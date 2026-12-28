@@ -1,5 +1,5 @@
-import type { Cast, Kit } from './rule'
-import { after, before } from '../clock'
+import type { Cast, Kit, Rule } from './rule'
+import { after, before, elapsed } from '../clock'
 import { refuse } from '../errors'
 import { headshotWindow } from '../initial'
 import { isolated, noCrit, physical, premise } from './impacts'
@@ -41,19 +41,53 @@ export const varus: Kit = {
   R: isolated(magic('VarusR')),
 }
 
-// CDragon 16.24, champion 18. The bomb needs an event reschedule on each added stack.
+// CDragon 16.24, champion 18. The charge explodes with the stats of its own cast.
+// Units per second, from the page of Buster Shot. The file only has the distance.
+const knockbackSpeed = 1500
+
+/** An attack or ability that hits adds a stack to a charge already on the target. */
+function primed(rule: Rule): Rule {
+  return (c) => {
+    const hits = rule(c)
+    const { counters, ranks, time } = c
+    const until = counters.bombUntil ?? 0
+    if (!before(time, until)) return hits
+    const max = c.value('TristanaE', 'ActiveMaxStacks', ranks.E)
+    if (counters.bomb! >= max) return hits
+    const stacks = ++counters.bomb!
+    const factor = 1 + stacks * c.value('TristanaE', 'ActivePerStackAmp', ranks.E)
+    if (stacks < max) c.amend({ charge: 'bomb', factor })
+    else {
+      // Buster Shot holds the explosion back until its knockback ends, or the charge does.
+      const pushed = c.key === 'R' && !c.conditions.ccImmune
+      const wait = pushed ? c.value('TristanaR', 'KnockbackDistance') / knockbackSpeed : 0
+      const delay = Math.min(wait, elapsed(until, time))
+      if (delay) premise(c, 'E explodes when the knockback of R ends', 'E explode quando o empurrão do R termina')
+      c.amend({ charge: 'bomb', factor, delay })
+      counters.bombUntil = after(time, delay)
+    }
+    return hits
+  }
+}
+
 export const tristana: Kit = {
-  AA: attack,
+  AA: primed(attack),
   Q: (c) => {
     if (c.refund) c.counters.rapidUntil = after(c.time, c.value('TristanaQ', 'BuffDuration'))
     return []
   },
-  W: magic('TristanaW', 'LandingDamage'),
-  E: isolated((c) => {
-    premise(c, 'E expires without additional stacks', 'E expira sem cargas adicionais')
-    return [{ ...hit('physical', c.spell('TristanaE', 'ActiveDamage')), delay: c.value('TristanaE', 'ActiveDuration') }]
-  }),
-  R: magic('TristanaR', 'DamageCalc'),
+  W: primed(magic('TristanaW', 'LandingDamage')),
+  E: (c) => {
+    if (before(c.time, c.counters.bombUntil ?? 0)) refuse('timing')
+    if (c.isolated) premise(c, 'E expires without additional stacks', 'E expira sem cargas adicionais')
+    else premise(c, 'Each attack or ability strengthens E, which explodes on its fourth stack or when it expires',
+      'Cada ataque ou habilidade fortalece o E, que explode na quarta carga ou ao expirar')
+    const duration = c.value('TristanaE', 'ActiveDuration')
+    c.counters.bomb = 0
+    c.counters.bombUntil = after(c.time, duration)
+    return [{ ...hit('physical', c.spell('TristanaE', 'ActiveDamage')), delay: duration, charge: 'bomb' }]
+  },
+  R: primed(magic('TristanaR', 'DamageCalc')),
 }
 
 // CDragon 16.24, champion 222. Weapon-switching changes attack speed.

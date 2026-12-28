@@ -1,10 +1,10 @@
-import type { Place } from './blow'
+import type { Amendment, Place } from './blow'
 import type { Cast } from './champions/rule'
 import type { Prepared } from './prepare'
 import type { ComboStep, DamageHit, DamageLine, EffectContext } from './types'
 import { actionStats } from './action-stats'
 import { activation } from './champions/activation'
-import { after, before, instant } from './clock'
+import { after, before, elapsed, instant } from './clock'
 import { beforeCast, controlEnd, controlOnHit } from './control'
 import { failure, numeric, refuse } from './errors'
 import { calculateSpell, valueAt } from './formula'
@@ -29,7 +29,9 @@ function checkedHealth<T extends EffectContext>(context: T, reason?: string): T 
   }
 }
 
-function resolveCast(input: Prepared, context: EffectContext, isolated: boolean, note: Cast['note'], refund?: Cast['refund'], guard?: string) {
+type Asks = Pick<Cast, 'note' | 'amend' | 'refund' | 'stated'>
+
+function resolveCast(input: Prepared, context: EffectContext, isolated: boolean, asks: Asks, guard?: string) {
   const { scenario, kit, numbers, base, own } = input
   const { attacker, crit } = scenario
   const { key } = context
@@ -50,8 +52,10 @@ function resolveCast(input: Prepared, context: EffectContext, isolated: boolean,
     maxMana: () => manaState(input).maximum,
   }
   const cast: Cast = {
-    ...context, ...formula, isolated, crit, rank, note, refund, ranks: attacker.ranks,
+    ...context, ...formula, ...asks, isolated, crit, rank, ranks: attacker.ranks,
     equipped: Boolean(attacker.items.length || attacker.runes.length),
+    build: attacker,
+    shield: input.shield, targetBase: input.defense,
     speed: own.effects,
     controlEnd: (kind, seconds) => controlEnd(kind, context.time, seconds, input.tenacity),
     spell: (script, name, at = rank, stacks) => calculateSpell(formula, script, name, at, stacks),
@@ -82,7 +86,7 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
     const conditions = { ...input.initial.conditions, ...action.conditions }
     const { stats: attacker } = actionStats(input, counters, time, action, step, conditions)
     const armorReduction = before(time, counters.shredUntil ?? 0) ? numeric(counters.shredAmount) : 0
-    if (action.conditions && ['souls', 'feastStacks', 'nasusStacks', 'silverStacks', 'shortFuse', 'splinters', 'deckStacks']
+    if (action.conditions && ['souls', 'feastStacks', 'nasusStacks', 'silverStacks', 'shortFuse', 'splinters', 'deckStacks', 'soulHealth']
       .some(key => action.conditions?.[key] != null)) refuse('stacks')
     if (championId === 22 && action.key === 'AA' && before(time, counters.focusUntil ?? 0)
       && items.some(item => item.id === 3071)) refuse('timing')
@@ -102,7 +106,9 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
       return
     }
     const guard = queue.balance === 0 ? 'dead' : queue.blurred ? 'randomHealth' : undefined
-    const hits: DamageHit[] = resolveCast(input, context, isolated, note, refund, guard)
+    const amendments: Amendment[] = []
+    const asks: Asks = { note, refund, stated: action.conditions, amend: change => amendments.push(change) }
+    const hits: DamageHit[] = resolveCast(input, context, isolated, asks, guard)
     beforeCast(input, context, hits[0]?.type)
     const checked = checkedHealth(context, guard)
     const extra = own.effects.onCast?.(checked, hits)
@@ -118,6 +124,7 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
       scale: type => numeric(extra?.multipliers?.[type] ?? 1) * numeric(response?.multipliers?.[type] ?? 1),
       first: event => controlOnHit(input, context, event),
     })
+    for (const change of amendments) queue.amend(change, place)
     queue.control(extra?.controls, conditions, place)
     if (extra?.refund) refund?.(extra.refund)
   }
@@ -157,7 +164,7 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
   }
 }
 
-/** The steps the user wrote, in order. */
+/** The steps the user wrote, in order. One without a delay waits for the channel before it. A stated delay is kept. */
 export function sequence(input: Prepared, key: DamageLine['key'], steps: ComboStep[]): DamageLine {
   if (!steps.length || steps.length > 32) refuse('combo')
   const line = combat(input, key)
@@ -166,6 +173,11 @@ export function sequence(input: Prepared, key: DamageLine['key'], steps: ComboSt
     const delay = numeric(action.delay ?? 0, 'timing')
     if (delay < 0 || delay > 120) refuse('timing')
     if (delay) offsets.push(delay)
+    const { channelUntil = 0 } = line.counters
+    if (action.delay == null && before(instant(offsets), channelUntil)) {
+      offsets.push(elapsed(channelUntil, instant(offsets)))
+      line.note('channelWait')
+    }
     const time = instant(offsets)
     line.act(action, step, time, wait => wait ? instant([...offsets, wait]) : time)
   }

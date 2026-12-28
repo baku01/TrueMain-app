@@ -3,7 +3,7 @@ import type { BuildContext, ChampionNumbers, DamageAttacker, DamageScenario, Dam
 import type { Unwatched } from './wiki'
 import { refuse } from './errors'
 import { championPrints } from './fingerprint'
-import { optionalValue } from './formula'
+import { optionalValue, spellRecord } from './formula'
 import { pins } from './pins'
 import reviewed from './reviewed.json'
 import { unwatched, unwatchedCodes } from './wiki'
@@ -24,8 +24,10 @@ export const manifest: Manifest = reviewed
 function staleUses(id: number, bin: Record<string, unknown>) {
   const holds = ([, script, name, seconds]: typeof pins[number]) => {
     const ranks = typeof seconds === 'number' ? [seconds, seconds, seconds, seconds, seconds] : seconds
+    const numbers = { stats: {}, bin }
     try {
-      return ranks.every((value, i) => optionalValue({ stats: {}, bin }, script, name, i + 1) === value)
+      const own = spellRecord(numbers, script)[name]
+      return ranks.every((value, i) => (Array.isArray(own) ? own[i + 1] : optionalValue(numbers, script, name, i + 1)) === value)
     }
     catch {
       return false

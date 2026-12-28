@@ -4,7 +4,7 @@ import { calculateDamage } from '~/utils/damage'
 import { championStat } from '~/utils/damage/champion-stats'
 import { baseMana } from '~/utils/damage/mana'
 import { baseStats } from '~/utils/damage/stats'
-import { setup } from './motor-fixtures'
+import { setup, spell } from './motor-fixtures'
 
 // Verbatim numbers of CharacterRecords/Root in the 16.24 champion files, 32-bit
 // floats included, beside the Data Dragon 16.24.1 fields that disagree with them.
@@ -14,6 +14,7 @@ const records = {
   Ezreal: [600, 102, 24, 4.199999809265137, 33, 1.100000023841858, 60, 3.75, 0.625, 2.5, 325],
   Darius: [652, 114, 37, 5.199999809265137, 32, 2.049999952316284, 64, 5, 0.625, 1, 340],
   Ahri: [590, 104, 21, 4.199999809265137, 30, 1.2999999523162842, 53, 3, 0.6679999828338623, 2.200000047683716, 330],
+  Jhin: [655, 107, 24, 4.699999809265137, 33, 1.100000023841858, 61, 4.400000095367432, 0.625, null, 330],
   Thresh: [620, 120, 33, null, 30, 1.5499999523162842, 54, 2.200000047683716, 0.625, 3.5, 330],
 }
 const fields = [
@@ -82,6 +83,27 @@ it('keeps Thresh at 33 armor on every level, and only Thresh', () => {
   expect(baseStats(patch('Thresh'), 1).armor).toBe(33)
   expect(baseStats(patch('Thresh'), 18).armor).toBe(33)
   expect(() => baseStats(patch('Garen', { armorPerLevelModifiable: undefined }), 1)).toThrow('stats')
+})
+
+it('reads the attack speed of Jhin from his passive, and only his', () => {
+  const zero = { attackSpeedRatioModifiable: { baseValue: 0 } }
+  const passive = { BaseAttackSpeed: 0.625, PercentAttackSpeedPerLevel: 0.029999999329447746 }
+  const jhin = (values: Record<string, number> = passive, change = {}) => {
+    const numbers = patch('Jhin', { ...zero, ...change })
+    return { ...numbers, bin: { ...numbers.bin, passive: spell('JhinPassive', {}, values) } }
+  }
+  // 0.625 x (1 + 3% x 0, 3.95, 8.775 and 17).
+  for (const [level, speed] of [[1, 0.625], [6, 0.6990625], [11, 0.78953125], [18, 0.94375]] as const)
+    expect(baseStats(jhin(), level).attackSpeed, `level ${level}`).toBeCloseTo(speed, 10)
+  // 61 + 4.4 x 8.775.
+  expect(baseStats(jhin(), 11).attackDamage).toBeCloseTo(99.61, 10)
+
+  expect(() => baseStats(patch('Jhin', zero), 11)).toThrow('stats')
+  expect(() => baseStats(jhin({ ...passive, BaseAttackSpeed: 0.65 }), 11)).toThrow('stats')
+  // A record that gains the missing growth is no longer the reviewed one.
+  expect(() => baseStats(jhin(passive, { attackSpeedPerLevelModifiable: { baseValue: 3 } }), 11)).toThrow('stats')
+  // The same hole in another champion stays refused.
+  expect(() => baseStats(patch('Garen', { ...zero, attackSpeedPerLevelModifiable: undefined }), 11)).toThrow('stats')
 })
 
 it('needs only the defenses of a champion target', () => {

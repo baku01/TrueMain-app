@@ -125,6 +125,8 @@ export interface DamageHit {
   tag?: DamageTag
   /** Tick of a burn applied `delay` seconds after the cast. A later application of the group drops the ticks still to come. */
   renew?: { group: string, delay?: number }
+  /** Name by which later casts can still change this hit, until it lands (`Cast.amend`). */
+  charge?: string
   /** Damage over time, which does not wake a sleeping target. Implied by `renew`. */
   periodic?: true
 }

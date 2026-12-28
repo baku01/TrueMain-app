@@ -14,8 +14,11 @@ type Start = 'cast' | 'hit' | 'channel' | 'spent' | 'unknown'
 
 /** How a button is used in a rotation. Cast times, cooldowns and costs come from the champion file. */
 export interface Timing {
-  /** `file`: the cast time of the file. `instant`: no cast time. Otherwise seconds the file does not carry. */
-  cast: 'file' | 'instant' | number
+  /**
+   * `file`: the cast time of the file. `instant`: no cast time. `windup`: the attack windup of the moment.
+   * Otherwise seconds the file does not carry.
+   */
+  cast: 'file' | 'instant' | 'windup' | number
   starts: Start
   /** Channel after the cast time, with its effect at the end. */
   channel?: number
@@ -51,6 +54,7 @@ const strike: Timing = { cast: 'instant', starts: 'hit', attack: true }
 export const castings: Readonly<Record<number, Partial<Record<AbilityKey, Button>>>> = {
   1: { Q: cast, W: cast, E: 'idle' },
   12: { Q: cast, W: instant, R: 'idle' },
+  18: { Q: { cast: 'instant', starts: 'cast', role: 'buff' }, E: { cast: 'windup', starts: 'cast' }, R: cast },
   21: { W: { cast: 'instant', starts: 'cast', role: 'buff' }, E: cast, R: cast },
   22: { Q: { cast: 'instant', starts: 'cast', resets: true, stacks: true, role: 'buff' }, W: cast, E: 'idle', R: cast },
   25: { Q: cast, E: 'idle', R: cast },

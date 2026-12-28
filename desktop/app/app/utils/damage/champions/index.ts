@@ -5,10 +5,17 @@ import { positive, refuse } from '../errors'
 import { valueAt } from '../formula'
 import { batch01 } from './batch01'
 import { batch02 } from './batch02'
+import { khazix, talon, zed } from './batch03-assassins'
+import { akali, diana, dianaPassive, fizz } from './batch03-assassins-ap'
+import { ekko, katarina } from './batch03-assassins-rest'
+import { batch03Fighters } from './batch03-fighters'
+import { anivia, cassiopeia, crimsonPact, malzahar, vladimir } from './batch03-mages'
+import { deathsGrasp, livingForge, mordekaiser, ornn, sion, volibear } from './batch03-tanks'
 import { chogath, darius, garen, nasus, nidalee, teemo } from './fighters'
 import { ahri, annie, brand, lux, morgana, ziggs } from './mages'
 import { ashe, ezreal, missFortune, vayne } from './marksmen'
 import { count } from './rule'
+import { soulFurnace } from './starting'
 
 export const kits: Record<number, Kit> = {
   1: annie, 17: teemo, 21: missFortune, 22: ashe, 25: morgana, 31: chogath,
@@ -16,10 +23,19 @@ export const kits: Record<number, Kit> = {
   99: lux, 103: ahri, 115: ziggs, 122: darius,
   ...batch01,
   ...batch02,
+  ...batch03Fighters,
+  8: vladimir, 34: anivia, 55: katarina, 69: cassiopeia, 84: akali, 90: malzahar,
+  91: talon, 105: fizz, 121: khazix, 131: diana, 238: zed, 245: ekko,
+  14: sion, 82: mordekaiser, 106: volibear, 516: ornn,
 }
 
 /** Learned passives apply to all hits, even if their corresponding button isn't in the sequence. */
-export function applyPassives(stats: CombatStats, attacker: DamageAttacker, numbers: ChampionNumbers) {
+export function applyPassives(stats: CombatStats, attacker: DamageAttacker, numbers: ChampionNumbers, base: Readonly<CombatStats>) {
+  if (attacker.championId === 8) crimsonPact(stats, base, numbers, attacker.items)
+  if (attacker.championId === 14) soulFurnace(stats, attacker)
+  if (attacker.championId === 82) deathsGrasp(stats, attacker.ranks, numbers)
+  if (attacker.championId === 131) dianaPassive(stats, attacker, numbers)
+  if (attacker.championId === 516) livingForge(stats, base, numbers)
   if (attacker.championId === 4 && attacker.ranks.E) {
     const ratio = positive(championStat(numbers, 'attackspeedratio'), 'stats')
     stats.attackSpeed += ratio * valueAt(numbers, 'CardmasterStack', 'AttackSpeedBonus', attacker.ranks.E) / 100

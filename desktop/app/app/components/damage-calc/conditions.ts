@@ -12,39 +12,69 @@ const decimal = (max: number, min = 0): Choice => ({ min, max, step: 'any' })
 const champions: Record<number, [string, Fields][]> = {
   1: [['E', { reflect: toggle }]],
   4: [['W', { card: ['Gold', 'Red', 'Blue'] }], ['', { deckStacks: count(3) }]],
+  8: [['Q', { crimsonRush: toggle }], ['E', { charged: toggle }]],
+  14: [['Q', { charged: toggle }], ['R', { fullCharge: toggle }], ['', { soulHealth: count(100000) }]],
   16: [['E', { stays: toggle }]],
   21: [['AA Q', { sameTarget: toggle }], ['Q', { bounce: toggle }]],
+  24: [['E', { dodges: count(5) }]],
   25: [['R', { tether: toggle }]],
   30: [['W', { crossed: toggle }], ['E', { seconds: { min: 0.25, max: 120, step: 0.25 } }]],
   31: [['', { feastStacks: count(1000) }]],
   32: [['*', { cursed: toggle }]],
+  34: [['R', { fullyFormed: toggle, ticks: count(240, 1) }]],
+  39: [['', { fervor: count(4) }], ['W', { charged: toggle }], ['R', { wall: toggle }]],
   40: [['Q', { charged: toggle }], ['E', { selfShield: toggle }], ['AA W', { bonusMoveSpeed: decimal(100000) }]],
   43: [['W', { tether: toggle }]],
   45: [['', { evilStacks: count(100000) }]],
   51: [['AA', { brush: toggle }], ['W', { trapped: toggle }], ['W E', { markSeconds: decimal(headshotWindow, Number.MIN_VALUE) }]],
   53: [['AA E', { staticReady: toggle }]],
   54: [['AA W E', { graniteShield: toggle }]],
+  55: [['R', { knives: count(15, 1) }]],
   57: [['E', { brush: toggle }]],
+  58: [['Q W E', { empowered: toggle }]],
   63: [['W', { ablaze: toggle }]],
   67: [['E', { wall: toggle }], ['', { silverStacks: count(2) }]],
+  69: [['W', { ticks: count(19, 1) }]],
   75: [['', { nasusStacks: count(100000) }]],
   76: [['AA Q W E', { form: ['human', 'cougar'] }], ['Q', { distance: ['min', 'max'] }]],
+  82: [['Q', { multipleTargets: toggle }], ['', { stacks: count(3) }]],
+  84: [['AA', { ring: toggle }]],
   86: [['', { itemAttackSpeed: decimal(3) }]],
+  90: [['W', { voidlingHits: count(100, 1) }]],
+  91: [['Q', { closeRange: toggle }], ['W R', { returnAfter: decimal(120, Number.MIN_VALUE) }]],
   101: [['W', { center: toggle }]],
   103: [['Q', { pass: ['out', 'back', 'both'] }], ['W', { flames: count(3, 1) }]],
+  105: [['R', { fish: ['small', 'mid', 'big'] }]],
+  106: [['W', { wounded: toggle }], ['', { stacks: count(5) }]],
   110: [['Q', { charged: toggle }]],
   111: [['E', { waves: count(3, 1) }]],
   112: [['E', { upgraded: toggle, stays: toggle }]],
   113: [['R', { maxRange: toggle }]],
   115: [['', { shortFuse: toggle }], ['E', { mines: count(11, 1) }], ['R', { center: toggle }]],
+  121: [['Q', { isolation: toggle }], ['AA', { unseen: toggle }]],
   122: [['Q', { blade: toggle }], ['AA Q W R', { bleedStacks: count(5) }]],
+  131: [['W', { orbs: count(3, 1) }], ['R', { pulled: count(5, 1) }]],
   134: [['W R', { upgraded: toggle }], ['R', { spheres: count(7, 3) }],
     ['Q W E R', { splinterEligible: toggle }], ['', { splinters: count(120) }]],
   142: [['Q', { maxRange: toggle }]],
+  157: [['E', { dashStacks: count(4) }]],
   161: [['W', { secondHit: decimal(120, Number.MIN_VALUE) }]],
   222: [['R', { maxRange: toggle }]],
+  238: [['Q', { shurikens: count(3, 1) }]],
+  245: [['Q', { returnAfter: decimal(120, Number.MIN_VALUE) }]],
+  254: [['Q', { charged: toggle }]],
   412: [['AA', { charged: toggle }], ['', { souls: count(100000) }]],
+  516: [['E', { wall: toggle }], ['R', { redirected: toggle }]],
   518: [['Q', { blooms: count(3, 1) }]],
+  875: [['W', { grit: decimal(100000), center: toggle }]],
+}
+
+/** The same key can name another button on another champion. */
+const labels: Record<string, string> = {
+  '8charged': 'chargedE', '39charged': 'chargedW', '412charged': 'flayCharged',
+  '39wall': 'wallR', '101center': 'centerW', '875center': 'centerW',
+  '43tether': 'tetherW', '57brush': 'saplingBrush', '34ticks': 'ticksR', '69ticks': 'ticksW',
+  '82stacks': 'riseStacks', '106stacks': 'stormStacks',
 }
 
 export function choices(id: number, scope: Scope, action?: string): Fields {
@@ -75,11 +105,7 @@ export function championField(id: number, key: string, choice: Choice) {
 
 export function conditionLabel(id: number, key: string, choice: Choice) {
   if (key === 'distance' && 'min' in choice) return 'itemDistance'
-  if (key === 'charged' && id === 412) return 'flayCharged'
-  if (key === 'center' && id === 101) return 'centerW'
-  if (key === 'tether' && id === 43) return 'tetherW'
-  if (key === 'brush' && id === 57) return 'saplingBrush'
-  return key
+  return labels[id + key] ?? key
 }
 
 export function validConditions(value: unknown, id: number, scope: Scope, action?: string): value is Conditions | undefined {

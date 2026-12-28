@@ -1,6 +1,7 @@
 import type { BuildContext, DamageHit, DamageItem, EffectContext } from '../types'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
+import { swords } from '../stats'
 import { seethe, swings, uncountedSwing } from './item-stats'
 import { enabled, stacks } from './runes'
 import { cooldown } from './spells'
@@ -10,7 +11,7 @@ import { cooldown } from './spells'
 export const attackItems = [6672, 3181, 3179, 3742, 6610]
 // Champions whose kit counts contacts, which a repeated on-hit advances too
 // (Guinsoo's_Rageblade#Notes lists Twisted Fate, Diana and Ekko among them).
-const contactStackers = [4, 17, 31, 67, 110, 201, 236, 267, 518]
+const contactStackers = [4, 17, 24, 31, 67, 106, 110, 131, 201, 236, 245, 254, 267, 518]
 
 function proc(item: DamageItem, cast: EffectContext, every: number, duration: number) {
   const { counters, time } = cast
@@ -104,7 +105,8 @@ export function attackModifiers(owner: BuildContext, cast: EffectContext, hits: 
   if (!sky || !hits.some(h => h.attack) || before(time, counters.skyReady ?? 0)) return
   // Only ordinary, unmodified basic attacks can be replaced without
   // knowing the champion's special critical formula and random roll.
-  if (sky.active === false || cast.key !== 'AA' || attacker.critChance || hits.length !== 1
+  // Its critical replaces the champion's own factor on Yasuo and Yone, with no source for the result.
+  if (sky.active === false || swords[owner.championId ?? 0] || cast.key !== 'AA' || attacker.critChance || hits.length !== 1
     || hits[0]?.type !== 'physical' || hits[0].amount !== attacker.attackDamage) refuse('effect')
   counters.skyReady = after(time, cooldown(10, haste))
   return { physical: 0.8 * attacker.critDamage }

@@ -35,6 +35,10 @@ const reasons: Record<string, [string, string]> = {
   'tenacity': ['Target tenacity may have ended this control', 'A tenacidade do alvo pode ter encerrado este controle'],
   'summoner': ['Spell not configured', 'Feitiço não configurado'],
   'fight': ['Sustained rotation not supported', 'Rotação contínua sem suporte'],
+  'rightPunch': [
+    'Sett’s right punch follows the left almost at once, with no timing in any source',
+    'O soco direito do Sett sai logo após o esquerdo, e nenhuma fonte dá o tempo',
+  ],
   'average': ['Random critical strikes change time to kill', 'Críticos aleatórios alteram o tempo para matar'],
   'dead': ['This effect needs a living target', 'Este efeito exige um alvo vivo'],
   'randomHealth': ['HP and shield balances depend on random critical strikes', 'Saldos de vida e escudo dependem de críticos aleatórios'],
@@ -62,6 +66,7 @@ const reasons: Record<string, [string, string]> = {
   'finalHour': ['Base duration only, no takedown extensions', 'Só duração base, sem extensão por abates'],
   'newTarget': ['First attack on a new target', 'Primeiro ataque a um alvo novo'],
   'first': ['First target only, no bounce', 'Só o primeiro alvo, sem ricochete'],
+  'channelWait': ['A step without a delay waits for the channel before it to end', 'Uma ação sem pausa informada espera o fim da canalização anterior'],
   'zone': ['Target stays in the area for its full duration', 'O alvo fica na área por toda a duração'],
   'dot': ['Full duration, damage grouped by second', 'Duração completa, dano agrupado por segundo'],
   'detonation': ['Passive damage on activation only', 'Só dano da passiva ao ser ativada'],

@@ -5,6 +5,7 @@ import type {
 import { championStat } from '../champion-stats'
 import { after, before, elapsed } from '../clock'
 import { failure, numeric, refuse } from '../errors'
+import { swords } from '../stats'
 import { amplifiable } from './amplification'
 import { adaptive } from './attributes'
 import { swings, uncountedSwing } from './item-stats'
@@ -34,9 +35,9 @@ function conquerorStacks(counters: Record<string, number>, rune: DamageRune, tim
   return counters.conq ?? stacks(rune.stacks ?? 0, conqueror.maxStacks)
 }
 
-// wiki.leagueoflegends.com/en-us/Hail_of_Blades: on-attack is not enough for a Q of this kind, and the pages
-// disagree on whether those of Ezreal and Miss Fortune set it off.
-const unsureHail = [81, 21]
+// wiki.leagueoflegends.com/en-us/Hail_of_Blades: on-attack is not enough to set it off, and the pages disagree on
+// the Q of Ezreal and Miss Fortune. None names Volibear's W, on-attack as well.
+const unsureHail = ['81Q', '21Q', '106W']
 
 /** Hail of Blades starts with the attack's windup, and that attack already has it. */
 function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
@@ -50,12 +51,14 @@ function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
   const active = (counters.hailLeft ?? 0) > 0
   // wiki.leagueoflegends.com/en-us/Hail_of_Blades: the cooldown starts when the effect ends.
   const cooling = !active && counters.hailEnd != null && before(time, after(counters.hailEnd, hailOfBlades.cooldown))
-  if (!cooling && (uncountedSwing(owner, moment) || (key === 'Q' && unsureHail.includes(owner.championId ?? 0)))) missingRune(
+  if (!cooling && (uncountedSwing(owner, moment) || unsureHail.includes(owner.championId + key))) missingRune(
     'Whether this sets off Hail of Blades is not known.',
     'Não se sabe se isto aciona a Chuva de Lâminas.',
   )
   // An empowered attack starts it like any attack. While it runs, the button may also reset the attack.
-  if (key !== 'AA' && (active || !swings(owner, moment))) {
+  // The page makes the Q of Yasuo and Yone special cases, which spend it.
+  const sword = key === 'Q' && !!swords[owner.championId ?? 0]
+  if (key !== 'AA' && !sword && (active || !swings(owner, moment))) {
     if (active && key !== 'D' && key !== 'F') missingRune(
       'This action may reset the attack and give Hail of Blades another one.',
       'Esta ação pode reiniciar o ataque e dar mais um à Chuva de Lâminas.',
@@ -63,7 +66,8 @@ function hail(owner: BuildContext, moment: Moment): StatChange | undefined {
     return
   }
   if (!active) {
-    if (cooling) return
+    // Yone's Q spends a running Hail of Blades and never starts one.
+    if (cooling || (sword && owner.championId === 777)) return
     counters.hailLeft = hailOfBlades.attacks
   }
   counters.hailLeft! -= 1

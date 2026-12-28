@@ -2,6 +2,7 @@ import type { DamageData, DamageResult, DamageComparison } from '~/utils/damage/
 import { calculateDamage, chooseDamagePatch, compareDamage, loadDamageData } from '~/utils/damage'
 import { byId, copy, newBoard, scenario, target, type Board, type Catalogue, type Side } from '~/components/damage-calc/scenario'
 import { inspectBoard } from '~/components/damage-calc/exchange'
+import { declared } from '~/components/damage-calc/declare'
 import { kitItemGroups, RIFT_SPELLS } from '~/utils/kit-items'
 import { createResolveBuild } from '~/utils/damage/build'
 import { useDamageAssets } from '~/composables/useDamageAssets'
@@ -168,7 +169,10 @@ export function useDamageScenario() {
     if (!valid.value || !numbers || numbers.patch !== input.patch) return null
     try {
       const a = scenario(input, input.a)
-      return input.b ? compareDamage(a, scenario(input, input.b), numbers) : { a: calculateDamage(a, numbers) }
+      if (!input.b) return { a: declared(calculateDamage(a, numbers), a) }
+      const b = scenario(input, input.b)
+      const compared = compareDamage(a, b, numbers)
+      return { ...compared, a: declared(compared.a, a), b: declared(compared.b, b) }
     }
     catch {
       return null

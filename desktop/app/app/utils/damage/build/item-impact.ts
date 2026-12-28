@@ -1,6 +1,7 @@
 import type { BuildContext, DamageItem, Impact, ImpactChange } from '../types'
 import { after, before } from '../clock'
 import { numeric, refuse } from '../errors'
+import { swords } from '../stats'
 import { amplifiable, spellItems } from './amplification'
 import { enabled, stacks } from './runes'
 import { wholeSeconds } from './seconds'
@@ -144,8 +145,11 @@ function attacking(owner: BuildContext, impact: Impact, result: ImpactChange & {
         break
       case 4645: // Shadowflame: magic and true damage strike critically below 40%
         if (type === 'physical' || !amplifiable(impact)) break
-        if (impact.healthBefore < target.health * 0.4)
+        if (impact.healthBefore < target.health * 0.4) {
+          // Yasuo and Yone carry their own critical damage factor, and no source says how it enters here.
+          if (swords[owner.championId ?? 0]) refuse('effect')
           result.multiplier *= 1 + 0.2 * (1 + (impact.attacker.critDamage - owner.base.critDamage))
+        }
         break
     }
   }

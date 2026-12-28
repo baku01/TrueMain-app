@@ -42,6 +42,8 @@ export function fight(input: Prepared): FightResult {
   const { duration = 6 } = input.scenario
   const { attackSpeed: initial } = input.own.stats
   if (!Number.isFinite(duration) || duration <= 0 || duration > 120) return noFight(duration, 'timing')
+  // Sett's right punch follows the left almost at once, and no source times it.
+  if (input.scenario.attacker.championId === 875) return noFight(duration, 'rightPunch')
   if (initial <= 0 || initial > 3) return noFight(duration, 'fight')
   const result = attempt('fight', () => attacks(input, duration))
   return measured(result, duration, 'aaFight')

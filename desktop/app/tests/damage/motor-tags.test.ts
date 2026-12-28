@@ -71,6 +71,40 @@ describe('what rides on an attack', () => {
     expect(tags(4, deck, ['W'], { deckStacks: 3 })).toEqual([['W', 'ability'], ['E', 'proc']])
   })
 
+  it('counts the bites of Volibear as both and his claws as passive damage', () => {
+    const bear = [
+      spell('VolibearP', { ChainLightningDamage: flat(34), AttackSpeedCalc: flat(0.05) }, { BuffDuration: 6 }),
+      spell('VolibearQ', {}, { BaseDamage: 10, BonusADRatio: 1.6 }),
+      spell('VolibearW', { TotalDamage: flat(200) }, { MarkDuration: 8 }),
+    ]
+    expect(tags(106, bear, ['Q', 'W', 'AA'], { stacks: 3 })).toEqual([
+      ['Q', 'both'], ['Q', 'both'], ['W', 'both'], ['P', 'proc'], ['AA', undefined], ['P', 'proc'],
+    ])
+    const { run } = dressed(106, bear, 3047, '25 Armor', 'target')
+    expect(run('W').combo.total).toBeCloseTo(200 / 1.25 * 0.9)
+  })
+
+  it('tells the burn of Darkness Rise from the bonus on the attacks of Mordekaiser', () => {
+    const rise = [spell('MordekaiserPassive', {
+      AuraDamagePerStack: flat(35), PercentHealthForAura: flat(1), BonusAPAuto: flat(40),
+    }, { CombatTrackingDuration: 4, MaximumStacks: 3 }), spell('MordekaiserE', {}, { MagicPen: 0.05 })]
+    expect(tags(82, rise, ['AA'], { stacks: 2 })).toEqual([
+      ['AA', undefined], ['P', 'proc'], ...Array.from({ length: 32 }, () => ['P', 'ability']),
+    ])
+    const { run } = dressed(82, rise, 6653, '100 Ability Power', 'attacker')
+    // Woken by an attack, the burn still feeds Liandry's: from 0.125 s to three seconds after the last tick.
+    const torment = run('AA', 'AA', 'AA').combo.events.filter(event => event.source === '6653')
+    expect(torment).toHaveLength(13)
+    expect(torment[0]!.damage).toBeCloseTo(30)
+  })
+
+  it('tags Brittle as passive damage', () => {
+    const breath = [spell('OrnnW', { BrittlePercentMaxHPCalc: flat(0.1) }, {
+      NumberOfTicks: 1, BreathDuration: 0, BrittleDuration: 3, MinimumDamagePerTick: 10, PercentHPPerTick: 0.02,
+    }), spell('OrnnP', {}, { BaseStatAmp: 0.1 })]
+    expect(tags(516, breath, ['W', 'AA'])).toEqual([['W', undefined], ['AA', undefined], ['W', 'proc']])
+  })
+
   it('splits Thunderclap into the hit and the cone', () => {
     const clap = [spell('Obduracy', { TotalBonusDamage: flat(30), ThunderclapSplash: flat(15) }, {
       ThunderclapBuffDuration: 5, BonusArmorPassive: 0.1, BonusArmorPassiveMultiplier: 3,

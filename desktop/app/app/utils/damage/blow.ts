@@ -22,6 +22,16 @@ export interface Blow {
   cast: number
   renew?: { group: string, at: number }
 }
+/** A change to a hit in flight. */
+export interface Amendment {
+  charge: string
+  /** Its new factor over the amount of its own cast. */
+  factor?: number
+  /** Raw amount on top, which no factor scales. */
+  add?: number
+  /** Wait from now until it lands instead. */
+  delay?: number
+}
 export interface Launch {
   key: ActionKey
   step: number
