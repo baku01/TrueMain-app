@@ -1,27 +1,23 @@
-//! Who answers the Jev questions: TypeSafe's API (paid, with the player's key)
-//! or OpenJev Verdict run in this process (`crates/jev-local`, free, offline
-//! once downloaded). The choice lives in the app's config folder beside the
-//! key; the model, ~610 MB, in its data folder, downloaded only on the
-//! player's click in Settings.
+//! Who answers Jev: TypeSafe's API (paid, with the player's key) or the local
+//! mode, which asks no text question. There the champion picks are ordered by
+//! the source's statistics in the page, and Teacher (`jev_teacher.rs`) orders a
+//! build's purchases on this computer. The choice lives in the app's config
+//! folder beside the key.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::sync::MutexExt;
-use jev_local::{LocalError, LocalJev, Ticket};
+use jev_local::{LocalError, Ticket};
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 const PROVIDER_FILE: &str = "jev-provider.json";
-/// The model every local call is asked for, and the reply says answered: the
-/// page's session cache is keyed by it, so a local read is never served for
-/// a TypeSafe one, nor the other way round. `LOCAL_MODEL` in `app/utils/jev.ts`.
-pub const LOCAL_MODEL: &str = "openjev-local";
-/// The download's progress, every half second while it runs: `{ received, total }` in bytes.
-pub const PROGRESS_EVENT: &str = "jev-local-progress";
+/// Where the local text model that was removed kept its files, in the app's
+/// data folder. Teacher's folder is beside it.
+const RETIRED_DIR: &str = "jev-local";
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -62,27 +58,16 @@ pub fn write_provider(identifier: &str, provider: &Provider) -> Result<(), Strin
     crate::private_file::write(&path, &bytes).map_err(|error| error.to_string())
 }
 
-/// The engine, built on first use over the app's data folder, and whether a
-/// download is running: one at a time.
+/// The asks still out, so the page can give one up.
 #[derive(Default)]
 pub struct LocalState {
-    engine: OnceLock<Result<Arc<LocalJev>, String>>,
-    downloading: AtomicBool,
     jobs: Mutex<Jobs>,
-    pub queue: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Default)]
 struct Jobs {
     generation: u64,
     tickets: HashMap<String, Ticket>,
-}
-
-fn model_root(identifier: &str) -> Result<PathBuf, String> {
-    Ok(dirs::data_local_dir()
-        .ok_or("no data folder to keep the local Jev model in")?
-        .join(identifier)
-        .join("jev-local"))
 }
 
 impl LocalState {
@@ -107,103 +92,41 @@ impl LocalState {
             ticket.cancel();
         }
     }
-
-    pub fn engine(&self, identifier: &str) -> Result<Arc<LocalJev>, String> {
-        self.engine
-            .get_or_init(|| {
-                let root = model_root(identifier)?;
-                LocalJev::new(root).map(Arc::new).map_err(|error| error.to_string())
-            })
-            .clone()
-    }
-
-    pub fn downloading(&self) -> bool {
-        self.downloading.load(Ordering::SeqCst)
-    }
-
-    /// The engine if it was ever built, without building it.
-    pub fn built(&self) -> Option<Arc<LocalJev>> {
-        self.engine.get().and_then(|engine| engine.as_ref().ok().cloned())
-    }
 }
 
-/// The local model's state for Settings: downloaded or not, its size, a download running.
+/// What the local mode holds on disk, for Settings.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalStatus {
     pub generation: u64,
-    pub installed: bool,
     pub teacher_installed: bool,
-    pub downloading: bool,
-    pub total_bytes: u64,
-    /// What a download cut short left on disk, for Settings to offer deleting.
-    pub leftover_bytes: u64,
-    pub model: &'static str,
 }
 
 pub fn local_status(state: &LocalState, identifier: &str) -> LocalStatus {
     let generation = state.jobs.lock_or_recover().generation;
-    let downloading = state.downloading();
-    let (installed, leftover_bytes) = model_root(identifier)
-        .map(|root| jev_local::inventory(&root, !downloading))
-        .unwrap_or_default();
-    LocalStatus {
-        generation,
-        installed,
-        teacher_installed: crate::jev_teacher::installed(identifier),
-        downloading,
-        total_bytes: jev_local::total_bytes(),
-        leftover_bytes,
-        model: "OpenJev Verdict 1.4 (heman10x/rlcd-modernbert-151m)",
+    LocalStatus { generation, teacher_installed: crate::jev_teacher::installed(identifier) }
+}
+
+/// Delete what the removed text model downloaded, and nothing beside it. A
+/// symbolic link in its place is removed itself, never followed.
+fn remove_retired(app_data: &Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(app_data.join(RETIRED_DIR)) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
     }
 }
 
-#[derive(Clone, Serialize)]
-struct Progress {
-    received: u64,
-    total: u64,
-}
-
-#[tauri::command]
-pub async fn jev_local_status(app: tauri::AppHandle) -> Result<LocalStatus, String> {
-    tokio::task::spawn_blocking(move || {
-        local_status(&app.state::<LocalState>(), &app.config().identifier)
-    })
-    .await
-    .map_err(|error| error.to_string())
-}
-
-/// Download the model, its progress sent as `PROGRESS_EVENT`; refused while
-/// another download runs.
-#[tauri::command]
-pub async fn jev_local_download(app: tauri::AppHandle) -> Result<LocalStatus, String> {
-    let identifier = app.config().identifier.clone();
-    let state = app.state::<LocalState>();
-    let engine = state.engine(&identifier)?;
-    if state.downloading.swap(true, Ordering::SeqCst) {
-        return Err("the local Jev model is already downloading".into());
-    }
-    let total = jev_local::total_bytes();
-    let pull = tokio::task::spawn_blocking({
-        let engine = engine.clone();
-        move || engine.download()
-    });
-    tokio::pin!(pull);
-    let result = loop {
-        tokio::select! {
-            done = &mut pull => break done,
-            () = tokio::time::sleep(Duration::from_millis(500)) => {
-                let _ = app.emit(PROGRESS_EVENT, Progress { received: engine.received_bytes(), total });
-            }
+/// Run at startup, off the main thread: the folder weighed about 610 MB.
+pub fn remove_retired_model(identifier: String) {
+    let Some(data) = dirs::data_local_dir() else { return };
+    std::thread::spawn(move || {
+        if let Err(error) = remove_retired(&data.join(identifier)) {
+            tracing::warn!("could not delete the retired local model: {error}");
         }
-    };
-    state.downloading.store(false, Ordering::SeqCst);
-    result.map_err(|error| error.to_string())?.map_err(|error| error.to_string())?;
-    let _ = app.emit(PROGRESS_EVENT, Progress { received: total, total });
-    Ok(local_status(&state, &identifier))
+    });
 }
 
-/// Retire only the batch the page stopped waiting for.
+/// Retire only the ask the page stopped waiting for.
 #[tauri::command]
 pub fn jev_local_cancel(app: tauri::AppHandle, request_id: String, generation: u64) {
     if let Ok(ticket) = app.state::<LocalState>().ticket(request_id, generation) {
@@ -212,48 +135,15 @@ pub fn jev_local_cancel(app: tauri::AppHandle, request_id: String, generation: u
     }
 }
 
-/// Free the loaded weights off the main thread: an ask may hold the engine.
-pub fn unload_later(state: &LocalState) {
-    if let Some(engine) = state.built() {
-        std::thread::spawn(move || engine.unload());
-    }
-}
-
-/// Delete the downloaded model, or what a cut-short download left; refused while it downloads.
+/// Delete the downloaded Teacher model.
 #[tauri::command]
 pub async fn jev_local_remove(app: tauri::AppHandle) -> Result<LocalStatus, String> {
-    let identifier = app.config().identifier.clone();
-    let state = app.state::<LocalState>();
-    if state.downloading() {
-        return Err("the local Jev model is downloading".into());
-    }
-    state.invalidate();
+    app.state::<LocalState>().invalidate();
     crate::jev_teacher::remove(&app).await?;
-    tokio::task::spawn_blocking(move || {
-        let state = app.state::<LocalState>();
-        if let Some(engine) = state.built() {
-            engine.remove().map_err(|error| error.to_string())?;
-        } else {
-            jev_local::remove_files(&model_root(&identifier)?).map_err(|error| error.to_string())?;
-        }
-        Ok(local_status(&state, &identifier))
-    })
-    .await
-    .map_err(|error| error.to_string())?
-}
-
-/// What a local failure reads as to the page (`failureOf` in `jev-ask.ts`):
-/// a refused request as Jev's own 400, so it is not asked again; a model not
-/// downloaded as a message the page sends to Settings.
-pub fn http_of(error: LocalError) -> crate::jev::JevError {
-    match error {
-        LocalError::Invalid(message) => crate::jev::JevError::Http(crate::jev::JevHttpError {
-            status: 400,
-            retry_after: None,
-            message,
-        }),
-        other => crate::jev::JevError::Other(other.to_string()),
-    }
+    let identifier = app.config().identifier.clone();
+    tokio::task::spawn_blocking(move || local_status(&app.state::<LocalState>(), &identifier))
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -270,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn status_and_cancellation_never_build_the_engine() {
+    fn a_cancelled_ask_stays_cancelled_and_a_removal_retires_the_others() {
         let state = LocalState::default();
         let generation = local_status(&state, "truemain-status-test").generation;
         state.ticket("old".into(), generation).unwrap().cancel();
@@ -280,7 +170,23 @@ mod tests {
         state.invalidate();
         assert!(next.stopped());
         assert!(state.ticket("late".into(), generation).is_err());
-        assert!(state.built().is_none());
+    }
+
+    #[test]
+    fn only_the_retired_model_is_deleted_and_teacher_stays() {
+        let app_data = std::env::temp_dir().join(format!("truemain-retired-{}", uuid::Uuid::new_v4()));
+        let retired = app_data.join(RETIRED_DIR).join("models").join("openjev-verdict");
+        let teacher = app_data.join("teacher").join("06be2680.pt");
+        std::fs::create_dir_all(&retired).unwrap();
+        std::fs::write(retired.join("weights"), b"w").unwrap();
+        std::fs::create_dir_all(teacher.parent().unwrap()).unwrap();
+        std::fs::write(&teacher, b"t").unwrap();
+        remove_retired(&app_data).unwrap();
+        // A second start finds nothing to delete.
+        remove_retired(&app_data).unwrap();
+        assert!(!app_data.join(RETIRED_DIR).exists());
+        assert_eq!(std::fs::read(&teacher).unwrap(), b"t");
+        std::fs::remove_dir_all(&app_data).unwrap();
     }
 
     #[test]
@@ -294,17 +200,5 @@ mod tests {
         // A file from the URL-based build still reads.
         let older = serde_json::json!({ "kind": "local", "localUrl": "http://127.0.0.1:8765" });
         assert_eq!(serde_json::from_value::<Provider>(older).unwrap(), provider);
-    }
-
-    #[test]
-    fn a_refused_request_reads_as_a_400_and_a_missing_model_as_a_message() {
-        assert!(matches!(
-            http_of(LocalError::Invalid("bad".into())),
-            crate::jev::JevError::Http(crate::jev::JevHttpError { status: 400, .. })
-        ));
-        assert_eq!(
-            serde_json::to_value(http_of(LocalError::NotInstalled)).unwrap(),
-            serde_json::json!("the local Jev model is not downloaded")
-        );
     }
 }

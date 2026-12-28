@@ -3,17 +3,17 @@ name = "jev-local"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "OpenJev Verdict run in-process with olaya: the download, the weights pinned by hash, answers in Jev's System One shape."
+description = "Teacher run in-process with candle: the order of a build's purchases for Jev's local mode."
 
 [dependencies]
 candle-core = "=0.11.1"
 candle-nn = "=0.11.1"
 zip = { version = "9", default-features = false }
-olaya = { version = "=0.2.4", default-features = false, features = ["gliclass", "hub"] }
 serde_json.workspace = true
 thiserror.workspace = true
 sha2 = "0.10"
 
-# The GPU on macOS: olaya picks Metal when it is there (`device::preferred`), the CPU else.
+# The GPU on macOS: without it `Device::new_metal` fails and Teacher reads on the CPU.
 [target.'cfg(target_os = "macos")'.dependencies]
-olaya = { version = "=0.2.4", default-features = false, features = ["gliclass", "hub", "metal"] }
+candle-core = { version = "=0.11.1", features = ["metal"] }
+candle-nn = { version = "=0.11.1", features = ["metal"] }

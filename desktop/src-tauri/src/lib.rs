@@ -134,8 +134,6 @@ pub fn run() {
             jev::jev_set_key,
             jev::jev_system_one,
             jev::jev_set_provider,
-            jev_local::jev_local_status,
-            jev_local::jev_local_download,
             jev_local::jev_local_remove,
             jev_local::jev_local_cancel,
             jev_teacher::jev_teacher_rank,
@@ -215,6 +213,7 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
             menu::install(app)?;
+            jev_local::remove_retired_model(handle.config().identifier.clone());
             app.manage(kits::Kits::new(&handle));
             app.manage(ready_check::ReadyCheck::load(&handle));
             phone_link::setup(&handle);
@@ -273,7 +272,7 @@ mod tests {
     #[test]
     fn every_registered_command_has_a_permission() {
         let registered = registered();
-        assert_eq!(registered.len(), 59);
+        assert_eq!(registered.len(), 57);
         assert_eq!(registered, listed());
     }
 
@@ -289,7 +288,6 @@ mod tests {
             "jev_set_key",
             "jev_system_one",
             "jev_set_provider",
-            "jev_local_download",
             "jev_local_remove",
             "jev_teacher_rank",
             "champ_select_lock",

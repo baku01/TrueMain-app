@@ -25,8 +25,6 @@
     "allow-jev-set-key",
     "allow-jev-system-one",
     "allow-jev-set-provider",
-    "allow-jev-local-status",
-    "allow-jev-local-download",
     "allow-jev-local-remove",
     "allow-jev-local-cancel",
     "allow-jev-teacher-rank",

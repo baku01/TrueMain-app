@@ -9,25 +9,15 @@ export interface AnswerSubject { id: string, key: string }
  * A Jev answer on screen for the subject on screen (`utils/jev-answers`): kept
  * per subject for this champion select, shown `stale` once the board it was
  * asked on moved, and asked once at a time — `loading` is set before anything
- * is awaited, so a double click pays once. An ask that ends `idle` was
- * stopped by the player (`useJevPick`): the answer it was to replace stays on
- * screen, marked `previous`, for as long as the board is the one it was on.
+ * is awaited, so a double click pays once.
  */
 export function useJevAnswer<T>(subject: () => AnswerSubject | null) {
   const memory = answerMemory<T>()
-  const shown = shallowRef<Shown<T> & { previous?: boolean }>(IDLE)
-  /** The subjects whose answer is the one a stopped ask was to replace. */
-  const kept = new Set<string>()
+  const shown = shallowRef<Shown<T>>(IDLE)
 
   function refresh() {
     const current = subject()
-    if (!current) {
-      shown.value = IDLE
-      return
-    }
-    const next = memory.shown(current.id, current.key)
-    if (!kept.has(current.id) || next.status === 'loading') shown.value = next
-    else shown.value = next.stale ? IDLE : { ...next, previous: true }
+    shown.value = current ? memory.shown(current.id, current.key) : IDLE
   }
   watch(() => {
     const current = subject()
@@ -38,9 +28,7 @@ export function useJevAnswer<T>(subject: () => AnswerSubject | null) {
   async function run(work: () => Promise<Outcome<T>>) {
     const current = subject()
     if (!current) return
-    const before = memory.shown(current.id, current.key)
     if (!memory.start(current.id)) return
-    kept.delete(current.id)
     refresh()
     let outcome: Outcome<T>
     try {
@@ -48,10 +36,6 @@ export function useJevAnswer<T>(subject: () => AnswerSubject | null) {
     }
     catch (error) {
       outcome = { status: 'error', failure: failureOf(error) }
-    }
-    if (outcome.status === 'idle' && before.status === 'ready' && !before.stale) {
-      outcome = before
-      kept.add(current.id)
     }
     memory.settle(current.id, current.key, outcome)
     refresh()
@@ -63,7 +47,6 @@ export function useJevAnswer<T>(subject: () => AnswerSubject | null) {
     failure: computed(() => shown.value.failure),
     partial: computed(() => shown.value.partial),
     stale: computed(() => shown.value.status !== 'loading' && shown.value.stale),
-    previous: computed(() => !!shown.value.previous),
     run,
   }
 }
