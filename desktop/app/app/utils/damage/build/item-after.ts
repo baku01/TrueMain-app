@@ -45,15 +45,19 @@ function stormsurge(hit: ImpactOutcome, haste: number): DamageHit | undefined {
   return { source: '4646', type: 'magic', amount: 125 + 0.1 * attacker.abilityPower, delay: 2 }
 }
 
-// Read on the cast, or blind to item damage. Vile Decay is as unknown here as for an active.
-const squallRunes = [8126, 8128, 8229, 8237, 8992]
+// Cheap Shot, Dark Harvest and Deathfire Touch read the target at the instant the
+// bolt lands. Comet and Scorch are spent on the cast: only a ready one is missed.
+// Vile Decay needs a champion ability (Module:ItemData), so the squall never applies it.
+const squallRunes: Record<number, string | undefined> = {
+  8126: undefined, 8128: undefined, 8229: 'cometReady', 8237: 'scorchReady', 8992: undefined,
+}
 
 /** Stormsurge's squall deals spell damage, which also sets off effects this hook does not reach. */
 function squall(owner: BuildContext, hit: ImpactOutcome) {
-  const { items, runes } = owner.build
-  const luden = items.find(item => item.id === 6655)
-  if (runes.some(rune => squallRunes.includes(rune.id)) || items.some(item => item.id === 8010)
-    || (luden && luden.active !== false && !before(hit.time, hit.counters.echoReady ?? 0))) refuse('effect')
+  const ready = (counter: string | undefined) => counter == null || !before(hit.time, hit.counters[counter] ?? 0)
+  const luden = owner.build.items.find(item => item.id === 6655)
+  if (owner.build.runes.some(rune => rune.id in squallRunes && ready(squallRunes[rune.id]))
+    || (luden && luden.active !== false && ready('echoReady'))) refuse('effect')
 }
 
 export function itemAfterImpact(owner: BuildContext, hit: ImpactOutcome, itemHaste: number): ImpactEffect {

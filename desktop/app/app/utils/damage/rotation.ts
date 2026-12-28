@@ -3,11 +3,11 @@ import type { Prepared } from './prepare'
 import type { AbilityKey, RotationCast, RotationInfo, RotationPlan, RotationResult, RotationRow } from './types'
 import { actionStats } from './action-stats'
 import { beat } from './beat'
-import { baseCooldown, buttons, castTime, hasted, hasteOf, isSkill, manaCost, rowId, single, suggest, timingOf } from './buttons'
+import { baseCooldown, buttons, castTime, hasted, hasteOf, isSkill, manaCost, rowId, single, skills, suggest, timingOf } from './buttons'
 import { attackWindup } from './champion-stats'
 import { focused } from './champions/marksmen'
 import { after, before, compareTime, instant } from './clock'
-import { failure, refuse } from './errors'
+import { failure, numeric, refuse } from './errors'
 import { attackSpeed, measured, noFight } from './fight'
 import { valueAt } from './formula'
 import { manaPurse } from './purse'
@@ -35,7 +35,7 @@ function check({ opening = [], priority }: RotationPlan, rows: readonly Rotation
   }
 }
 
-function play(input: Prepared, window: number, plan: RotationPlan, rows: readonly RotationInfo[], suggested: boolean) {
+function play(input: Prepared, window: number, plan: RotationPlan, rows: readonly RotationInfo[]) {
   const { scenario: { attacker: { championId, ranks } }, numbers, own, enemy } = input
   const refunds: Refund[] = []
   const line = combat(input, 'fight', window, refund => refunds.push(refund))
@@ -44,8 +44,11 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
   const pace = beat()
   const opening = [...plan.opening ?? []]
   const attack = plan.priority.find(row => row.key === 'AA')
+  const charged = skills.find(key => timingOf(championId, key)?.starts === 'spent')
   /** When each button is ready again, and how often it was used. */
   const ready = new Map<string, number>()
+  /** When each cooldown starts, which can still be ahead. */
+  const starts = new Map<string, number>()
   const uses = new Map<string, number>()
   const casts: RotationCast[] = []
   let clock = 0
@@ -63,7 +66,8 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     const id = rowId(row)
     const { key, healthBelow } = row
     if (limited && row.uses != null && (uses.get(id) ?? 0) >= row.uses) {
-      if (suggested && before(ready.get(id) ?? never, clock)) note('rotationPartial')
+      // A limit the engine needs, not one the player chose.
+      if (single(championId, key) && before(ready.get(id) ?? never, clock)) note('rotationPartial')
       return Infinity
     }
     if (healthBelow != null) {
@@ -101,7 +105,11 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     for (const { keys, remaining = 1, seconds = 0, hasted: shrinks } of refunds.splice(0)) {
       for (const key of keys) {
         const at = ready.get(key)
-        if (at == null || !before(now, at)) continue
+        const order = compareTime(now, starts.get(key) ?? never)
+        // A cooldown that has not started has nothing to give back.
+        if (at == null || !before(now, at) || order < 0) continue
+        // No source tells whether the very hit that starts it already counts.
+        if (order === 0 && timingOf(championId, key)?.starts !== 'cast') refuse('timing')
         const cut = shrinks ? hasted(seconds, haste(key, now)) : seconds
         ready.set(key, after(now, Math.max(0, (at - now) * remaining - cut)))
       }
@@ -113,6 +121,12 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     return stats.abilityHaste + hasteOf(input, key, slotHaste)
   }
 
+  function cool(id: string, from: number, seconds: number | undefined) {
+    if (seconds == null) return
+    starts.set(id, from)
+    ready.set(id, after(from, seconds))
+  }
+
   function record(row: RotationRow, start: number, time: number, paid: number, back: number | undefined, from: number) {
     const id = rowId(row)
     const { key, itemId } = row
@@ -120,7 +134,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     if (cost) purse?.spend(cost, paid)
     casts.push({ key, ...(itemId != null && { itemId }), step: casts.length, start, time, cost })
     uses.set(id, (uses.get(id) ?? 0) + 1)
-    if (back != null) ready.set(id, after(from, back))
+    cool(id, from, back)
     giveBack(time)
   }
 
@@ -143,7 +157,9 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     const { next, changed } = pace(release, attackSpeed(statsOf(row, release)))
     if (changed) note('attackInterval')
     swing = timing?.free ? never : next
-    record(row, start, release, start, isSkill(key) ? cooldown(key, release) : undefined, start)
+    if (charged && !counters.spikes && before(release, starts.get(charged) ?? never))
+      cool(charged, release, cooldown(charged, release))
+    record(row, start, release, start, isSkill(key) ? cooldown(key, release) : undefined, timing?.starts === 'hit' ? release : start)
     clock = release
     afterAbility = false
     return true
@@ -161,11 +177,14 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     if (uses.get(rowId(row)) && single(championId, key)) refuse('repeat')
     line.act(row, casts.length, release, delay => lands || delay ? instant([release, lands, delay]) : release)
     line.flush(release)
-    // Cooldown and cost count from the end of the cast time, before any channel.
+    // The cost, and most cooldowns, count from the end of the cast time, before any channel.
     const done = channel ? after(release, -channel) : release
-    const back = isSkill(key) ? cooldown(key, release)
+    // `strike` brings the end of the spikes forward once the last one is spent.
+    const from = timing?.starts === 'channel' ? numeric(counters.channelUntil, 'rotation')
+      : timing?.starts === 'spent' ? numeric(counters.spikesUntil, 'rotation') : done
+    const back = isSkill(key) ? cooldown(key, Math.max(release, from))
       : key === 'item' ? own.effects.cooldowns?.items?.[itemId!] : own.effects.cooldowns?.[key as 'D' | 'F']
-    record(row, start, release, done, back, done)
+    record(row, start, release, done, back, from)
     if (timing?.completes) Reflect.deleteProperty(counters, 'cast:' + key)
     if (timing?.resets) swing = never
     clock = Math.max(after(release, locked), counters.channelUntil ?? never)
@@ -190,7 +209,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
   if (championId === 61) note('ball')
   const left = ({ key, reason }: RotationInfo) =>
     (key === 'AA' || isSkill(key)) && reason && reason !== 'idle' && reason !== 'unlearned'
-  if (suggested && rows.some(left)) note('rotationPartial')
+  if (rows.some(left)) note('rotationPartial')
   let result
   try {
     run()
@@ -219,7 +238,7 @@ export function rotate(input: Prepared): RotationResult {
     plan ??= suggest(input, rows)
     if (rows.some(row => row.reason === 'rotationKit')) refuse('rotationKit')
     check(plan, rows)
-    const { result, ...details } = play(input, duration, plan, rows, !rotation)
+    const { result, ...details } = play(input, duration, plan, rows)
     return { ...measured(result, duration, 'rotationRule'), plan, ...details }
   }
   catch (error) {

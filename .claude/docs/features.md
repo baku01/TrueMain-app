@@ -329,7 +329,10 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     waiting on cooldowns, mana and base mana regeneration, with no movement or projectile travel. The suggested order
     is stated on screen (buffs, then longest cooldown, finishers below 40% health, attacks in between) and claims no
     optimum. The player reorders it, adds an opening sequence, limits the uses of a button or holds it until the
-    target's health is below a percentage; the order is saved with the scenario. A button left out shows why.
+    target's health is below a percentage; the order is saved with the scenario. A button left out shows why, and the
+    figure names the buttons it lacks, saying real damage tends to be higher; A against B gives no difference when
+    only one side lacks a button the engine cannot play. Without the build's mana regeneration the mana left reads
+    "at least".
   - **Screen:** one build shows the combo total with its share of the target's health, a physical/magic/true bar, the
     figures with abilities above the attacks-only ones, and one row per ability with its icon and a bar; a type appears
     only above zero, and health lost only where it differs from the damage. The hit list marks executes and stored

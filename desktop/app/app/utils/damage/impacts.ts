@@ -99,7 +99,8 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
       if (raw < 0 || wait < 0) refuse('effect')
       const at = from.place(wait)
       const renew = hit.renew && applied(hit.renew.group, from.place(numeric(hit.renew.delay ?? 0, 'timing')), cast)
-      if (wait && !before(at, cutoff)) continue
+      // Also a hit whose whole cast lands late. No action is ever released at the cutoff.
+      if (!before(at, cutoff)) continue
       const { armorReduction = 0 } = from
       if (armorReduction && type === 'physical' && wait && !before(at, counters.shredUntil!)) refuse('timing')
       const event: DamageEvent = {

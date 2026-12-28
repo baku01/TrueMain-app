@@ -125,8 +125,8 @@ const unread = new Set([2003, 2010, 2031, 2033, 2055, 2138, 2139, 2140, 2522, 31
 
 function itemReason({ id, active }: DamageItem) {
   if (harmless.has(id)) return 'idle'
-  if (id === 3748) return 'activeStart'
   if (active === false) return 'activeOff'
+  if (id === 3748) return 'activeStart'
   return damaging.has(id) ? 'activeMix' : 'effect'
 }
 
@@ -157,7 +157,7 @@ export function buttons(input: Prepared): RotationInfo[] {
 
 /** Whether the engine can only play this button once. */
 export function single(championId: number, key: ActionKey) {
-  return isSkill(key) && (timingOf(championId, key)?.once === true || policyFor(championId, key) === 'X')
+  return isSkill(key) && (timingOf(championId, key)?.starts === 'unknown' || policyFor(championId, key) === 'X')
 }
 
 const finisherBelow = 0.4

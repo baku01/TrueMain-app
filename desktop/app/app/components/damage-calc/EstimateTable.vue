@@ -7,7 +7,7 @@ import ResultDetails from './ResultDetails.vue'
 import ResultLines from './ResultLines.vue'
 import { reasonText } from './reasons'
 import {
-  commonReason, explanation, lostText, maxHealth, percent, resultState, tenth, timeToKillText, whole,
+  commonReason, explanation, leftOutText, lostText, maxHealth, percent, resultState, tenth, timeToKillText, whole,
 } from './results'
 import type { Catalogue } from './scenario'
 
@@ -37,12 +37,17 @@ const refused = computed(() => {
   const line = rotation.value
   return line?.state === 'unsupported' && line.reason ? reasonText(line.reason, props.catalogue) : ''
 })
-// Abilities first: it is the number the attack-only one is read against.
-const fights = computed(() => [
-  ...rotation.value && !refused.value ? [{ fight: rotation.value, dps: 'dc.rotationDps', ttk: 'dc.rotationTtk' }] : [],
-  { fight: props.result.fight, dps: 'dc.dps', ttk: 'dc.ttk' },
-])
 const source = computed(() => ({ catalogue: props.catalogue, statics: props.statics, spells: props.spells }))
+// Abilities first: it is the number the attack-only one is read against.
+const fights = computed(() => {
+  const played = refused.value ? undefined : rotation.value
+  return [
+    ...played
+      ? [{ fight: played, dps: 'dc.rotationDps', ttk: 'dc.rotationTtk', note: leftOutText(played, source.value) }]
+      : [],
+    { fight: props.result.fight, dps: 'dc.dps', ttk: 'dc.ttk', note: '' },
+  ]
+})
 </script>
 
 <template>
@@ -82,6 +87,7 @@ const source = computed(() => ({ catalogue: props.catalogue, statics: props.stat
         <dl v-for="side in fights" :key="side.dps" class="min-w-36 flex-1">
           <dt class="text-xs">{{ t(side.dps) }}</dt>
           <dd class="text-lg font-semibold">{{ tenth(side.fight.dps) }}</dd>
+          <dd v-if="side.note" role="status" class="text-xs font-semibold">{{ side.note }}</dd>
           <dd v-if="side.fight.total != null" class="text-xs">
             {{ t('dc.damageValue', { value: whole(side.fight.total) }) }}<template v-if="side.fight.healthLostPercent != null">
               · {{ t('dc.percentLife', { percent: percent(side.fight.healthLostPercent) }) }}
@@ -98,11 +104,11 @@ const source = computed(() => ({ catalogue: props.catalogue, statics: props.stat
         <slot name="rotation" />
       </div>
       <template v-else-if="rotation">
-        <p v-if="rotation.assumptions.includes('rotationPartial')" class="font-semibold">
-          {{ reasonText('rotationPartial', catalogue) }}
-        </p>
-        <p v-if="rotation.mana">
-          {{ t('dc.manaFlow', { start: whole(rotation.mana.start), spent: whole(rotation.mana.spent), end: whole(rotation.mana.end) }) }}
+        <!-- Without the build's regeneration the mana left is only a floor. -->
+        <p v-if="rotation.mana?.spent">
+          {{ t(rotation.assumptions.includes('regenUnknown') ? 'dc.manaFlowAtLeast' : 'dc.manaFlow', {
+            start: whole(rotation.mana.start), spent: whole(rotation.mana.spent), end: whole(rotation.mana.end),
+          }) }}
         </p>
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs">

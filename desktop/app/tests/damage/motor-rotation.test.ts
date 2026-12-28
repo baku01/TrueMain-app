@@ -5,7 +5,7 @@ import { actionStats } from '~/utils/damage/action-stats'
 import { castings } from '~/utils/damage/champions/casting'
 import { prepare } from '~/utils/damage/prepare'
 import { combat } from '~/utils/damage/timeline'
-import { calc, champion, named, setup, spell, stat } from './motor-fixtures'
+import { calc, champion, modified, named, num, setup, spell, stat } from './motor-fixtures'
 
 // Every number below is the 16.24 champion file's (CharacterRecords/Root and the
 // ability records). The expected values were worked out by hand from them.
@@ -132,10 +132,48 @@ describe('Ezreal', () => {
     expect(items()).toEqual([
       [3074, null], [3748, 'activeStart'], [3157, 'idle'], [3152, 'activeOff'], [3146, 'activeMix'],
     ])
+    // Switched off, Titanic Hydra is the user's choice and not damage the engine misses.
+    attacker.items = [{ id: 3748, active: false }]
+    expect(items()).toEqual([[3748, 'activeOff']])
+    attacker.items = [{ id: 3074 }, { id: 3748 }, { id: 3157 }, { id: 3152, active: false }, { id: 3146 }]
     for (const code of ['activeStart', 'activeOff', 'activeMix']) expect(damageReason(code, 'pt-BR')).not.toBe(code)
     // A build the engine refuses still shows its buttons.
     data.resolveBuild = () => ({ reason: 'build' })
     expect(items()).toEqual([3074, 3748, 3157, 3152, 3146].map(id => [id, 'build']))
+  })
+})
+
+describe('uses left out', () => {
+  const ahri: Kit = {
+    // Below level 6 no unread R brings the warning by itself.
+    id: 103, level: 5, ranks: { Q: 0, W: 3, E: 0, R: 0 },
+    stats: { attackdamage: 53, attackdamageperlevel: 3, attackspeed: 0.668, attackspeedperlevel: 2.2, attackspeedratio: 0.625 },
+    mana: [418, 25, 1.6, 0.16],
+    attack: { mAttackDelayCastOffsetPercent: -0.1 },
+    names: ['AhriQ', 'AhriW', 'AhriE', 'AhriR'],
+    spells: [timed(spell('AhriW', {
+      SingleFireDamage: calc(named('BaseDamage'), byName('APRatio')),
+      MultiFireDamage: modified('SingleFireDamage', named('RepeatDamageMod')),
+    }, { BaseDamage: [40, 60, 80, 100, 120], APRatio: Array(5).fill(0.4), RepeatDamageMod: Array(5).fill(0.4) }),
+    { cooldown: [9, 8, 7, 6, 5], mana: Array(5).fill(30), flags: 4, spellCastTime: 0.25 })],
+  }
+
+  it('warns about the second Ahri W in the suggested order and in an edited one', () => {
+    const edited: RotationPlan = { priority: [{ key: 'AA' }, { key: 'W', uses: 1 }] }
+    for (const plan of [undefined, edited]) {
+      const { rotation, times } = play(ahri, 12, plan)
+      expect(times('W')).toHaveLength(1)
+      expect(rotation().assumptions).toContain('rotationPartial')
+    }
+    // Its 7 s are not over, so nothing was left out.
+    expect(play(ahri, 6, edited).rotation().assumptions).not.toContain('rotationPartial')
+  })
+
+  it('does not warn about a limit the player set on a button that can repeat', () => {
+    const { rotation, times } = play(ezreal, 12, { priority: [{ key: 'Q', uses: 1 }, { key: 'AA' }] })
+    expect(times('Q')).toEqual([0])
+    expect(rotation().total).toBeGreaterThan(0)
+    expect(rotation().assumptions).not.toContain('rotationPartial')
   })
 })
 
@@ -204,20 +242,25 @@ describe('attack speed from an ability', () => {
   })
 })
 
-describe('finishers', () => {
-  const garen: Kit = {
-    id: 86, level: 6, ranks: { Q: 1, W: 1, E: 1, R: 1 },
-    stats: { attackdamage: 69, attackdamageperlevel: 4.5, attackspeed: 0.625, attackspeedperlevel: 3.65, attackspeedratio: 0.625 },
-    attack: { mAttackDelayCastOffsetPercent: -0.12, mAttackDelayCastOffsetPercentAttackSpeedRatio: 0.5 },
-    names: ['GarenQ', 'GarenW', 'GarenE', 'GarenR'],
-    spells: [
-      timed(spell('GarenQ', { TotalDamage: calc(named('BaseDamage'), stat(1.5, 2)) }, { BaseDamage: 30 }),
-        { cooldown: [8], flags: 4, spellCastTime: 0.5217499732971191 }),
-      timed(spell('GarenE', {}), { cooldown: [9], flags: 4 }),
-      timed(spell('GarenR', {}, { BaseDamage: 125, ExecuteDamage: 0.25 }), { cooldown: [120], spellCastTime: 0.435 }),
-    ],
-  }
+const garen: Kit = {
+  id: 86, level: 6, ranks: { Q: 1, W: 1, E: 1, R: 1 },
+  stats: { attackdamage: 69, attackdamageperlevel: 4.5, attackspeed: 0.625, attackspeedperlevel: 3.65, attackspeedratio: 0.625 },
+  attack: { mAttackDelayCastOffsetPercent: -0.12, mAttackDelayCastOffsetPercentAttackSpeedRatio: 0.5 },
+  names: ['GarenQ', 'GarenW', 'GarenE', 'GarenR'],
+  spells: [
+    timed(spell('GarenQ', { TotalDamage: calc(named('BaseDamage'), stat(1.5, 2)) }, { BaseDamage: [30, 60, 90, 120, 150] }),
+      { cooldown: Array(5).fill(8), flags: 4, spellCastTime: 0.5217499732971191 }),
+    timed(spell('GarenE', { TotalDamage: calc(named('BaseDamagePerTick'), byName('ADRatioPerTick', 2)) }, {
+      NumTicks: Array(5).fill(7), ASPerTick: Array(5).fill(0.25), BaseDamagePerTick: [4, 7, 10, 13, 16],
+      ADRatioPerTick: [0.4, 0.43, 0.46, 0.49, 0.52], ShredDuration: Array(5).fill(6), StacksToShred: Array(5).fill(6),
+      Duration: Array(5).fill(3), ShredAmount: Array(5).fill(0.25), NearestEnemyBonus: Array(5).fill(0.25),
+    }), { cooldown: [9, 8.25, 7.5, 6.75, 6], flags: 4 }),
+    timed(spell('GarenR', {}, { BaseDamage: [125, 200, 275], ExecuteDamage: [0.25, 0.3, 0.35] }),
+      { cooldown: [120, 100, 80], spellCastTime: 0.435 }),
+  ],
+}
 
+describe('finishers', () => {
   it('holds Garen R until the target is below 40% of its health', () => {
     const { scenario, rotation, times } = play(garen, 12, { priority: [{ key: 'R', healthBelow: 0.4 }, { key: 'AA' }] })
     scenario.targets[0]!.health = 1000
@@ -288,5 +331,83 @@ describe('unknown mana regeneration', () => {
   it('refuses once a button lacks mana, as what follows depends on it', () => {
     // E alone, every 8 s, costs more than the whole pool in 60 s.
     expect(manaflow(60)).toMatchObject({ reason: 'manaRegen', total: null, dps: null })
+  })
+})
+
+describe('cooldowns that start after the effect', () => {
+  // growth(11) = 8.775: 69 + 4.5 x 8.775 = 108.4875 AD.
+  const attack = 108.4875
+  const strike = 90 + 1.5 * attack
+  // 7 spins and one more for 32% growth, a quarter more on the nearest target.
+  const spin = 1.25 * (16 + 0.52 * attack)
+
+  it.each([
+    // The spin that ends at 12 s is outside the window.
+    [12, [0, 8.354], [0, 9], 5, 15, 200.471],
+    [20, [0, 8.354, 16.607], [0, 9, 18], 10, 21, 187.196],
+    [30, [0, 8.354, 16.607, 24.86], [0, 9, 18, 27], 14, 31, 177.859],
+  ])('brings Garen E back 9 s after its start in a window of %d s', (duration, q, e, attacks, spins, dps) => {
+    const kit = { ...garen, level: 11, ranks: { Q: 3, W: 1, E: 5, R: 2 } }
+    const { scenario, rotation, times } = play(kit, duration)
+    scenario.targets[0]!.health = 100_000
+    close(times('Q'), q)
+    close(times('E'), e)
+    expect(times('AA')).toHaveLength(attacks)
+    expect(times('R')).toEqual([])
+    expect(rotation().total).toBeCloseTo(q.length * strike + attacks * attack + spins * spin)
+    expect(rotation().dps).toBeCloseTo(dps, 2)
+  })
+
+  const chogath: Kit = {
+    id: 31, level: 11, ranks: { Q: 5, W: 0, E: 5, R: 0 },
+    stats: { attackdamage: 69, attackdamageperlevel: 4.2, attackspeed: 0.658, attackspeedperlevel: 1.44, attackspeedratio: 0.625 },
+    mana: [270, 60, 1.44, 0.09],
+    attack: { mAttackDelayCastOffsetPercent: -0.081 },
+    names: ['Rupture', 'FeralScream', 'VorpalSpikes', 'Feast'],
+    spells: [
+      timed(spell('Rupture', { TotalDamageTooltip: calc(named('BaseDamage'), stat(1)) }, { BaseDamage: [80, 135, 190, 245, 300] }),
+        { cooldown: Array(5).fill(6), mana: Array(5).fill(50) }),
+      timed(spell('VorpalSpikes', {
+        FlatDamageCalc: calc(named('BaseDamage'), byName('APRatio')),
+        MaxHealthPercentCalc: { ...calc(named('PercentHealthDamage'), {
+          __type: 'BuffCounterByNamedDataValueCalculationPart', mBuffName: '{8682fc00}', mDataValue: 'FeastStackMultiplier',
+        }), mMultiplier: num(0.01) },
+      }, {
+        BaseDamage: [30, 50, 70, 90, 110], APRatio: Array(5).fill(0.3), PercentHealthDamage: [2.5, 2.85, 3.2, 3.55, 3.9],
+        FeastStackMultiplier: Array(5).fill(0.5), MaximumAttacks: Array(5).fill(3), BuffDuration: Array(5).fill(6),
+      }), { cooldown: [8, 7, 6, 5, 4], mana: Array(5).fill(30), flags: 4, spellCastTime: 0.3812499940395355 }),
+    ],
+  }
+
+  it('leaves out Rupture when it erupts after the window', () => {
+    const { data, rotation, times } = play(chogath, 6, weave)
+    data.resolveBuild = ({ side }) => side === 'attacker' ? { bonus: { abilityHaste: 20 } } : {}
+    const { total, dps, events } = rotation()
+    // 6 s at 20 haste is 5 s. The second one is released at 5.5 s and erupts at 6.125 s.
+    close(times('Q'), [0, 5.5])
+    expect(events.filter(event => event.key === 'Q').map(event => event.time)).toEqual([0.625])
+    // 300 and five attacks of 69 + 4.2 x 8.775. Counting the late one gives 188.2 a second.
+    expect(total).toBeCloseTo(300 + 5 * 105.855)
+    expect(dps).toBeCloseTo(138.2125)
+  })
+
+  it('counts Vorpal Spikes from its third attack, or from its end without one', () => {
+    const { scenario, rotation, times } = play(chogath, 12, { priority: [{ key: 'E' }, { key: 'AA' }] })
+    scenario.attacker.conditions = { feastStacks: 0 }
+    // Attacks at 0.297, 1.654 and 3.011 s spend it. The 4 s end at 7.011 s, during a windup that ends at 7.082 s.
+    close(times('E'), [0, 7.082])
+    close(times('AA'), [0.297, 1.654, 3.011, 4.368, 5.725, 7.082, 7.379, 8.736, 10.093, 11.4495])
+    expect(rotation().events.filter(event => event.source === 'E')).toHaveLength(6)
+    // Nothing spends it: 6 s of effect, then 4 s.
+    scenario.rotation = { priority: [{ key: 'E' }] }
+    close(times('E'), [0, 10])
+  })
+
+  it('declares a start for every button that can be used', () => {
+    for (const [id, kit] of Object.entries(castings)) for (const [key, button] of Object.entries(kit)) {
+      if (!button || button === 'idle') continue
+      expect(['cast', 'hit', 'channel', 'spent', 'unknown'], id + key).toContain(button.starts)
+      if (button.starts === 'hit') expect(button.attack, id + key).toBe(true)
+    }
   })
 })

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import type { ChampionStaticData } from '#shared/types/static-data'
-import type { ActionKey, DamageComparison, DamageLine, FightResult, TargetResult } from '~/utils/damage/types'
+import type { ActionKey, DamageComparison, DamageLine, FightResult, RotationResult, TargetResult } from '~/utils/damage/types'
 import ActionIcon from './ActionIcon.vue'
 import ResultCell from './ResultCell.vue'
-import { reasonText } from './reasons'
-import { action, percent, resultState, signed, tenth, timeToKillText, whole } from './results'
+import { action, leftOut, leftOutText, percent, resultState, signed, tenth, timeToKillText, whole } from './results'
 import type { Catalogue } from './scenario'
 
 interface ComparedSide {
@@ -57,24 +56,30 @@ function kill(value: number | null | undefined, a: FightResult, b: FightResult) 
   return { value: '', words }
 }
 
+// A rotation the engine could not play whole, against a whole one, says nothing of who is ahead.
+const cut = (rotation: RotationResult, side: ComparedSide) =>
+  rotation.assumptions.includes('rotationPartial') || leftOut(rotation, side.spells).some(row => row.reason)
+
 // Attacks alone, then with abilities once both sides have a rotation.
 const fights = computed(() => {
   const { a, b, difference } = props
   const attacks = {
     dps: 'dc.dps', ttk: 'dc.ttk', sides: [a.result.fight, b.result.fight] as const,
-    dpsGap: difference?.dps, ttkGap: difference?.timeToKill,
+    dpsGap: difference?.dps, ttkGap: difference?.timeToKill, notes: ['', ''], uneven: false,
   }
   const [first, second] = [a.result.rotation, b.result.rotation]
   if (!first || !second) return [attacks]
   return [{
     dps: 'dc.rotationDps', ttk: 'dc.rotationTtk', sides: [first, second] as const,
     dpsGap: difference?.rotationDps, ttkGap: difference?.rotationTimeToKill,
+    notes: [first, second].map((rotation, i) => leftOutText(rotation, { ...sides.value[i]!, catalogue: props.catalogue })),
+    uneven: cut(first, a) !== cut(second, b),
   }, attacks]
 })
 const compared = computed(() => fights.value.map(row => ({
   ...row,
-  dpsGap: alike(...row.sides) ? row.dpsGap : null,
-  kill: kill(row.ttkGap, ...row.sides),
+  dpsGap: !row.uneven && alike(...row.sides) ? row.dpsGap : null,
+  kill: row.uneven ? { value: '', words: t('dc.noComparison') } : kill(row.ttkGap, ...row.sides),
 })))
 
 const rows = computed(() => order.flatMap((key) => {
@@ -123,9 +128,7 @@ const rows = computed(() => order.flatMap((key) => {
             <td v-for="(fight, i) in row.sides" :key="i" class="tabular-nums">
               <strong>{{ tenth(fight.dps) }}</strong>
               <span v-if="fight.coverage === 'impact'" class="block text-xs font-semibold">{{ t('dc.impactOnly') }}</span>
-              <span v-if="fight.assumptions.includes('rotationPartial')" class="block text-xs font-semibold">
-                {{ reasonText('rotationPartial', catalogue) }}
-              </span>
+              <span v-if="row.notes[i]" class="block text-xs font-semibold">{{ row.notes[i] }}</span>
               <span v-if="fight.total != null" class="block text-xs">
                 {{ t('dc.damageValue', { value: whole(fight.total) }) }}<template v-if="fight.healthLostPercent != null">
                   · {{ t('dc.percentLife', { percent: percent(fight.healthLostPercent) }) }}

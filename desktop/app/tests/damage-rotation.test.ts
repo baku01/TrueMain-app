@@ -2,11 +2,13 @@ import { mount } from '@vue/test-utils'
 import { computed, nextTick, reactive, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '#common/utils/i18n'
-import type { DamageData, DamageLine, RotationInfo, TargetResult } from '~/utils/damage/types'
+import type { DamageData, DamageLine, RotationInfo, RotationResult, TargetResult } from '~/utils/damage/types'
 import { damageReason, rotationOptions, suggestedRotation } from '~/utils/damage'
+import CompareResults from '~/components/damage-calc/CompareResults.vue'
 import EstimateTable from '~/components/damage-calc/EstimateTable.vue'
 import RotationEditor from '~/components/damage-calc/RotationEditor.vue'
 import { boardLink, readBoard } from '~/components/damage-calc/exchange'
+import { leftOutText } from '~/components/damage-calc/results'
 import { copy, newBoard, target, type Trial } from '~/components/damage-calc/scenario'
 
 vi.mock('~/utils/damage', async (original) => {
@@ -94,18 +96,60 @@ describe('ability rotation', () => {
       target: target('dummy'), lines: [], combo: line('combo', 300),
       fight: { ...line('fight', 120), duration: 6, dps: 20, timeToKill: 9 },
       rotation: {
-        ...line('fight', 900, ['rotationPartial']), duration: 6, dps: 150, timeToKill: 4,
-        plan: { priority: [{ key: 'Q' }] }, casts: [], rows: [], mana: { start: 400, spent: 250, end: 150 },
+        ...line('fight', 900), duration: 6, dps: 150, timeToKill: 4,
+        plan: { priority: [{ key: 'Q' }] }, casts: [], rows: [info('Q'), info('W', 'rotation'), info('E', 'idle')],
+        mana: { start: 400, spent: 250, end: 150 },
       },
     }
     const view = mount(EstimateTable, { global, props: { result, assumptions: [], title: 'A', catalogue } })
     const text = view.text()
     expect(text.indexOf(translate('en', 'dc.rotationDps'))).toBeLessThan(text.indexOf(translate('en', 'dc.dps')))
     expect(text).toContain('150')
-    expect(text).toContain(damageReason('rotationPartial', 'en'))
+    // Which button is missing, and which way the figure is off. An idle one is not missed.
+    expect(text).toContain(translate('en', 'dc.without', { buttons: 'W' }))
     expect(text).toContain(translate('en', 'dc.suggestedOrder'))
     expect(text).toContain(translate('en', 'dc.manaFlow', { start: '400', spent: '250', end: '150' }))
     view.unmount()
+  })
+
+  it('names what the player took out, gives unknown regeneration a floor and compares no cut rotation', () => {
+    const fight = {
+      key: 'fight' as const, state: 'estimated' as const, reason: null, total: 120,
+      byType: { physical: 120, magic: 0, true: 0 }, healthLost: 120, healthLostPercent: 0.12,
+      events: [], assumptions: [] as string[], duration: 6, dps: 20, timeToKill: 9,
+    }
+    const side = (rows: RotationInfo[], assumptions: string[] = []): TargetResult => ({
+      target: target('dummy'), lines: [], combo: { ...fight, key: 'combo' }, fight,
+      rotation: {
+        ...fight, assumptions, plan: { priority: [{ key: 'Q' }] }, casts: [], rows,
+        mana: { start: 400, spent: 250, end: 150 },
+      },
+    })
+    const whole = side([info('Q'), info('R')], ['regenUnknown'])
+    const one = mount(EstimateTable, { global, props: { result: whole, assumptions: [], title: 'A', catalogue, customOrder: true } })
+    expect(one.text()).toContain(translate('en', 'dc.without', { buttons: 'R' }))
+    expect(one.text()).toContain(translate('en', 'dc.manaFlowAtLeast', { start: '400', spent: '250', end: '150' }))
+    one.unmount()
+
+    const cut = side([info('Q'), info('W', 'rotation')])
+    const difference = { target: 0, combo: 0, dps: 0, timeToKill: 0, rotationDps: 5, rotationTimeToKill: -1 }
+    const both = mount(CompareResults, {
+      global,
+      props: { a: { title: 'A', result: whole }, b: { title: 'B', result: cut }, difference, comparable: true, catalogue },
+    })
+    const row = both.findAll('tr').find(tr => tr.text().startsWith(translate('en', 'dc.rotationDps')))!
+    expect(row.text()).toContain(translate('en', 'dc.without', { buttons: 'W' }))
+    expect(row.text()).toContain(translate('en', 'dc.noComparison'))
+    both.unmount()
+  })
+
+  it('misses an unread active only when it raises damage', () => {
+    const active = (itemId: number, reason = 'effect'): RotationInfo => ({ ...info('item', reason), itemId })
+    const rotation = {
+      state: 'estimated', assumptions: [], plan: { priority: [{ key: 'Q' }] },
+      rows: [info('Q'), active(2522), active(3143), active(2140, 'activeOff')],
+    } as unknown as RotationResult
+    expect(leftOutText(rotation, { catalogue })).toBe(translate('en', 'dc.without', { buttons: '#2522' }))
   })
 
   it('refuses an unreviewed kit on one line, keeping the attack-only figures', () => {

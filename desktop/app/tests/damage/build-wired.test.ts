@@ -22,6 +22,7 @@ const items = {
   4645: row(4645, '110 Ability Power<br>15 Magic Penetration'),
   4646: row(4646, '90 Ability Power<br>15 Magic Penetration<br>6% Move Speed'),
   6653: row(6653, '60 Ability Power<br>300 Health'),
+  8010: row(8010, '65 Ability Power<br>400 Health<br>15 Ability Haste'),
   6655: row(6655, '100 Ability Power<br>600 Mana<br>10 Ability Haste'),
   6665: row(6665, '350 Health<br>45 Armor<br>45 Magic Resist'),
   6695: row(6695, '55 Attack Damage<br>15 Lethality'),
@@ -131,6 +132,29 @@ it('lets the Stormsurge squall renew Liandry\'s burn, or refuses what it cannot 
   expect(run().combo.total).toBeCloseTo(300 + burn + 140 * 1.04)
   scenario.attacker.runes = ids(8126)
   expect(run().combo.reason).toBe('effect')
+})
+
+it('misses on the squall only a Comet or Scorch that was ready', () => {
+  const spells = [spell('MorganaQ', { TotalDamage: calc(num(300)) })]
+  // The Q that sets off the squall has just spent the rune.
+  for (const rune of [8229, 8237]) {
+    const build = { items: ids(4646), runes: ids(rune), conditions: { melee: true, cometDistance: 0 } }
+    const { scenario, run } = play(build, [q()], 25, spells)
+    scenario.targets[0]!.health = 1000
+    expect(run().combo.reason).toBeNull()
+    expect(run().combo.events.some(hit => hit.source === '4646')).toBe(true)
+  }
+  // An attack of 100 on 400 health sets it off with Scorch still unused.
+  const { scenario, run } = play({ items: ids(4646), runes: ids(8237) }, [{ key: 'AA' }], 25, spells)
+  scenario.targets[0]!.health = 400
+  expect(run().combo.reason).toBe('effect')
+})
+
+it('keeps Vile Decay off the squall', () => {
+  const { scenario, run } = play({ items: ids(4646, 8010) }, [q()], 25, [spell('MorganaQ', { TotalDamage: calc(num(300)) })])
+  scenario.targets[0]!.health = 1000
+  // The squall of 125 + 10% of 155 AP, on a target without magic resist to lower.
+  expect(run().combo.total).toBeCloseTo(300 + 140.5)
 })
 
 it('restarts Malignance while the ultimate keeps hitting inside it', () => {
