@@ -92,7 +92,7 @@ const calculator: Record<string, [string, string]> = {
   'dc.swap': ['Swap D and F', 'Trocar D e F'],
   'dc.removeName': ['Remove {name}', 'Remover {name}'],
   'dc.combo': ['Combo', 'Combo'],
-  'dc.order': ['Drag a handle or focus it and press ↑ or ↓. Delay is in seconds since the previous cast. Blank means no delay.', 'Arraste pela alça ou use ↑ e ↓ com a alça em foco. O intervalo é em segundos desde a ação anterior. Deixe em branco para não esperar.'],
+  'dc.order': ['Drag a handle or focus it and press ↑ or ↓. Delay is in seconds since the previous cast. Blank means right after, once any channel ends.', 'Arraste pela alça ou use ↑ e ↓ com a alça em foco. O intervalo é em segundos desde a ação anterior. Em branco, sai logo em seguida, ou no fim da canalização.'],
   'dc.append': ['Add {key} to combo', 'Adicionar {key} ao combo'],
   'dc.appendAA': ['Add basic attack to combo', 'Adicionar ataque básico ao combo'],
   'dc.step': ['Step {n}, {key}', 'Etapa {n}, {key}'],
