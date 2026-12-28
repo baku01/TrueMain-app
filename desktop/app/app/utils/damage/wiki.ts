@@ -1,6 +1,7 @@
 // https://wiki.leagueoflegends.com/en-us/V26.09: modifiers to damage dealt add
 // up instead of multiplying. Undocumented by Riot, so every one of them is here.
 const adds = 'adds to other damage modifiers (V26.09)'
+const starts = 'start of each cooldown'
 
 /**
  * Values the engine takes from https://wiki.leagueoflegends.com/en-us/ or from
@@ -44,34 +45,40 @@ export const unwatched = {
   },
   champions: {
     4: 'attacks per Stacked Deck (4)',
-    22: 'slow of W and R (2 s), attack reset of Q',
-    31: 'cast time of Q and W (0.5 s), delay of Q (0.625 s), attack reset and cooldown start of E',
+    22: 'slow of W and R (2 s)',
     30: 'pulses of E (4 per second) and channel of R (3 s)',
     32: 'pulses of W (2 per second)',
     40: 'movement speed caps',
     42: 'missiles per empowered R (3)',
     43: 'Mantra window (8 s)',
     45: 'health threshold of the maximum R (33%)',
-    51: 'Headshot window (1.8 s), channel of R (1 s), attack reset of Q',
-    54: 'attack reset of W',
-    57: 'cast time of Q (0.3 s, 0.075 s locked after) and R (0.5 s)',
+    51: 'Headshot window (1.8 s)',
     67: 'hits per Silver Bolts (3)',
-    75: 'attack reset and cooldown start of Q',
-    81: 'spells that grant Rising Spell Force',
     85: 'attacks per Electrical Surge (5)',
-    86: 'attack reset of Q, cooldown start of Q and E',
-    89: 'attack reset and cooldown start of Q, delay of R (0.625 s)',
-    99: 'cast time of R (1 s)',
     111: 'pulses of W (2 in 2 s)',
     112: 'window of the empowered attack (4 s)',
     142: 'missiles of W (3)',
-    267: 'delay of Q (0.7 s)',
     518: 'attacks per W proc (3)',
+  },
+  /** Read by the ability rotation alone, on top of the entry above. One per champion of `casting.ts`. */
+  rotations: {
+    1: starts, 12: starts, 21: starts, 25: starts, 61: starts, 103: starts, 111: starts, 201: starts, 518: starts,
+    22: `attack reset of Q, ${starts}`,
+    31: `cast time of Q and W (0.5 s), delay of Q (0.625 s), attack reset of E, ${starts}`,
+    51: `channel of R (1 s), attack reset of Q, ${starts}`,
+    54: `attack reset of W, ${starts}`,
+    57: `cast time of Q (0.3 s, 0.075 s locked after) and R (0.5 s), ${starts}`,
+    75: `attack reset of Q, ${starts}`,
+    81: `spells that grant Rising Spell Force, ${starts}`,
+    86: `attack reset of Q, ${starts}`,
+    89: `attack reset of Q, delay of R (0.625 s), ${starts}`,
+    99: `cast time of R (1 s), ${starts}`,
+    267: `delay of Q (0.7 s), ${starts}`,
   },
 } as const
 
-export type Unwatched = 'items' | 'runes' | 'spells' | 'champions'
-const codes = { items: 'wikiItem', runes: 'wikiRune', spells: 'wikiSpell', champions: 'wikiChampion' } as const
+export type Unwatched = 'items' | 'runes' | 'spells' | 'champions' | 'rotations'
+const codes = { items: 'wikiItem', runes: 'wikiRune', spells: 'wikiSpell', champions: 'wikiChampion', rotations: 'wikiChampion' } as const
 
 /** Assumption codes such as `wikiSpell:14`, for the ids that rely on an unwatched value. */
 export function unwatchedCodes(kind: Unwatched, ids: readonly (number | null | undefined)[]): string[] {

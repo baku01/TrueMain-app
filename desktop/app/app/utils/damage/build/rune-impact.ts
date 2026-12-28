@@ -150,6 +150,11 @@ function onImpact(owner: BuildContext, impact: Impact): ImpactChange | undefined
   // A hit born from another one never went through `onCast`.
   if (impact.origin === 'impact') change.multiplier = 1
   if (owner.side === 'attacker') {
+    // Glacial Augment's rays outlast an immobilization by three seconds and are not timed.
+    // Read here: by `afterImpact` this hit's own root or stun is already running.
+    const { counters, time } = impact
+    if (find(owner, 8351))
+      counters.glacialRays = counters.lockEnd != null && before(time, after(counters.lockEnd, 3)) ? 1 : 0
     const amplify = amplification(owner, impact)
     if (amplify) {
       if (impact.source === '8369') missingRune(

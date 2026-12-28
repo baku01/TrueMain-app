@@ -214,6 +214,8 @@ describe('rune triggers on a real build resolver', () => {
   it('counts Glacial Augment rays for three seconds after a root', () => {
     const { scenario, run } = morgana({ runes: [{ id: 8351 }, { id: 8126 }] }, [q(), aa(2.5)])
     expect(run().combo.total).toBeNull()
+    // The hit that roots cannot have rays of its own root behind it.
+    expect(run().line('Q').total).toBe(80)
     scenario.combo = [q(), aa(5.5)]
     expect(run().combo.total).toBe(80 + 56)
   })

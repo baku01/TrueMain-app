@@ -5,6 +5,7 @@ import { actionStats } from '~/utils/damage/action-stats'
 import { castings } from '~/utils/damage/champions/casting'
 import { prepare } from '~/utils/damage/prepare'
 import { combat } from '~/utils/damage/timeline'
+import { unwatched } from '~/utils/damage/wiki'
 import { calc, champion, modified, named, num, setup, spell, stat } from './motor-fixtures'
 
 // Every number below is the 16.24 champion file's (CharacterRecords/Root and the
@@ -409,5 +410,19 @@ describe('cooldowns that start after the effect', () => {
       expect(['cast', 'hit', 'channel', 'spent', 'unknown'], id + key).toContain(button.starts)
       if (button.starts === 'hit') expect(button.attack, id + key).toBe(true)
     }
+    expect(Object.keys(unwatched.rotations)).toEqual(Object.keys(castings))
+  })
+
+  it('names the values without a file on the rotation alone in a newer patch', () => {
+    const { scenario, data, run } = play(ezreal, 6, weave)
+    const codes = () => {
+      const { rotation, fight, combo } = run()
+      expect(rotation!.total).toBeGreaterThan(0)
+      return [rotation!, fight, combo].map(line => line.assumptions.includes('wikiChampion:81'))
+    }
+    expect(codes()).toEqual([false, false, false])
+    scenario.patch = data.patch = '16.25.1'
+    data.review = { rules: '16.24', items: new Set(), runes: new Set(), spells: new Set() }
+    expect(codes()).toEqual([true, false, false])
   })
 })

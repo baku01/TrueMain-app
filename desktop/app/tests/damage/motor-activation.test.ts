@@ -3,6 +3,7 @@ import type { InitialEffect } from '~/utils/damage'
 import { expect, it } from 'vitest'
 import { activation, activations, noRepeat, policyFor } from '~/utils/damage/champions/activation'
 import { kits } from '~/utils/damage/champions'
+import { controlEnd } from '~/utils/damage/control'
 import { initialOptions, initialState } from '~/utils/damage/initial'
 import { Unavailable } from '~/utils/damage/errors'
 import { baseStats } from '~/utils/damage/stats'
@@ -47,7 +48,8 @@ it('each reviewed button declares independent, repeated, zero or unsupported dam
           key, time: 0, step: 0, rank: 1, level: 11, counters, conditions, numbers, stats,
           base: stats, attacker: stats, target: stats, currentHealth: 1000,
           ranks: scenario.attacker.ranks, isolated: false, equipped: false, speed: {}, crit: 'never',
-          note: () => {}, spell: (_, name) => name === 'StacksPerProc' ? 2 : 10,
+          note: () => {}, controlEnd: (kind, seconds) => controlEnd(kind, c.time, seconds, 0),
+          spell: (_, name) => name === 'StacksPerProc' ? 2 : 10,
           value: (_, name) => name === 'MaxStacks' && [110, 161].includes(id) ? 3 : thresholds[name] ?? 1,
         }
         const press = () => {

@@ -196,11 +196,20 @@ describe('tenacity', () => {
     input.scenario.combo = [{ key: 'AA' }, { key: 'AA', delay: 0.6 }, { key: 'AA', delay: 0.2 }]
     input.run()
     // Isolated lines run first, so only the timed combo carries these instants.
-    expect(seen).toContainEqual([0.6, ['silence'], undefined])
+    // Lux's attacks control nothing and the silence states its kind and length,
+    // so every source is known. A silence is no immobilization.
+    expect(seen).toContainEqual([0.6, ['silence'], false])
     input.scenario.targets[0]!.items = [{ id: 3111 }]
     seen.length = 0
     input.run()
+    expect(seen).toContainEqual([0.8, [], false])
+    // The slow of Blade of the Ruined King has no declared length here, so nothing proves an absence.
+    input.scenario.attacker.items = [{ id: 3153 }]
+    seen.length = 0
+    input.run()
     expect(seen).toContainEqual([0.8, [], undefined])
+    expect(seen).not.toContainEqual([0.8, [], false])
+    input.scenario.attacker.items = []
     input.scenario.combo = [{ key: 'Q' }]
     expect(input.run().combo.events[0]?.control).toEqual({ kind: 'root', start: 0, end: expect.closeTo(1.4) })
   })

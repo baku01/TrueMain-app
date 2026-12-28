@@ -11,6 +11,7 @@ import { failure, numeric, refuse } from './errors'
 import { attackSpeed, measured, noFight } from './fight'
 import { valueAt } from './formula'
 import { manaPurse } from './purse'
+import { rotationPremises } from './review'
 import { combat } from './timeline'
 
 const limit = 512
@@ -207,6 +208,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
   }
 
   if (championId === 61) note('ball')
+  rotationPremises(input.scenario).forEach(note)
   const left = ({ key, reason }: RotationInfo) =>
     (key === 'AA' || isSkill(key)) && reason && reason !== 'idle' && reason !== 'unlearned'
   if (rows.some(left)) note('rotationPartial')

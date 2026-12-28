@@ -1,7 +1,7 @@
 import type { BuildContext, ControlKind, DamageHit, DamageRune, Impact, ImpactOutcome } from '../types'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
-import { findRune as find, missingRune, procSource as proc } from './rune-state'
+import { missingRune, procSource as proc } from './rune-state'
 
 // Runes that answer what happens in a fight: values and readings for
 // `rune-impact`. Values: CommunityDragon 16.24 game/perks.cdtb.bin.json;
@@ -81,8 +81,7 @@ export function cheapShot(owner: BuildContext, rune: DamageRune, outcome: Impact
     if (!stated) {
       // Unknown is not free. A step declared free is the one thing that settles it.
       if (!outcome.controlsKnown && conditions.impaired !== false) refuse('passive')
-      // Glacial Augment's rays outlast the immobilization by three seconds and are not timed.
-      if (find(owner, 8351) && counters.lockEnd != null && before(time, after(counters.lockEnd, 3))) refuse('passive')
+      if (counters.glacialRays) refuse('passive')
       return
     }
   }
