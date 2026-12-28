@@ -16,6 +16,8 @@ Part of the [decision log](../decisions.md). Format: **Decision** — why — `s
 
 **Bind local Jev work to the request and provider selected at click time.** Cancel it when the request ends or the provider changes. A Local click must never reach the paid TypeSafe API. (2026-12-28) — #26.
 
+**A long local read waits for the player.** Verdict reads four questions a batch, one pass of the model, and one batch at a time, so each has its own time limit. A read projected past a minute on this computer asks before going on, can be stopped from the button, and shows no partial ranking when stopped: a stopped Ask again keeps the previous ranking, marked as such, only while the draft is the same. The paid API is never offered as the way out: the player chose Local. Without a compatible graphics card a whole pick takes longer than a champion select leaves. (2026-12-28) — #22.
+
 **Share one Teacher download per session.** Only the current session with a waiting request may save the model, so a late download cannot undo removal. (2026-12-28) — #26.
 
 **Start League client reads and event subscription together.** Replay buffered events in order and reconcile the gameflow phase so a match found during startup is not missed. (2026-12-28) — #26.

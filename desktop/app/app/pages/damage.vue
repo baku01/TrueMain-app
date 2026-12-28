@@ -1,44 +1,38 @@
 <script setup lang="ts">
 import { getActiveLocale } from '#common/utils/i18n'
-import { comboText, copy, gold, marksKey, resetSpeeds, scenario, skills, type Side, type Trial } from '~/components/damage-calc/scenario'
-import { explicitZero, hasBuildSpeed, optionName, startingOptions } from '~/components/damage-calc/starting'
-import InitialFields from '~/components/damage-calc/InitialFields.vue'
+import { copy, marksKey, minorPatch, resetSpeeds, scenario, type Side, type Trial } from '~/components/damage-calc/scenario'
+import { hasBuildSpeed, optionName, startingOptions } from '~/components/damage-calc/starting'
 import { manaBudget } from '~/components/damage-calc/mana'
-import Equipment from '~/components/damage-calc/Equipment.vue'
+import { whole } from '~/components/damage-calc/results'
+import AttackerEditor from '~/components/damage-calc/AttackerEditor.vue'
+import InitialFields from '~/components/damage-calc/InitialFields.vue'
 import ComboEditor from '~/components/damage-calc/ComboEditor.vue'
+import ComboStrip from '~/components/damage-calc/ComboStrip.vue'
+import CompareResults from '~/components/damage-calc/CompareResults.vue'
 import NumberField from '~/components/damage-calc/NumberField.vue'
 import EstimateTable from '~/components/damage-calc/EstimateTable.vue'
+import ResultDetails from '~/components/damage-calc/ResultDetails.vue'
+import SideNotes from '~/components/damage-calc/SideNotes.vue'
 import TargetEditor from '~/components/damage-calc/TargetEditor.vue'
 import BuildSearch from '~/components/damage-calc/BuildSearch.vue'
 import ScenarioLibrary from '~/components/damage-calc/ScenarioLibrary.vue'
-import AssumptionFields from '~/components/damage-calc/AssumptionFields.vue'
+import PatchNotice from '~/components/damage-calc/PatchNotice.vue'
 
 const { t } = useT()
 const {
-  board, side, current, selected, enemy, catalogue, abilities, details, data, results, valid,
+  board, side, current, selected, enemy, catalogue, details, data, results, valid,
   open, compare, discardB, addTarget, removeTarget, retry, failure, pending, rosterError, engineItems,
   catalogueError, cataloguePending, partialData, invalid, championStatic, canShare, verifyMana,
+  choice, patchFailed, unchecked,
 } = useDamageScenario()
-const tabs = ['attacker', 'target', 'combo', 'search', 'library'] as const
-const tab = ref<typeof tabs[number]>('attacker')
+const tabs = ['attacker', 'target', 'combo', 'search'] as const
+// The scenario library opens from the header, not from a second button among the tabs.
+const tab = ref<typeof tabs[number] | 'library'>('attacker')
 const attacker = computed(() => current.value.attacker)
 const automaticSpeed = computed(() => hasBuildSpeed(attacker.value, data.value))
-const sequence = computed(() => comboText(current.value.combo, catalogue.value.items))
 const name = (id?: number) => catalogue.value.champions.find(c => c.championId === id)?.name || '#' + id
 const diff = computed(() => results.value?.differences?.[selected.value])
-const manaNumber = new Intl.NumberFormat(getActiveLocale(), { maximumFractionDigits: 3 })
-const manaText = (n: number) => manaNumber.format(n)
 const differentMarks = computed(() => !!board.value.b && JSON.stringify(enemy.value.marks ?? []) !== JSON.stringify(enemy.value.marksB ?? []))
-const format = new Intl.NumberFormat(getActiveLocale(), { maximumFractionDigits: 2, signDisplay: 'exceptZero' })
-const delta = (n?: number | null) => n == null || !Number.isFinite(n) ? '—' : format.format(n)
-function loadout(trial: Trial) {
-  const { items, runes, spells } = trial.attacker
-  return [
-    ...items.map(i => catalogue.value.items[i.id]),
-    ...runes.map(r => catalogue.value.runes[r.id]),
-    ...spells.map(id => catalogue.value.spells[id]),
-  ].filter(asset => !!asset)
-}
 const input = computed(() => {
   const active = copy(scenario(board.value, current.value))
   resetSpeeds(active)
@@ -62,25 +56,31 @@ const scores = computed(() => {
   function score(trial: Trial, key: Side) {
     const id = trial.attacker.championId
     const output = results.value?.[key]
-    const pool = output?.targets[selected.value]?.mana
-    const mana = manaBudget(trial, pool, data.value?.champions[id], championStatic(id))
-    return { title: key.toUpperCase() + ' · ' + name(id), trial, output, initial: initialSummary(trial, key), mana }
+    const result = output?.targets[selected.value]
+    const statics = championStatic(id)
+    const mana = manaBudget(trial, result?.mana, data.value?.champions[id], statics)
+    const changed = !!data.value?.champions[id]?.changes?.length
+    return {
+      key, trial, result, statics, mana, changed, spells: trial.attacker.spells,
+      assumptions: output?.assumptions ?? [], initial: initialSummary(trial, key),
+      title: key.toUpperCase() + ' · ' + name(id),
+    }
   }
   return b ? [score(a, 'a'), score(b, 'b')] : [score(a, 'a')]
 })
 const activeMana = computed(() => scores.value[side.value === 'a' ? 0 : 1]?.mana)
+const compared = computed(() => {
+  const [a, b] = scores.value
+  return a?.result && b?.result ? { a: { ...a, result: a.result }, b: { ...b, result: b.result } } : null
+})
+const source = (score: typeof scores.value[number]) => ({ catalogue: catalogue.value, statics: score.statics, spells: score.spells })
 
-function setChampion(id: number | null) {
-  if (id && id !== attacker.value.championId) {
-    attacker.value.championId = id
-    delete attacker.value.conditions
-    delete attacker.value.initial
-    delete attacker.value.mana
-    const zeros = startingOptions(attacker.value, 'attacker').filter(o => explicitZero(o.key))
-    if (zeros.length) attacker.value.initial = zeros.map(o => ({ key: o.key, stacks: 0 }))
-    for (const opponent of board.value.targets) Reflect.deleteProperty(opponent, marksKey(side.value))
-    for (const step of current.value.combo) delete step.conditions
-  }
+function editCombo(key: Side) {
+  side.value = key
+  tab.value = 'combo'
+}
+function championChanged() {
+  for (const opponent of board.value.targets) Reflect.deleteProperty(opponent, marksKey(side.value))
 }
 function apply(ids: number[]) {
   resetSpeeds(current.value)
@@ -105,7 +105,7 @@ function apply(ids: number[]) {
       </PageHeader>
 
       <div class="flex flex-wrap items-center gap-2">
-        <strong class="text-sm">{{ t('dc.estimated') }} · {{ t('dc.patch', { patch: board.patch || '…' }) }}</strong>
+        <strong class="text-sm">{{ t('dc.estimated') }} · {{ t('dc.patch', { patch: choice?.patch || '…' }) }}</strong>
         <div class="ml-auto flex flex-wrap items-center gap-1">
           <span class="mr-1 text-sm">{{ t('dc.targets') }}</span>
           <button
@@ -118,6 +118,11 @@ function apply(ids: number[]) {
             <UIcon name="i-tabler-plus" />
           </button>
         </div>
+      </div>
+      <PatchNotice v-if="choice" :choice="choice" />
+      <div v-if="unchecked" class="dc-panel flex flex-wrap items-center justify-between gap-2 text-sm">
+        {{ t('dc.unchecked') }}
+        <button class="dc-btn" @click="retry">{{ t('dc.retry') }}</button>
       </div>
       <div v-if="catalogueError || rosterError" role="alert" class="dc-panel flex flex-wrap items-center justify-between gap-2">
         {{ t('dc.catalogueError') }}
@@ -139,53 +144,11 @@ function apply(ids: number[]) {
               {{ t('dc.' + key) }}
             </button>
           </div>
-          <div v-if="tab === 'attacker'" class="grid gap-3">
-            <ChampionPicker
-              :champion-id="attacker.championId" :champions="catalogue.champions" :clearable="false"
-              :placeholder="t('dc.champion')" trigger-class="w-full" @update:champion-id="setChampion"
-            />
-            <div class="dc-fields">
-              <NumberField v-model="attacker.level" :label="t('dc.level')" :min="1" :max="18" />
-              <label class="grid gap-1 text-sm">
-                {{ t('dc.crit') }}
-                <select v-model="current.crit" class="dc-input">
-                  <option v-for="mode in ['never', 'average', 'always']" :key="mode" :value="mode">{{ t('dc.' + mode) }}</option>
-                </select>
-              </label>
-            </div>
-            <p class="text-sm">{{ t('dc.critHint') }}</p>
-            <fieldset>
-              <legend class="mb-1 text-sm font-semibold">{{ t('dc.ranks') }}</legend>
-              <div class="grid grid-cols-4 gap-1">
-                <div v-for="key in skills" :key="key" :title="abilities.find(a => a.key === key)?.name">
-                  <img v-if="details?.championSpells[key]?.iconUrl" class="mb-1 size-8 rounded" :src="details.championSpells[key]?.iconUrl" alt="">
-                  <NumberField v-model="attacker.ranks[key]" :label="key" :max="6" />
-                </div>
-              </div>
-            </fieldset>
-            <InitialFields
-              :key="side + attacker.championId" v-model="attacker.initial" :attacker="attacker" owner="attacker"
-              :context="side.toUpperCase() + ' · ' + name(attacker.championId)"
-            />
-            <div v-if="activeMana" class="grid gap-1 text-sm">
-              <div class="dc-fields">
-                <NumberField
-                  :key="side" v-model="attacker.mana" :label="t('dc.mana')" :context="t('dc.maxMana') + ' ' + manaText(activeMana.maximum)"
-                  :max="activeMana.maximum" optional step="any" :placeholder="t('dc.full')"
-                />
-                <p class="pb-2 tabular-nums">{{ t('dc.maxMana') }} {{ manaText(activeMana.maximum) }}</p>
-              </div>
-              <p>{{ t('dc.manaHint') }}</p>
-            </div>
-            <button v-else-if="attacker.mana != null" class="dc-btn" @click="delete attacker.mana">
-              {{ t('dc.resetMana') }} · {{ manaText(attacker.mana) }}
-            </button>
-            <Equipment :key="side" :model-value="attacker" :catalogue="catalogue" @inventory="resetSpeeds(current)" />
-            <AssumptionFields
-              v-model="attacker.conditions" :champion-id="attacker.championId" :attacker="attacker" attack
-              :automatic-speed="automaticSpeed"
-            />
-          </div>
+          <h2 v-if="tab === 'library'" class="font-display font-semibold">{{ t('dc.library') }}</h2>
+          <AttackerEditor
+            v-if="tab === 'attacker'" :model-value="current" :catalogue="catalogue" :statics="details" :data="data"
+            :mana="activeMana" :side="side" :name="name(attacker.championId)" @champion="championChanged"
+          />
           <TargetEditor
             v-else-if="tab === 'target'" :key="selected" v-model="enemy"
             :count="board.targets.length" :catalogue="catalogue" @duplicate="addTarget(true)" @remove="removeTarget"
@@ -209,14 +172,11 @@ function apply(ids: number[]) {
           />
         </section>
         <section class="min-w-0 space-y-3">
-          <div class="dc-panel flex flex-wrap items-end justify-between gap-2">
-            <button class="min-w-0 flex-1 text-left" @click="tab = 'combo'">
-              <span class="text-sm">{{ t('dc.combo') }} {{ side.toUpperCase() }} · {{ t('dc.edit') }}</span>
-              <strong class="mt-1 block break-words">{{ sequence || t('dc.emptyCombo') }}</strong>
-            </button>
-            <NumberField v-model="board.duration" :label="t('dc.window')" :min="1" :max="120" class="w-32" />
+          <div v-if="patchFailed" role="alert" class="dc-panel flex flex-wrap justify-between gap-2">
+            {{ t('dc.patchError') }}
+            <button class="dc-btn" @click="retry">{{ t('dc.retry') }}</button>
           </div>
-          <div v-if="!board.patch || pending || cataloguePending" class="dc-panel" role="status">
+          <div v-else-if="!board.patch || pending || cataloguePending" class="dc-panel" role="status">
             {{ t(rosterError ? 'dc.catalogueError' : 'dc.loading') }}
           </div>
           <p v-else-if="invalid" class="dc-panel" role="alert">{{ t('dc.' + invalid) }}</p>
@@ -225,45 +185,57 @@ function apply(ids: number[]) {
             <button class="dc-btn" @click="retry">{{ t('dc.retry') }}</button>
           </div>
           <template v-else>
-            <p v-if="differentMarks && diff?.combo == null" class="dc-panel text-sm">{{ t('dc.differentMarks') }}</p>
-            <p v-else-if="diff" class="dc-panel text-sm tabular-nums">
-              <strong>A − B</strong> · {{ t('dc.combo') }} {{ delta(diff.combo) }} · {{ t('dc.dps') }} {{ delta(diff.dps) }}
-              · {{ t('dc.ttk') }} {{ delta(diff.timeToKill) }}
-            </p>
-            <div class="dc-tables" :class="{ paired: board.b }">
-              <template v-for="score in scores" :key="score.title">
-                <EstimateTable
-                  v-if="score.output?.targets[selected]" :result="score.output.targets[selected]!"
-                  :assumptions="score.output.assumptions" :title="score.title" :catalogue="catalogue"
-                >
-                  <p v-if="score.initial" class="text-sm tabular-nums">{{ t('dc.initial') }} · {{ score.initial }}</p>
-                  <div v-if="score.mana" class="space-y-1 text-sm tabular-nums">
-                    <p>{{ t('dc.manaPool', {
-                      available: manaText(score.mana.available), max: manaText(score.mana.maximum),
-                      base: manaText(score.mana.base), bonus: manaText(score.mana.bonus),
-                    }) }}</p>
-                    <p v-if="score.mana.short" role="alert" class="font-semibold">
-                      {{ t('dc.manaShort', { cost: manaText(score.mana.cost!) }) }}
-                    </p>
-                    <p v-else-if="score.mana.cost == null">{{ t('dc.unknownCost') }}</p>
+            <template v-for="score in scores" :key="score.key">
+              <p v-if="score.changed" class="dc-panel text-sm font-semibold">
+                <template v-if="board.b">{{ score.title }}: </template>{{ t('dc.championChanged', { patch: minorPatch(board.patch) }) }}
+              </p>
+              <p v-if="score.mana?.short" role="alert" class="dc-panel text-sm font-semibold">
+                <template v-if="board.b">{{ score.title }}: </template>{{ t('dc.manaShort', { cost: whole(score.mana.cost) }) }}
+              </p>
+            </template>
+            <template v-if="board.b">
+              <p v-if="differentMarks && diff?.combo == null" class="dc-panel text-sm">{{ t('dc.differentMarks') }}</p>
+              <CompareResults
+                v-if="compared" :a="compared.a" :b="compared.b" :difference="diff" :comparable="!differentMarks"
+                :catalogue="catalogue"
+              >
+                <template #combo>
+                  <div class="flex flex-wrap items-end gap-2">
+                    <ComboStrip
+                      v-for="score in scores" :key="score.key" :combo="score.trial.combo" :source="source(score)"
+                      :label="t('dc.editCombo', { side: score.key.toUpperCase() })" @edit="editCombo(score.key)"
+                    />
+                    <NumberField v-model="board.duration" :label="t('dc.window')" :min="1" :max="120" class="ml-auto w-32" />
                   </div>
-                  <div v-if="board.b" class="grid gap-1 text-sm">
-                    <p>
-                      {{ t('dc.level') }} {{ score.trial.attacker.level }} ·
-                      {{ t('dc.cost', { gold: gold(score.trial.attacker.items, catalogue.items) ?? t('dc.unknown') }) }}
-                    </p>
-                    <div class="flex flex-wrap gap-1">
-                      <img
-                        v-for="(asset, i) in loadout(score.trial)" :key="i"
-                        :src="asset.iconUrl" :alt="asset.name" :title="asset.name" class="size-6 rounded"
-                      >
-                    </div>
-                    <p>{{ comboText(score.trial.combo, catalogue.items) || '—' }}</p>
-                  </div>
-                </EstimateTable>
-                <p v-else class="dc-panel" role="alert">{{ t('dc.error') }}</p>
-              </template>
-            </div>
+                </template>
+              </CompareResults>
+              <p v-else class="dc-panel" role="alert">{{ t('dc.error') }}</p>
+              <section v-for="score in scores" :key="score.key" class="dc-panel min-w-0 space-y-2">
+                <h3 class="font-display font-semibold">{{ score.title }}</h3>
+                <SideNotes :trial="score.trial" :catalogue="catalogue" :initial="score.initial" :mana="score.mana" compared />
+                <ResultDetails
+                  v-if="score.result" :result="score.result" :assumptions="score.assumptions" :catalogue="catalogue"
+                />
+              </section>
+            </template>
+            <template v-for="score in scores" v-else :key="score.key">
+              <EstimateTable
+                v-if="score.result" :result="score.result" :assumptions="score.assumptions" :title="score.title"
+                :catalogue="catalogue" :statics="score.statics" :spells="score.spells"
+              >
+                <template #combo>
+                  <ComboStrip
+                    :combo="score.trial.combo" :source="source(score)"
+                    :label="t('dc.editCombo', { side: score.key.toUpperCase() })" @edit="editCombo(score.key)"
+                  />
+                </template>
+                <template #window>
+                  <NumberField v-model="board.duration" :label="t('dc.window')" :min="1" :max="120" class="w-32" />
+                </template>
+                <SideNotes :trial="score.trial" :catalogue="catalogue" :initial="score.initial" :mana="score.mana" />
+              </EstimateTable>
+              <p v-else class="dc-panel" role="alert">{{ t('dc.error') }}</p>
+            </template>
           </template>
         </section>
       </div>
@@ -274,8 +246,6 @@ function apply(ids: number[]) {
 <style>
 .dc { container-type: inline-size; color: var(--ui-text-highlighted); }
 .dc-layout { display: grid; gap: 1rem; align-items: start; grid-template-columns: minmax(18rem, 29%) minmax(0, 1fr); }
-.dc-tables { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
-.dc-tables.paired { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dc-panel { background: var(--tm-pane); border: 1px solid var(--ui-border); border-radius: .875rem; padding: .875rem; }
 .dc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: .5rem; align-items: end; }
 .dc-input, .dc-btn {
@@ -290,6 +260,17 @@ function apply(ids: number[]) {
 }
 .dc-input { min-width: 0; max-width: 100%; }
 .dc-input::placeholder { color: var(--ui-text-muted); opacity: 1; }
+/* The arrow keys still step: only the browser's own arrows go. */
+.dc input[type=number] { appearance: textfield; }
+.dc input[type=number]::-webkit-inner-spin-button, .dc input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.dc select.dc-input {
+  appearance: none;
+  padding-right: 1.75rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - .9rem) 50%, calc(100% - .6rem) 50%;
+  background-size: .3rem .3rem;
+  background-repeat: no-repeat;
+}
 .dc-btn { cursor: pointer; display: inline-flex; justify-content: center; align-items: center; gap: .25rem; }
 .dc-btn[aria-pressed=true] { box-shadow: inset 0 -3px var(--ui-primary); font-weight: 700; }
 .dc-btn:disabled { cursor: default; border-style: dashed; color: var(--ui-text-muted); }
@@ -299,13 +280,7 @@ function apply(ids: number[]) {
 .dc h1 { white-space: normal; overflow: visible; }
 .dc-btn:enabled:hover { border-color: var(--ui-primary); }
 .dc :focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
-@container (max-width: 66rem) {
-  .dc-layout:has(.paired) { grid-template-columns: minmax(0, 1fr); }
-}
 @container (max-width: 39rem) {
   .dc-layout { grid-template-columns: minmax(0, 1fr); }
-}
-@container (max-width: 34rem) {
-  .dc-tables.paired { grid-template-columns: minmax(0, 1fr); }
 }
 </style>

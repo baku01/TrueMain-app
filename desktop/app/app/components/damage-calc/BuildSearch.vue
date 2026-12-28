@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { getActiveLocale } from '#common/utils/i18n'
-import { calculateDamage, damageReason } from '~/utils/damage'
+import { calculateDamage } from '~/utils/damage'
+import { reasonText } from './reasons'
+import { seconds, tenth, whole } from './results'
 import type { DamageData, DamageScenario } from '~/utils/damage/types'
 import { createDamageShop, searchBuilds, type Search } from '~/utils/damage/build'
+import { unwatched, unwatchedCodes } from '~/utils/damage/wiki'
 import { byId, type Catalogue } from './scenario'
 import AssetPicker from './AssetPicker.vue'
 import NumberField from './NumberField.vue'
@@ -10,7 +12,6 @@ import NumberField from './NumberField.vue'
 const props = defineProps<{ input: DamageScenario, data?: DamageData, catalogue: Catalogue, items: Catalogue['items'], valid: boolean }>()
 defineEmits<{ apply: [ids: number[]] }>()
 const { t } = useT()
-const locale = getActiveLocale()
 const shop = computed(() => createDamageShop(props.items))
 const query = reactive<Search>({ pool: [], slots: 1, budget: 10000, objective: 'combo' })
 const free = computed(() => 6 - props.input.attacker.items.length)
@@ -28,6 +29,13 @@ function cancel() {
 }
 watch([query, () => JSON.stringify(props.input), () => props.data, shop], cancel)
 onUnmounted(cancel)
+
+const scoreText = (score: number) => query.objective === 'combo'
+  ? whole(score)
+  : query.objective === 'dps' ? tenth(score) : seconds(score)
+
+// Candidates bring their own caveats: the card above only knows the equipped build's.
+const caveats = (ids: number[]) => props.data?.patch.startsWith(unwatched.patch + '.') ? [] : unwatchedCodes('items', ids)
 
 async function run() {
   cancel()
@@ -82,12 +90,13 @@ async function run() {
     <div v-if="answer" class="grid gap-2">
       <p role="status">{{ t('dc.evaluated', { count: answer.evaluated, skipped: answer.skipped }) }}</p>
       <p v-if="!answer.best.length">{{ t('dc.noBuild') }}</p>
-      <p v-for="reason in answer.reasons" :key="reason">{{ damageReason(reason, locale) }}</p>
+      <p v-for="reason in answer.reasons" :key="reason">{{ reasonText(reason, catalogue) }}</p>
       <div v-for="choice in answer.best" :key="choice.ids.join('-')" class="rounded-lg bg-elevated p-2">
         <p>{{ choice.ids.map(id => catalogue.items[id]?.name).join(' + ') }}</p>
         <p class="my-2 font-semibold tabular-nums">
-          {{ t(query.objective === 'timeToKill' ? 'dc.ttk' : 'dc.' + query.objective) }} {{ choice.score.toLocaleString(locale) }} · {{ t('dc.cost', { gold: choice.cost }) }}
+          {{ t(query.objective === 'timeToKill' ? 'dc.ttk' : 'dc.' + query.objective) }} {{ scoreText(choice.score) }} · {{ t('dc.cost', { gold: choice.cost }) }}
         </p>
+        <p v-for="code in caveats(choice.ids)" :key="code" class="mb-2 text-xs">{{ reasonText(code, catalogue) }}</p>
         <button class="dc-btn" @click="$emit('apply', choice.ids)">{{ t('dc.apply') }}</button>
       </div>
     </div>

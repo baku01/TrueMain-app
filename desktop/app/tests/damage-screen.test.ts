@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translate } from '#common/utils/i18n'
 import { NAV_GROUPS, navSection } from '~/utils/nav'
 import type { DamageData, DamageLine } from '~/utils/damage/types'
-import { loadDamageData } from '~/utils/damage'
+import { chooseDamagePatch, damageReason, loadDamageData } from '~/utils/damage'
 import { boardLink, maxBytes, readBoard } from '~/components/damage-calc/exchange'
 import { copy, knownIds, moveStep, newBoard, scenario, target } from '~/components/damage-calc/scenario'
 import { useDamageScenario } from '~/composables/useDamageScenario'
@@ -18,8 +18,15 @@ import AssetPicker from '~/components/damage-calc/AssetPicker.vue'
 
 vi.mock('~/utils/damage', async (original) => {
   const api = await original<typeof import('~/utils/damage')>()
-  return { ...api, loadDamageData: vi.fn() }
+  return { ...api, chooseDamagePatch: vi.fn(), loadDamageData: vi.fn() }
 })
+// The calculator reads its own catalogue: these tests hand it the one they already describe.
+vi.mock('~/composables/useDamageAssets', () => ({
+  useDamageAssets: () => {
+    const shared = (globalThis as unknown as { useStaticData: () => Record<string, unknown> }).useStaticData()
+    return { ...shared, engineItems: shared.items }
+  },
+}))
 
 const patch = '16.24.1'
 const catalogue = {
@@ -50,6 +57,7 @@ beforeEach(() => {
     }),
   }
   for (const [key, value] of Object.entries(mocks)) vi.stubGlobal(key, value)
+  vi.mocked(chooseDamagePatch).mockReset().mockResolvedValue({ patch, game: patch, rules: '16.24', reason: null })
   vi.mocked(loadDamageData).mockReset().mockResolvedValue(data)
 })
 
@@ -122,6 +130,8 @@ describe('manual calculator', () => {
       .mockResolvedValueOnce({ patch, champions: { 22: { stats: {} } } })
     try {
       const editor = scope.run(() => useDamageScenario())!
+      // The first load starts once the patch is chosen.
+      await flushPromises()
       editor.current.value.attacker.championId = 22
       await flushPromises()
       resolveFirst(data)
@@ -134,7 +144,7 @@ describe('manual calculator', () => {
     }
   })
 
-  it('distinguishes a zero from missing damage and formats fractions in a partial result', () => {
+  it('distinguishes a zero from missing damage and leaves out the types that deal nothing', () => {
     const hit: DamageLine = {
       key: 'AA', state: 'estimated', total: 100, byType: { physical: 100, magic: 0, true: 0 },
       reason: null, healthLost: 75, healthLostPercent: 0.075, events: [], assumptions: [],
@@ -143,20 +153,34 @@ describe('manual calculator', () => {
       key: 'P', state: 'unsupported', reason: 'passive', total: null, byType: null,
       healthLost: null, healthLostPercent: null, events: [], assumptions: [],
     }
+    const harmless: DamageLine = {
+      key: 'W', state: 'noDamage', reason: null, total: 0, byType: { physical: 0, magic: 0, true: 0 },
+      healthLost: 0, healthLostPercent: 0, events: [], assumptions: [],
+    }
     const view = mount(EstimateTable, {
+      global,
       props: {
         title: 'A', assumptions: ['fresh'], catalogue,
         result: {
-          target: target('dummy'), lines: [hit, unknown], combo: { ...hit, key: 'combo' },
+          target: target('dummy'), lines: [hit, unknown, harmless], combo: { ...hit, key: 'combo' },
           fight: { ...unknown, key: 'fight', duration: 6, dps: null, timeToKill: null, reason: 'fight' },
         },
       },
     })
     expect(view.text()).toContain(translate('en', 'dc.partial'))
-    expect(view.text()).toContain('7.5%')
-    expect(view.findAll('dd').map(el => el.text())).toEqual(['100', '—', '—'])
-    expect(view.findAll('tbody')[0]!.findAll('td')[1]!.text()).toMatch(/0$/)
-    expect(view.findAll('tbody')[1]!.findAll('td')[1]!.text()).toMatch(/—$/)
+    expect(view.findAll('dd').map(el => el.text())).toEqual([
+      '100', '—', translate('en', 'dc.unsupported') + ' · ' + damageReason('fight', 'en'),
+    ])
+    const [attack, passive, none] = view.get('ul[aria-label]').findAll('li').map(el => el.text())
+    expect(attack).toContain('100')
+    expect(attack).toContain(translate('en', 'damage.meter.physical'))
+    expect(attack).not.toContain(translate('en', 'damage.meter.magic'))
+    expect(attack).toContain(translate('en', 'dc.percentLife', { percent: '7.5%' }))
+    expect(attack).toContain(translate('en', 'dc.healthLost', { value: '75' }))
+    expect(passive).toContain(translate('en', 'dc.unsupported'))
+    expect(passive).not.toMatch(/\d/)
+    expect(none).toContain(translate('en', 'dc.noDamage'))
+    expect(none).not.toMatch(/\d/)
     view.unmount()
   })
 
@@ -168,7 +192,7 @@ describe('manual calculator', () => {
     const add = () => view.get('[aria-label="Add target"]')
     for (let i = 0; i < 5; i++) await add().trigger('click')
     expect(add().attributes('disabled')).toBeDefined()
-    expect(view.text()).toContain('6 · Dummy')
+    expect(view.text()).toContain('6 · ' + translate('en', 'dc.dummy'))
     expect(vi.mocked(loadDamageData)).toHaveBeenCalledTimes(1)
     view.unmount()
   })

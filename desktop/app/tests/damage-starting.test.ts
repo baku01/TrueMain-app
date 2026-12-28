@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { translate } from '#common/utils/i18n'
-import { loadDamageData } from '~/utils/damage'
+import { chooseDamagePatch, loadDamageData } from '~/utils/damage'
 import { boardLink, inspectBoard, readBoard } from '~/components/damage-calc/exchange'
 import { copy, newBoard, resetSpeeds, scenario, target } from '~/components/damage-calc/scenario'
 import { choices, conditionLabel, validConditions } from '~/components/damage-calc/conditions'
@@ -17,8 +17,15 @@ import { champion, setup } from './damage/motor-fixtures'
 
 vi.mock('~/utils/damage', async (original) => {
   const api = await original<typeof import('~/utils/damage')>()
-  return { ...api, loadDamageData: vi.fn() }
+  return { ...api, chooseDamagePatch: vi.fn(), loadDamageData: vi.fn() }
 })
+// The calculator reads its own catalogue: these tests hand it the one they already describe.
+vi.mock('~/composables/useDamageAssets', () => ({
+  useDamageAssets: () => {
+    const shared = (globalThis as unknown as { useStaticData: () => Record<string, unknown> }).useStaticData()
+    return { ...shared, engineItems: shared.items }
+  },
+}))
 
 const patch = '16.24.1'
 const catalogue = {
@@ -52,6 +59,7 @@ beforeEach(() => {
     }),
   }
   for (const [key, value] of Object.entries(mocks)) vi.stubGlobal(key, value)
+  vi.mocked(chooseDamagePatch).mockReset().mockResolvedValue({ patch, game: patch, rules: '16.24', reason: null })
   vi.mocked(loadDamageData).mockReset().mockResolvedValue({ patch, champions: { 99: { stats: {} }, 22: { stats: {} } } })
 })
 
@@ -209,7 +217,7 @@ it('uses rank costs, warns below the cost and restores full mana when cleared', 
     expect(view.text()).toContain(translate('en', 'dc.manaShort', { cost: '140' }))
     await input().setValue('')
     expect(trial.attacker.mana).toBeUndefined()
-    expect(view.text()).toContain('Mana 598.39/598.39')
+    expect(view.text()).toContain('Mana 598/598')
   }
   finally {
     view.unmount()

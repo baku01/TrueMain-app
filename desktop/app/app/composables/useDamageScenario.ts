@@ -1,12 +1,10 @@
 import type { DamageData, DamageResult, DamageComparison } from '~/utils/damage/types'
-import { calculateDamage, compareDamage, loadDamageData } from '~/utils/damage'
+import { calculateDamage, chooseDamagePatch, compareDamage, loadDamageData } from '~/utils/damage'
 import { byId, copy, newBoard, scenario, target, type Board, type Catalogue, type Side } from '~/components/damage-calc/scenario'
 import { inspectBoard } from '~/components/damage-calc/exchange'
-import { quickAbilities } from '~/utils/ability-data'
-import { DDRAGON, toItemsMap, type ItemListResponse } from '~/utils/static-data'
-import { getActiveLocale } from '#common/utils/i18n'
 import { kitItemGroups, RIFT_SPELLS } from '~/utils/kit-items'
 import { createResolveBuild } from '~/utils/damage/build'
+import { useDamageAssets } from '~/composables/useDamageAssets'
 
 interface Results {
   a: DamageResult
@@ -17,8 +15,25 @@ interface Results {
 /** The only inputs are the manual board and patch assets. Never subscribe to a game session. */
 export function useDamageScenario() {
   const roster = useChampionStatics()
-  const assets = useStaticData()
-  const board = useState<Board>('damage-board-v1', () => newBoard(roster.patch.value))
+  const board = useState<Board>('damage-board-v1', () => newBoard(''))
+  const revision = ref(0)
+  // One patch for the whole tab, picked by the engine. Never the roster's newest by default.
+  const choice = shallowRef<Awaited<ReturnType<typeof chooseDamagePatch>>>()
+  const patchFailed = ref(false)
+  const patch = computed(() => choice.value?.patch ?? '')
+  watch(revision, async (_, __, invalidate) => {
+    let stale = false
+    invalidate(() => { stale = true })
+    patchFailed.value = false
+    try {
+      const next = await chooseDamagePatch()
+      if (!stale) choice.value = next
+    }
+    catch {
+      if (!stale && !choice.value) patchFailed.value = true
+    }
+  }, { immediate: true })
+  const assets = useDamageAssets(patch)
   const side = ref<Side>('a')
   const selected = ref(0)
   const current = computed(() => (side.value === 'b' && board.value.b) || board.value.a)
@@ -46,13 +61,12 @@ export function useDamageScenario() {
     runes: perks.value,
   }))
   const champion = computed(() => current.value.attacker.championId)
-  watch([() => board.value.a.attacker.championId, () => board.value.b?.attacker.championId, roster.loaded], ([a, b, ready]) => {
+  watch([() => board.value.a.attacker.championId, () => board.value.b?.attacker.championId, roster.loaded, patch], ([a, b, ready]) => {
     if (!ready) return
     void assets.loadChampion(a)
     if (b && b !== a) void assets.loadChampion(b)
   }, { immediate: true })
   const details = computed(() => assets.championStatic(champion.value))
-  const abilities = computed(() => quickAbilities(details.value))
 
   function open(value: Board) {
     selected.value = 0
@@ -90,37 +104,14 @@ export function useDamageScenario() {
   }
 
   const numbers = shallowRef<DamageData>()
-  const revision = ref(0)
-  // The effect parser reads en_US stat labels. The editor keeps the player's language.
-  const english = shallowRef<Catalogue['items']>()
-  const shopError = ref(false)
-  const shopPending = ref(false)
-  watch([roster.patch, revision], async ([patch], _, invalidate) => {
-    if (getActiveLocale() === 'en' || !patch) return
-    let stale = false
-    invalidate(() => { stale = true })
-    shopError.value = false
-    shopPending.value = true
-    english.value = undefined
-    try {
-      const file = await $fetch<ItemListResponse>(DDRAGON + '/' + patch + '/data/en_US/item.json', { timeout: 10000, retry: 1 })
-      if (!stale) english.value = toItemsMap(file, patch)
-    }
-    catch {
-      if (!stale) shopError.value = true
-    }
-    finally {
-      if (!stale) shopPending.value = false
-    }
-  }, { immediate: true })
-  const engineItems = computed(() => getActiveLocale() === 'en' ? assets.items.value : english.value ?? {})
+  const engineItems = assets.engineItems
   const data = computed<DamageData | undefined>(() => {
     const raw = numbers.value
     if (!raw) return undefined
     const resolveBuild = createResolveBuild(raw.patch, engineItems.value, assets.runeTree.value, raw.champions)
     return { ...raw, resolveBuild }
   })
-  const pending = ref(false)
+  const loading = ref(false)
   const failure = ref(false)
   const rosterError = roster.failed
   const ids = computed(() => {
@@ -128,29 +119,34 @@ export function useDamageScenario() {
     return [...new Set([a.attacker.championId, b?.attacker.championId, ...targets.map(x => x.championId)]
       .filter((id): id is number => !!id))].sort((x, y) => x - y)
   })
-  const request = computed(() => [roster.patch.value, revision.value, ...ids.value].join(':'))
+  const request = computed(() => [patch.value, revision.value, ...ids.value].join(':'))
   const partialData = computed(() => !!numbers.value && ids.value.some(id => !numbers.value?.champions[id]?.bin))
+  // A check the data source could not run: builds using that list are not calculated.
+  const unchecked = computed(() => {
+    const review = numbers.value?.review
+    return !!review && [review.items, review.runes, review.spells].includes(null)
+  })
   watch(request, async (_, __, invalidate) => {
-    const patch = roster.patch.value
+    const version = patch.value
     let stale = false
     invalidate(() => { stale = true })
-    board.value.patch = patch
+    if (version) board.value.patch = version
     numbers.value = undefined
     failure.value = false
-    pending.value = !!patch
-    if (!patch) return
+    loading.value = !!version
+    if (!version) return
     const wanted = ids.value
     try {
-      const loaded = await loadDamageData(patch, wanted)
+      const loaded = await loadDamageData(version, wanted)
       if (stale) return
-      if (loaded.patch !== patch || !wanted.some(id => loaded.champions[id])) failure.value = true
+      if (loaded.patch !== version || !wanted.some(id => loaded.champions[id])) failure.value = true
       else numbers.value = loaded
     }
     catch {
       if (!stale) failure.value = true
     }
     finally {
-      if (!stale) pending.value = false
+      if (!stale) loading.value = false
     }
   }, { immediate: true })
 
@@ -185,10 +181,10 @@ export function useDamageScenario() {
     const ids = [value.a, value.b].flatMap(trial =>
       trial?.attacker.mana == null ? [] : [trial.attacker.championId])
     if (!ids.length) return
-    const patch = value.patch
-    const raw = await loadDamageData(patch, [...new Set(ids)])
-    if (roster.patch.value !== patch || raw.patch !== patch) return 'verifyMana'
-    const resolveBuild = createResolveBuild(patch, engineItems.value, assets.runeTree.value, raw.champions)
+    const version = value.patch
+    const raw = await loadDamageData(version, [...new Set(ids)])
+    if (patch.value !== version || raw.patch !== version) return 'verifyMana'
+    const resolveBuild = createResolveBuild(version, engineItems.value, assets.runeTree.value, raw.champions)
     for (const trial of [value.a, value.b]) {
       if (!trial || trial.attacker.mana == null) continue
       const input = scenario(value, trial)
@@ -205,10 +201,11 @@ export function useDamageScenario() {
     board.value[key]?.attacker.mana == null || results.value?.[key]?.targets.some(t => !!t.mana)))
 
   return {
-    board, side, current, selected, enemy, catalogue, details, abilities, data, results, valid,
-    open, compare, discardB, addTarget, removeTarget, retry, failure, pending, rosterError,
+    board, side, current, selected, enemy, catalogue, details, data, results, valid,
+    open, compare, discardB, addTarget, removeTarget, retry, failure, rosterError, choice, patchFailed, unchecked,
+    pending: computed(() => !patchFailed.value && (!choice.value || loading.value)),
     engineItems, partialData, invalid, championStatic: assets.championStatic, verifyMana, canShare,
-    catalogueError: computed(() => assets.unavailable.value || shopError.value),
-    cataloguePending: computed(() => assets.pending.value || shopPending.value),
+    catalogueError: assets.unavailable,
+    cataloguePending: assets.pending,
   }
 }

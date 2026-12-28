@@ -79,6 +79,25 @@ export function moveStep(steps: ComboStep[], from: number, to: number) {
   steps.splice(to, 0, steps.splice(from, 1)[0]!)
 }
 
+// Champions whose abilities take more points than 5, or an ultimate more than 3.
+const deepRanks: Record<number, Partial<Record<typeof skills[number], number>>> = {
+  43: { R: 4 }, // Karma
+  60: { R: 4 }, // Elise
+  76: { R: 4 }, // Nidalee
+  77: { Q: 6, W: 6, E: 6, R: 6 }, // Udyr
+  126: { Q: 6, W: 6, E: 6 }, // Jayce
+  523: { Q: 6, W: 6, E: 6 }, // Aphelios
+}
+
+/** A saved rank above the usual limit stays visible. */
+export function rankLimit(championId: number, key: typeof skills[number], current: number) {
+  return Math.max(current, deepRanks[championId]?.[key] ?? (key === 'R' ? 3 : 5))
+}
+
+export function minorPatch(patch: string) {
+  return patch.split('.').slice(0, 2).join('.')
+}
+
 export function comboText(steps: ComboStep[], items: Catalogue['items']) {
   return steps.map(step => step.itemId ? items[step.itemId]?.name || '#' + step.itemId : step.key).join(' → ')
 }

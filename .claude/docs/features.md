@@ -320,15 +320,30 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   `components/damage-calc/`, engine in `utils/damage/`, #27) — an estimate for Summoner's Rift from a scenario the
   player builds by hand, outside the match. It reads static patch files only (Data Dragon, Community Dragon).
   - **Does:** attacker champion, level, ability ranks, items, runes, summoner spells, starting state and mana; up to
-    six targets (dummy, three editable profiles, or a champion with its build); a combo of up to 32 steps, reordered
-    by drag or keyboard; damage by type and health lost per ability, attack and combo; basic-attack-only DPS and time
-    to kill over a set window; A against B; build search over up to ten candidate items; 25 local scenarios, a
-    `truemain://damage/v1#` link pasted into the tab, and JSON file export and import.
-  - **Refuses** ("not calculated", with the reason): any patch but 16.24; champions without rules (56 have them, and
-    some of their buttons are still refused); items with an unreviewed effect, and Imperial Mandate on the attacker;
-    some runes, among them Conqueror, Lethal Tempo, Hail of Blades and First Strike on the attacker and Bone Plating
-    and Unflinching on the target; hit timings it cannot order; a result that depends on how long control lasts on a
-    target with tenacity; health lost and time to kill when average critical strikes make them random.
+    six targets (practice dummy, three editable profiles, or a champion with its build); a combo of up to 32 steps,
+    reordered by drag or keyboard; damage by type and health lost per ability, attack and combo; basic-attack-only DPS
+    and time to kill over a set attack window; A against B; build search over up to ten candidate items; 25 local
+    scenarios, a `truemain://damage/v1#` link pasted into the tab, and JSON file export and import.
+  - **Screen:** one build shows the combo total with its share of the target's health, a physical/magic/true bar, the
+    attack-only figures and one row per ability with its icon and a bar; a type appears only above zero, and health
+    lost only where it differs from the damage. A against B is one table of A, B and the difference, saying in words
+    who is ahead; it gives no difference between targets with different marks or between an impact and a full cast.
+    The combo, drawn with icons, opens its editor. Ranks are dots (up to 5, ultimate 3; more for Udyr, Jayce,
+    Aphelios, Karma, Elise and Nidalee). Scenarios open from the header; assumptions and combo hits start collapsed.
+  - **Patch:** the whole tab calculates on one patch, the newest of the reviewed season (from the reviewed patch,
+    16.24, on) that both sources publish, and always shows its number (`utils/damage/patch.ts`). A notice says when it
+    trails the game's patch (data not out yet, or a new season not reviewed) and when it is newer than the reviewed
+    one, where changes in behaviour may not show. With no usable patch the tab offers a retry.
+  - **On a newer patch:** champion calculations, items, runes and summoner spells that differ from the reviewed ones
+    (`utils/damage/reviewed.json`) are refused, naming the item, rune or spell, as are buttons and marks whose
+    duration copied into the code moved; a changed champion carries a notice. If a list cannot be checked, builds
+    using it are not calculated. Values that have no patch file stay in use and are listed with the assumptions.
+  - **Refuses** ("not calculated", with the reason): a new season or a patch older than the reviewed one; champions
+    without rules (56 have them, and some of their buttons are still refused); items with an unreviewed effect, and
+    Imperial Mandate on the attacker; some runes, among them Conqueror, Lethal Tempo, Hail of Blades and First Strike
+    on the attacker and Bone Plating and Unflinching on the target; hit timings it cannot order; a result that depends
+    on how long control lasts on a target with tenacity; health lost and time to kill when average critical strikes
+    make them random.
   - **Partial:** a line that covers only an ability's impact says so.
   - **Not modelled:** movement, ability cooldowns and resource use (too little mana is only a warning).
   - **Not present:** overlay, live match read, kill signal, opening a scenario link from outside the app.
@@ -338,6 +353,14 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   Jev in draft or switching providers cancels local work. A Local click never calls TypeSafe (`utils/jev-ask.ts`,
   `src-tauri/src/jev.rs`, `jev_local.rs`). Concurrent requests share the Teacher download. Only the current session
   can save the model while a request still needs it (`jev_teacher.rs`).
+  Verdict reads the pick's questions four at a time, one batch after the other, each with its own 120 s limit
+  (`askBatches`). Without a compatible graphics card, as on Windows, a whole pick can take minutes: the Ask button
+  shows how many questions are read and stops the read, and one projected past a minute waits for the player to
+  continue or stop — before the first batch where this computer's pace is already saved (`utils/jev-pace.ts`,
+  in `localStorage`), else once a batch is measured, the one that loads the model left out. A stopped read shows
+  no ranking of its own — stopping an Ask again keeps the previous one, said to be so, while the draft is the same —; the batches read are kept while the app is open and the next ask goes on from them. Settings →
+  Integrations says so beside the Local mode (#22). A read whose first batch runs past its 120 s ends there, says this computer is too
+  slow for local reading right now and offers to try again. TypeSafe asks are unchanged and never offered as a way out.
   The shell stores the TypeSafe key in `jev-key` until the player removes it in Settings. It only returns the
   last four characters to the webview. One click can make several paid calls
   through batching and retries (`POST api.typesafe.ai/v1/systemone`, pinned to `jev-1.14.0`).

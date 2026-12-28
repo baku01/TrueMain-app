@@ -1,0 +1,91 @@
+<script setup lang="ts">
+import type { ChampionStaticData } from '#shared/types/static-data'
+import type { DamageData, ManaState } from '~/utils/damage/types'
+import AppSegmented from '~/components/AppSegmented.vue'
+import AssumptionFields from './AssumptionFields.vue'
+import Equipment from './Equipment.vue'
+import InitialFields from './InitialFields.vue'
+import NumberField from './NumberField.vue'
+import RankDots from './RankDots.vue'
+import { whole } from './results'
+import { rankLimit, resetSpeeds, skills, type Catalogue, type Side, type Trial } from './scenario'
+import { explicitZero, hasBuildSpeed, startingOptions } from './starting'
+
+const props = defineProps<{
+  catalogue: Catalogue
+  statics: ChampionStaticData | null
+  data?: DamageData
+  mana?: ManaState
+  side: Side
+  name: string
+}>()
+const emit = defineEmits<{ champion: [] }>()
+const trial = defineModel<Trial>({ required: true })
+const { t } = useT()
+const attacker = computed(() => trial.value.attacker)
+const automaticSpeed = computed(() => hasBuildSpeed(attacker.value, props.data))
+const crits = computed(() => (['never', 'average', 'always'] as const).map(value => ({ value, label: t('dc.' + value) })))
+const ability = (key: string) => props.statics?.championSpells[key]
+
+function setChampion(id: number | null) {
+  if (!id || id === attacker.value.championId) return
+  attacker.value.championId = id
+  delete attacker.value.conditions
+  delete attacker.value.initial
+  delete attacker.value.mana
+  const zeros = startingOptions(attacker.value, 'attacker').filter(o => explicitZero(o.key))
+  if (zeros.length) attacker.value.initial = zeros.map(o => ({ key: o.key, stacks: 0 }))
+  for (const step of trial.value.combo) delete step.conditions
+  emit('champion')
+}
+</script>
+
+<template>
+  <div class="grid gap-3">
+    <ChampionPicker
+      :champion-id="attacker.championId" :champions="catalogue.champions" :clearable="false"
+      :placeholder="t('dc.champion')" trigger-class="w-full" @update:champion-id="setChampion"
+    />
+    <div class="flex flex-wrap items-end gap-2">
+      <NumberField v-model="attacker.level" :label="t('dc.level')" :min="1" :max="18" class="w-20" />
+      <div class="grid min-w-0 flex-1 gap-1 text-sm">
+        <span aria-hidden="true">{{ t('dc.crit') }}</span>
+        <AppSegmented v-model="trial.crit" :items="crits" :aria-label="t('dc.crit')" class="min-h-9 !w-full [&>button]:flex-1" />
+      </div>
+    </div>
+    <p class="text-xs">{{ t('dc.critHint') }}</p>
+    <fieldset>
+      <legend class="mb-1 text-sm font-semibold">{{ t('dc.ranks') }}</legend>
+      <div v-for="key in skills" :key="key" class="flex items-center gap-2" :title="ability(key)?.name">
+        <img v-if="ability(key)?.iconUrl" class="size-7 rounded" :src="ability(key)?.iconUrl" alt="">
+        <span class="w-4 text-sm font-semibold">{{ key }}</span>
+        <RankDots
+          v-model="attacker.ranks[key]" :label="ability(key) ? key + ' · ' + ability(key)!.name : key"
+          :max="rankLimit(attacker.championId, key, attacker.ranks[key])"
+        />
+      </div>
+    </fieldset>
+    <InitialFields
+      :key="side + attacker.championId" v-model="attacker.initial" :attacker="attacker" owner="attacker"
+      :context="side.toUpperCase() + ' · ' + name"
+    />
+    <div v-if="mana" class="grid gap-1 text-sm">
+      <div class="dc-fields">
+        <NumberField
+          :key="side" v-model="attacker.mana" :label="t('dc.mana')" :context="t('dc.maxMana') + ' ' + whole(mana.maximum)"
+          :max="mana.maximum" optional step="any" :placeholder="t('dc.full')"
+        />
+        <p class="pb-2 tabular-nums">{{ t('dc.maxMana') }} {{ whole(mana.maximum) }}</p>
+      </div>
+      <p>{{ t('dc.manaHint') }}</p>
+    </div>
+    <button v-else-if="attacker.mana != null" class="dc-btn" @click="delete attacker.mana">
+      {{ t('dc.resetMana') }} · {{ whole(attacker.mana) }}
+    </button>
+    <Equipment :key="side" :model-value="attacker" :catalogue="catalogue" @inventory="resetSpeeds(trial)" />
+    <AssumptionFields
+      v-model="attacker.conditions" :champion-id="attacker.championId" :attacker="attacker" attack
+      :automatic-speed="automaticSpeed"
+    />
+  </div>
+</template>
