@@ -64,6 +64,7 @@ export const jayceHammer: Kit = {
   },
   // To the cannon: the next attack shreds. What the last change left unused is lost.
   R: (c) => {
+    landed(c)
     c.counters.mercury = 0
     c.counters.shred = 1
     return []

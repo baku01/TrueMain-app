@@ -48,6 +48,7 @@ export const pins: readonly Pin[] = [
   [117, 'LuluE', 'PixOnEnemyDuration', 4, 'pixAway'],
   [120, 'HecarimRapidSlash', 'BuffDuration', 8, 'rampage'],
   [145, 'KaisaPassive', 'PDuration', 4, 'plasma'],
+  [150, 'GnarW', 'MiniMarkDuration', 3.5, 'hyper'],
   [161, 'VelkozPassive', 'Duration', 7, 'research'],
   [201, 'BraumPassive', 'StackDuration', 4, 'braum'],
   [234, 'ViegoQ', 'MarkDuration', 4, 'ruined'],

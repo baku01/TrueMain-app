@@ -4,7 +4,7 @@ import { refuse } from '../errors'
 import { critMultiplier } from '../stats'
 import { nidalee } from './fighters'
 import { frenzy, premise } from './impacts'
-import { attack, hit } from './rule'
+import { attack, count, hit, utility } from './rule'
 
 // 76. Values: 16.24 nidalee.bin.json, by mScriptName and value name. Behaviour the file does not carry:
 // Prowl, Pounce, Takedown and Primal_Surge on wiki.leagueoflegends.com.
@@ -19,13 +19,28 @@ const physicalBlades = [3057, 3078, 6662, 3508, 3877, 2510]
 
 const hunted = (c: Cast) => before(c.time, c.counters.huntedUntil ?? 0)
 
+function hunt(c: Cast) {
+  c.counters.huntedUntil = after(c.time, huntSeconds)
+  c.counters.huntSpent = 0
+}
+
 export const nidaleeHuman: Kit = {
-  ...nidalee,
+  AA: attack,
   Q: (c) => {
     const hits = nidalee.Q!(c)
-    c.counters.huntedUntil = after(c.time, huntSeconds)
-    c.counters.huntSpent = 0
+    hunt(c)
     return hits
+  },
+  // Bushwhack: as on the isolated line, time zero is contact with an armed trap.
+  W: (c) => {
+    if (before(c.time, c.counters.trapDamageUntil ?? 0)) refuse('timing')
+    const ticks = count(c.value('Bushwhack', 'DotDuration'), 1, 32)
+    const amount = c.spell('Bushwhack', 'DamagePerSecond')
+    c.counters.trapDamageUntil = after(c.time, ticks)
+    hunt(c)
+    c.note('dot')
+    premise(c, 'W starts when the target steps on an armed trap', 'O W começa quando o alvo pisa na armadilha já armada')
+    return Array.from({ length: ticks }, (_, i) => ({ ...hit('magic', amount), delay: i + 1, periodic: true }))
   },
   // Kept when she turns into a cougar.
   E: (c) => {
@@ -33,6 +48,7 @@ export const nidaleeHuman: Kit = {
     premise(c, 'E is cast on Nidalee herself', 'O E é usado na própria Nidalee')
     return []
   },
+  R: utility,
 }
 
 /** Every number grows with the rank of R, whatever the rank of the button. */
@@ -66,4 +82,5 @@ export const nidaleeCougar: Kit = {
     return [hit('magic', c.spell(cat, 'TotalPounceDamage', c.ranks.R))]
   },
   E: c => [hit('magic', c.spell(cat, 'TotalSwipeDamage', c.ranks.R))],
+  R: utility,
 }

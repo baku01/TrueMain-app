@@ -3,7 +3,7 @@ import type { Prepared } from './prepare'
 import type { AbilityKey, ActionKey, BuildCooldowns, DamageAttacker, DamageData, DamageItem, RotationInfo, RotationPlan, RotationRow, SlotHaste } from './types'
 import { attackWindup, decimal, resourceType, spellScript } from './champion-stats'
 import { policyFor } from './champions/activation'
-import { castings } from './champions/casting'
+import { alternate, castings } from './champions/casting'
 import { failure, numeric, refuse } from './errors'
 import { spellRecord } from './formula'
 import { prepare } from './prepare'
@@ -12,8 +12,13 @@ export const skills: readonly AbilityKey[] = ['Q', 'W', 'E', 'R']
 export const isSkill = (key: ActionKey): key is AbilityKey => skills.includes(key as AbilityKey)
 export const rowId = ({ key, itemId }: { key: ActionKey, itemId?: number }) => key + (key === 'item' ? itemId : '')
 
-export function timingOf(championId: number, key: ActionKey): Timing | undefined {
-  const button = isSkill(key) ? castings[championId]?.[key] : undefined
+function timings({ scenario, initial }: Prepared) {
+  const id = scenario.attacker.championId
+  return initial.counters.form === 1 ? alternate[id]?.buttons : castings[id]
+}
+
+export function timingOf(input: Prepared, key: ActionKey): Timing | undefined {
+  const button = isSkill(key) ? timings(input)?.[key] : undefined
   return typeof button === 'object' ? button : undefined
 }
 
@@ -21,8 +26,12 @@ function list(holder: unknown): unknown[] | undefined {
   const values = (holder as { values?: unknown } | undefined)?.values
   return Array.isArray(values) ? values : undefined
 }
-const read = ({ numbers, scenario }: Prepared, key: AbilityKey) =>
-  ({ spell: spellRecord(numbers, spellScript(numbers, skills.indexOf(key))), rank: scenario.attacker.ranks[key] })
+function read({ numbers, scenario, initial }: Prepared, key: AbilityKey) {
+  const { championId, ranks } = scenario.attacker
+  const script = initial.counters.form === 1 ? alternate[championId]?.scripts[key] : undefined
+  const rank = championId === 76 && initial.counters.form === 1 ? ranks.R : ranks[key]
+  return { spell: spellRecord(numbers, script ?? spellScript(numbers, skills.indexOf(key))), rank }
+}
 
 /**
  * Seconds without haste. The file also holds `cooldownTime` and `mana`, which
@@ -82,14 +91,15 @@ function known(read: () => number) {
 function skill(input: Prepared, key: AbilityKey): RotationInfo {
   const { championId, ranks } = input.scenario.attacker
   const info: RotationInfo = { key, casts: 0, cooldown: null, castTime: null, cost: null, reason: null }
-  if (!ranks[key]) return { ...info, reason: 'unlearned' }
-  const timing = timingOf(championId, key)
+  if (!ranks[key] && !(championId === 76 && input.initial.counters.form === 1)) return { ...info, reason: 'unlearned' }
+  const timing = timingOf(input, key)
+  const button = timings(input)
+  if (input.snapshots && button?.[key] === 'idle') return { ...info, reason: 'idle' }
   Object.assign(info, {
     cooldown: known(() => hasted(baseCooldown(input, key), input.own.stats.abilityHaste + hasteOf(input, key))),
     castTime: timing ? known(() => castTime(input, key, timing, () => input.own.stats.attackSpeed)) : null,
     cost: known(() => manaCost(input, key)),
   })
-  const button = castings[championId]
   if (!button) return { ...info, reason: 'rotationKit' }
   if (!timing) return { ...info, reason: button[key] === 'idle' ? 'idle' : 'rotation' }
   try {
@@ -149,6 +159,7 @@ function extras({ spells, items }: DamageAttacker, { D, F, items: ready = {} }: 
 
 /** Every button of the attacker, in and out of rotations. */
 export function buttons(input: Prepared): RotationInfo[] {
+  if (input.snapshots && input.initial.counters.form == null) refuse('form')
   const { attacker } = input.scenario
   const refused = castings[attacker.championId] ? undefined : 'rotationKit'
   return [
@@ -158,21 +169,20 @@ export function buttons(input: Prepared): RotationInfo[] {
 }
 
 /** Whether the engine can only play this button once. */
-export function single(championId: number, key: ActionKey) {
-  return isSkill(key) && (timingOf(championId, key)?.starts === 'unknown' || policyFor(championId, key) === 'X')
+export function single(input: Prepared, key: ActionKey) {
+  return isSkill(key) && (timingOf(input, key)?.starts === 'unknown' || policyFor(input.scenario.attacker.championId, key) === 'X')
 }
 
 const finisherBelow = 0.4
 /** The rule the player reads as `rotationOrder`. It claims an order, never the best one. */
 export function suggest(input: Prepared, rows: readonly RotationInfo[]): RotationPlan {
-  const { championId } = input.scenario.attacker
   const place = { buff: 0, finisher: 2 }
   const order = rows.filter(({ key, reason }) => isSkill(key) && !reason).map((row) => {
-    const { role } = timingOf(championId, row.key)!
+    const { role } = timingOf(input, row.key)!
     return { row, role, group: role ? place[role] : 1 }
   }).sort((a, b) => a.group - b.group || b.row.cooldown! - a.row.cooldown!)
   const priority = order.map(({ row: { key }, role }): RotationRow => ({
-    key, ...(single(championId, key) && { uses: 1 }), ...(role === 'finisher' && { healthBelow: finisherBelow }),
+    key, ...(single(input, key) && { uses: 1 }), ...(role === 'finisher' && { healthBelow: finisherBelow }),
   }))
   if (rows.some(({ key, reason }) => key === 'AA' && !reason)) priority.push({ key: 'AA' })
   return { priority }

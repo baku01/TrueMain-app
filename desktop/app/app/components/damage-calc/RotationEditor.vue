@@ -33,7 +33,9 @@ const same = (a: { key: string, itemId?: number }, b: { key: string, itemId?: nu
   a.key === b.key && a.itemId === b.itemId
 const id = (row: { key: string, itemId?: number }) => row.key + (row.itemId ?? '')
 const outside = computed(() => options.value.filter(option => !plan.value.priority.some(row => same(row, option))))
-const source = computed(() => ({ catalogue: props.catalogue, statics: props.statics, spells: trial.value.attacker.spells }))
+const source = computed(() => ({
+  catalogue: props.catalogue, statics: props.statics, spells: trial.value.attacker.spells, attacker: trial.value.attacker,
+}))
 const shown = (row: { key: RotationRow['key'], itemId?: number }) => action(row.key, source.value, row.itemId)
 const info = (row: RotationRow) => options.value.find(option => same(option, row))
 const casts = (row: RotationRow) => props.result?.rows.find(option => same(option, row))?.casts

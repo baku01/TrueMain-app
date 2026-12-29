@@ -92,7 +92,21 @@ const deepRanks: Record<number, Partial<Record<typeof skills[number], number>>> 
 
 /** A saved rank above the usual limit stays visible. */
 export function rankLimit(championId: number, key: typeof skills[number], current: number) {
+  if (championId === 126 && key === 'R') return 1
   return Math.max(current, deepRanks[championId]?.[key] ?? (key === 'R' ? 3 : 5))
+}
+
+/** Apply free ranks on selection only. Reopening a saved scenario keeps the player's ranks. */
+export function startingRanks({ championId, level, ranks }: Trial['attacker'], previousId?: number) {
+  const earned = [6, 11, 16].filter(at => level >= at).length
+  if (championId === 126) ranks.R = 1
+  else if (championId === 60 || championId === 76) ranks.R = 1 + earned
+  else if (championId === 150 || previousId === 126 || previousId === 60 || previousId === 76)
+    ranks.R = championId === 43 ? 1 + earned : earned
+  if (previousId === 126 || championId === 60 || championId === 76 || championId === 150) {
+    for (const key of ['Q', 'W', 'E'] as const)
+      ranks[key] = Math.min(ranks[key], rankLimit(championId, key, 0))
+  }
 }
 
 export function minorPatch(patch: string) {

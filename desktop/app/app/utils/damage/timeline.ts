@@ -4,6 +4,8 @@ import type { Prepared } from './prepare'
 import type { AbilityKey, ComboStep, DamageHit, DamageLine, EffectContext } from './types'
 import { actionStats } from './action-stats'
 import { activation, roles } from './champions/activation'
+import { changeForm, repeatSlot, stanceOf } from './champions/forms'
+import { premise } from './champions/impacts'
 import { readsOwnHealth } from './champions/passives'
 import { after, before, elapsed, instant } from './clock'
 import { beforeCast, controlEnd, controlOnHit } from './control'
@@ -43,7 +45,8 @@ function resolveCast(input: Prepared, context: EffectContext, isolated: boolean,
     if (!own.effects.onCast) refuse('effect')
     return []
   }
-  const rank = key === 'P' || key === 'AA' ? 1 : attacker.ranks[key]
+  const cougar = attacker.championId === 76 && context.conditions.form === 'cougar'
+  const rank = key === 'P' || key === 'AA' ? 1 : cougar ? attacker.ranks.R : attacker.ranks[key]
   if (rank === 0) refuse('unlearned')
   const rule = kit[key]
   if (!rule) refuse(key === 'P' ? 'passive' : key === 'AA' ? 'attack' : 'ability')
@@ -71,12 +74,15 @@ function resolveCast(input: Prepared, context: EffectContext, isolated: boolean,
 
 /** One line being played. Casts and delayed impacts share its clock. Ties resolve by order of creation. */
 export function combat(input: Prepared, key: DamageLine['key'], window?: number, refund?: Cast['refund']) {
-  const { scenario, own, enemy } = input
+  const { scenario, enemy } = input
   const { championId, items, ranks } = scenario.attacker
   const isolated = key !== 'combo' && key !== 'fight'
   const notes = new Set(input.assumptions)
   const note = (code: string) => { notes.add(code) }
   const counters: Record<string, number> = Object.assign(Object.create(null), input.initial.counters)
+  if (input.snapshots && key === 'fight') {
+    premise({ note }, 'The fight stays in the starting form', 'A luta inteira usa a forma inicial')
+  }
   const queue = impactQueue(input, counters, window ?? Infinity, note)
   const { events, byType } = queue
 
@@ -93,15 +99,33 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
   function act(action: ComboStep, step: number, time: number, place: Place) {
     queue.flush(time)
     if (before(time, counters.channelUntil ?? 0)) refuse('timing')
+    const stance = stanceOf(championId, action.key, action.conditions, counters)
+    if (stance && step === 0 && input.initial.counters.form == null && input.initial.conditions.melee != null
+      && input.initial.conditions.melee !== stance.melee) refuse('form')
+    if (stance && key === 'fight' && stance.place !== input.initial.counters.form) refuse('form')
+    const mini = championId === 150 && stance?.place === 0
+    if (mini) premise({ note }, 'Gnar does not reach maximum Rage by himself', 'Gnar não chega à Fúria máxima sozinho')
+    if (mini && action.key === 'R') {
+      premise({ note }, 'R is only available in Mega form', 'O R só existe na forma Mega')
+      return idle(action, step, time)
+    }
     const role = roles[championId + action.key]
-    if (role === 'passive' && !isolated) {
+    if ((role === 'passive' || (mini && action.key === 'W')) && !isolated) {
       if (!ranks[action.key as AbilityKey]) refuse('unlearned')
       note('passiveStep')
       return idle(action, step, time)
     }
     const seen = role === 'attack' ? 'AA' : action.key
     const conditions = { ...input.initial.conditions, ...action.conditions }
-    const { stats: attacker } = actionStats(input, counters, time, action, step, conditions)
+    const snapshot = stance && input.snapshots?.get(stance.name)
+    const current = snapshot ? { ...input, ...snapshot } : input
+    const { own } = current
+    if (stance) {
+      conditions.form = stance.name
+      conditions.melee = stance.melee
+      for (const text of own.effects.assumptions ?? []) note(text)
+    }
+    const attacker = stance?.toggles ? { ...own.stats } : actionStats(current, counters, time, action, step, conditions).stats
     const armorReduction = before(time, counters.shredUntil ?? 0) ? numeric(counters.shredAmount) : 0
     if (action.conditions && ['souls', 'feastStacks', 'nasusStacks', 'silverStacks', 'shortFuse', 'splinters', 'deckStacks', 'soulHealth']
       .some(key => action.conditions?.[key] != null)) refuse('stacks')
@@ -116,20 +140,27 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
       conditions,
     }
     // The repeat window in our code came from a duration that has moved.
-    if (input.numbers.stale?.has(action.key) && counters['cast:' + action.key] != null) refuse('changed')
-    if (activation(championId, context, ranks.R) === 'zero') return idle(action, step, time)
+    if (input.numbers.stale?.has(action.key) && counters[repeatSlot(action.key, stance)] != null) refuse('changed')
+    if (activation(championId, context, ranks.R, stance) === 'zero') return idle(action, step, time)
     const guard = queue.balance === 0 ? 'dead' : queue.blurred ? 'randomHealth' : undefined
     const amendments: Amendment[] = []
     const asks: Asks = { note, refund, stated: action.conditions, amend: change => amendments.push(change) }
-    const hits: DamageHit[] = resolveCast(input, context, isolated, asks, guard)
-    if (role === 'switch') return idle(action, step, time)
+    const hits: DamageHit[] = resolveCast(current, context, isolated, asks, guard)
+    if (stance?.toggles) {
+      changeForm(stance, counters)
+      premise({ note }, 'R only changes form', 'O R só troca de forma')
+      return idle(action, step, time)
+    }
     context.key = seen
-    beforeCast(input, context, hits[0]?.type)
+    beforeCast(current, context, hits[0]?.type)
+    const contact = !stance || hits.length > 0
     const checked = checkedHealth(context, guard)
     const extra = own.effects.onCast?.(checked, hits)
     if (extra?.reason) refuse(extra.reason)
     if (extra?.hits) hits.push(...extra.hits)
     const response = enemy.effects.onCast?.(checked, hits)
+    // Cocoon stuns without a damage event to carry it.
+    if (championId === 60 && stance?.name === 'human' && action.key === 'E') controlOnHit(current, context)
     if (response?.reason) refuse(response.reason)
     if (response?.hits?.length || response?.amplify || response?.controls?.length || response?.refund) refuse('effect')
     // A kit whose own resource adds critical chance says when its strike is random.
@@ -140,7 +171,7 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
       random: random || (scenario.crit === 'average' && attacker.critChance > 0 && attacker.critChance < 1),
       amplify: type => numeric(extra?.amplify?.[type] ?? 0),
       scale: type => numeric(extra?.multipliers?.[type] ?? 1) * numeric(response?.multipliers?.[type] ?? 1),
-      first: event => controlOnHit(input, context, event),
+      first: contact ? event => controlOnHit(current, context, event) : undefined,
     })
     for (const change of amendments) queue.amend(change, place)
     queue.control(extra?.controls, conditions, place)

@@ -8,6 +8,7 @@ import InitialFields from './InitialFields.vue'
 import NumberField from './NumberField.vue'
 import RankDots from './RankDots.vue'
 import { prefill } from './defaults'
+import { formAbility, formNames, startingForm } from './forms'
 import { whole } from './results'
 import { rankLimit, resetSpeeds, skills, type Catalogue, type Side, type Trial } from './scenario'
 import { hasBuildSpeed } from './starting'
@@ -26,15 +27,25 @@ const { t } = useT()
 const attacker = computed(() => trial.value.attacker)
 const automaticSpeed = computed(() => hasBuildSpeed(attacker.value, props.data))
 const crits = computed(() => (['never', 'average', 'always'] as const).map(value => ({ value, label: t('dc.' + value) })))
-const ability = (key: string) => props.statics?.championSpells[key]
+const forms = computed(() => formNames[attacker.value.championId]?.map(value => ({ value, label: t('dc.option.' + value) })))
+const form = computed({
+  get: () => startingForm(attacker.value) ?? '',
+  set(value: string) {
+    const conditions = { ...attacker.value.conditions, form: value }
+    Reflect.deleteProperty(conditions, 'melee')
+    attacker.value.conditions = conditions
+  },
+})
+const ability = (key: string) => formAbility(key, props.statics, attacker.value)
 
 function setChampion(id: number | null) {
   if (!id || id === attacker.value.championId) return
+  const previousId = attacker.value.championId
   attacker.value.championId = id
   delete attacker.value.conditions
   delete attacker.value.initial
   delete attacker.value.mana
-  prefill(attacker.value)
+  prefill(attacker.value, previousId)
   for (const step of trial.value.combo) delete step.conditions
   emit('champion')
 }
@@ -46,6 +57,14 @@ function setChampion(id: number | null) {
       :champion-id="attacker.championId" :champions="catalogue.champions" :clearable="false"
       :placeholder="t('dc.champion')" trigger-class="w-full" @update:champion-id="setChampion"
     />
+    <div v-if="forms" class="crit grid gap-1 text-sm">
+      <span class="font-semibold">{{ t('dc.initialForm') }}</span>
+      <AppSegmented
+        v-model="form" :items="forms" :aria-label="t('dc.initialForm')"
+        class="min-h-9 !w-full [&>button]:flex-1"
+      />
+      <p v-if="form === 'mini'" class="text-xs">{{ t('dc.miniHint') }}</p>
+    </div>
     <div class="flex flex-wrap items-end gap-2">
       <NumberField v-model="attacker.level" :label="t('dc.level')" :min="1" :max="18" class="w-20" />
       <div class="crit grid w-full gap-1 text-sm">
@@ -62,8 +81,13 @@ function setChampion(id: number | null) {
       <div v-for="key in skills" :key="key" class="flex items-center gap-2" :title="ability(key)?.name">
         <img v-if="ability(key)?.iconUrl" class="size-7 rounded" :src="ability(key)?.iconUrl" alt="">
         <span class="w-4 text-sm font-semibold">{{ key }}</span>
+        <span v-if="attacker.championId === 126 && key === 'R' && attacker.ranks.R === 1" class="text-xs">
+          {{ t('dc.fixedRank') }}
+        </span>
         <RankDots
+          v-else
           v-model="attacker.ranks[key]" :label="ability(key) ? key + ' · ' + ability(key)!.name : key"
+          :min="key === 'R' && [60, 76, 126].includes(attacker.championId) ? 1 : 0"
           :max="rankLimit(attacker.championId, key, attacker.ranks[key])"
         />
       </div>

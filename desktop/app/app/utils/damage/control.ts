@@ -48,6 +48,15 @@ export function requested(input: Prepared, { kind, seconds }: ControlRequest, st
 
 /** 16.24 first-contact effects. Each starts AFTER its triggering hit. */
 const effects: Record<string, [ControlEffect['kind'], string, string]> = {
+  '60E:human': ['stun', 'EliseHumanE', 'BaseStunDuration'],
+  '126Q:hammer': ['slow', 'JayceToTheSkies', 'SlowDuration'],
+  '126E:hammer': ['airborne', 'JayceThunderingBlow', 'KnockbackDuration'],
+  '150Q:mini': ['slow', 'GnarQ', 'SlowDuration'],
+  '150Q:mega': ['slow', 'GnarBigQ', 'SlowDuration'],
+  '150W:mega': ['stun', 'GnarW', 'MegaStunDuration'],
+  '150E:mini': ['slow', 'GnarE', 'SlowDuration'],
+  '150E:mega': ['slow', 'GnarE', 'SlowDuration'],
+  '150R:mega': ['slow', 'GnarR', 'RCCDuration'],
   '99Q': ['root', 'LuxLightBinding', 'RootDuration'],
   '99E': ['slow', 'LuxLightStrikeKugel', 'SlowLingerDuration'],
   '25Q': ['root', 'MorganaQ', 'RootDuration'],
@@ -96,6 +105,9 @@ const effects: Record<string, [ControlEffect['kind'], string, string]> = {
 // The other buttons of the kits above that neither slow nor immobilize
 // (16.24 client descriptions). Any button in neither list is unknown.
 const harmless = new Set([
+  '60Q:human', '60W:human', '60Q:spider', '60W:spider', '60E:spider',
+  '76Q:human', '76W:human', '76E:human', '76Q:cougar', '76W:cougar', '76E:cougar',
+  '126W:hammer', '126Q:cannon', '126W:cannon', '126E:cannon',
   '99W', '99R', '25W', '25E', '103Q', '103W', '103R', '89W', '51Q', '51R', '54W', '54E',
   '86W', '86E', '86R',
   '8Q', '8R', '24Q', '24W', '24R', '34E', '39Q', '39W', '58Q', '58E', '58R', '64Q', '64W', '69E', '90W', '90E',
@@ -107,26 +119,36 @@ const harmless = new Set([
   '234Q', '234E', '887Q', '887W', '887E',
   '3Q', '7Q', '7W', '50Q', '50R', '79W', '127E', '143Q', '143W', '893Q', '893W',
 ])
-const reviewed = new Set([99, 25, 103, 89, 113, 51, 54, 86, 24, 254])
+const reviewed = new Set([99, 25, 103, 89, 113, 51, 54, 86, 24, 254, 60, 76, 126, 150])
 /** Whether any control of a known length has started in this line. */
 const dated = (counters: Readonly<Record<string, number>>) => Object.keys(counters).some(key => key.startsWith('cc:'))
 
 // 16.24.1 item.json, items whose own effect slows the target.
 const slowing = new Set([1101, 1107, 3050, 3116, 3143, 3146, 3153, 3869, 6631, 6662, 6694])
 
-export function controlOnHit(input: Prepared, context: EffectContext, event: DamageEvent) {
+function controlButton(input: Prepared, { key, conditions }: EffectContext) {
+  const button = input.scenario.attacker.championId + key
+  return input.snapshots ? button + ':' + conditions.form : button
+}
+
+export function controlOnHit(input: Prepared, context: EffectContext, event?: DamageEvent) {
   const { key, conditions, counters } = context
   if (conditions.ccImmune || (key !== 'Q' && key !== 'W' && key !== 'E' && key !== 'R')) return
-  const { championId, ranks } = input.scenario.attacker
-  const effect = effects[championId + key]
+  const { ranks } = input.scenario.attacker
+  const button = controlButton(input, context)
+  const effect = effects[button]
   if (!effect) return
-  const [kind, script, name] = effect
+  const [usual, script, name] = effect
+  const kind = button === '150R:mega' && conditions.wall === true ? 'stun' : usual
   const duration = optionalValue(input.numbers, script, name, ranks[key])
   if (!duration || duration < 0) {
     counters.otherControl = 1
     return
   }
-  event.control = { kind, start: event.time, end: controlEnd(kind, event.time, duration, input.tenacity) }
+  const start = event?.time ?? context.time
+  const control = { kind, start, end: controlEnd(kind, start, duration, input.tenacity) }
+  if (event) event.control = control
+  else startControl(counters, control)
 }
 
 /** Absence is only a fact for a reviewed kit with every earlier source timed.
@@ -141,7 +163,7 @@ export function beforeCast(input: Prepared, context: EffectContext, first?: Dama
     context.immobilized = false
     return
   }
-  const button = championId + key
+  const button = controlButton(input, context)
   const known = !!effects[button]
   const locked = before(time, counters.lockEnd ?? 0)
   if (locked) context.immobilized = true

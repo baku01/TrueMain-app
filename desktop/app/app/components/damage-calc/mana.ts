@@ -1,7 +1,11 @@
 import type { ChampionStaticData } from '#shared/types/static-data'
 import type { AbilityKey, ChampionNumbers, ManaState } from '~/utils/damage/types'
 import { activations, roles } from '~/utils/damage/champions/activation'
+import { formNames, startingForm, switchesOnR } from './forms'
 import { skills, type Trial } from './scenario'
+
+// Jayce's root spell list contains the hammer spells.
+const cannon = { Q: 'JayceShockBlast', W: 'JayceHyperCharge', E: 'JayceAccelerationGate' }
 
 // Patch 16.24: the current cost is mSpell.manaValues. The older mSpell.mana array
 // is stale on some spells (Tristana Q, Syndra E, Brand E), so it is never read.
@@ -37,21 +41,32 @@ function rankCost(key: AbilityKey, rank: number, numbers?: ChampionNumbers, deta
 export function comboCost({ attacker, combo }: Trial, numbers?: ChampionNumbers, details?: ChampionStaticData | null) {
   let sum = 0
   const used = new Set<AbilityKey>()
+  const id = attacker.championId
+  const form = startingForm(attacker)
+  // A stance switch is free. Do not price a mixed sequence from a single set of spells.
+  if (switchesOnR(id) && combo.some(step => step.key === 'R'))
+    return combo.some(step => ['Q', 'W', 'E'].includes(step.key)) ? null : 0
   for (const step of combo) {
     const key = skills.find(skill => step.key === skill)
     if (!key) continue
+    if (formNames[id]) {
+      if (!form || (step.conditions?.form != null && step.conditions.form !== form)) return null
+      if (id === 150) continue
+      if (form === 'spider' || form === 'cougar') return null
+    }
     // A passive as a step casts nothing, so it has no cost to read.
     if (roles[attacker.championId + key] === 'passive') continue
     if ((attacker.championId === 30 && key === 'E') || (attacker.championId === 32 && key === 'W')
       || (attacker.championId === 222 && key === 'Q')) return null
-    if (attacker.championId === 76 && (step.conditions?.form ?? attacker.conditions?.form) !== 'human') return null
     if (used.has(key)) {
       const policy = activations[attacker.championId]?.[skills.indexOf(key)]
       if (policy !== 'F' && !(policy === 'H' && key !== 'R')) return null
       if (attacker.championId === 161 && key === 'Q') return null
     }
     used.add(key)
-    const cost = rankCost(key, attacker.ranks[key], numbers, details)
+    const cost = form === 'cannon' && key !== 'R' && numbers
+      ? binCost(numbers, cannon[key], attacker.ranks[key])
+      : rankCost(key, attacker.ranks[key], numbers, form ? null : details)
     if (cost == null) return null
     sum += cost
   }

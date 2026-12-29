@@ -99,5 +99,8 @@ export function actionStats(
   if (speed) stats.attackSpeed += positive(championStat(numbers, 'attackspeedratio'), 'stats') * speed
   const result = built(input, stats, { phase, key: attack ? 'AA' : action.key, time, step, counters, conditions })
   if (rocket) launcher(input, stats)
+  if (active('kitUncappedUntil')) result.uncapped = true
+  if (phase === 'interval' && championId === 126 && active('chargedUntil') && !result.uncapped)
+    stats.attackSpeed = Math.min(3, stats.attackSpeed)
   return result
 }

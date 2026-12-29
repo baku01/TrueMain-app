@@ -1,5 +1,6 @@
 import type { Conditions } from '~/utils/damage/types'
 import { headshotWindow } from '~/utils/damage'
+import { canTransform, formNames } from './forms'
 
 export type Choice = readonly (boolean | string)[] | { min: number, max: number, step?: number | 'any' }
 type Fields = Record<string, Choice>
@@ -43,7 +44,7 @@ const champions: Record<number, [string, Fields][]> = {
   67: [['E', { wall: toggle }], ['', { silverStacks: count(2) }]],
   69: [['W', { ticks: count(19, 1) }]],
   75: [['', { nasusStacks: count(100000) }]],
-  76: [['AA Q W E', { form: ['human', 'cougar'] }], ['Q', { distance: ['min', 'max'] }]],
+  76: [['Q', { distance: ['min', 'max'] }]],
   79: [['Q', { charged: toggle }]],
   80: [['', { stacks: count(5) }], ['Q', { charged: toggle }], ['R', { center: toggle }]],
   82: [['Q', { multipleTargets: toggle }], ['', { stacks: count(3) }]],
@@ -66,12 +67,14 @@ const champions: Record<number, [string, Fields][]> = {
   120: [['', { bonusMoveSpeed: decimal(100000) }], ['AA E', { charged: toggle }]],
   121: [['Q', { isolation: toggle }], ['AA', { unseen: toggle }]],
   122: [['Q', { blade: toggle }], ['AA Q W R', { bleedStacks: count(5) }]],
+  126: [['Q', { gate: toggle }]],
   131: [['W', { orbs: count(3, 1) }], ['R', { pulled: count(5, 1) }]],
   134: [['W R', { upgraded: toggle }], ['R', { spheres: count(7, 3) }],
     ['Q W E R', { splinterEligible: toggle }], ['', { splinters: count(120) }]],
   142: [['Q', { maxRange: toggle }]],
   143: [['Q E', { plantHits: count(16), otherPlantHits: count(16), enragedPlants: toggle }]],
   145: [['Q', { evolvedQ: toggle, qMissiles: count(12, 1) }], ['W', { evolvedW: toggle }]],
+  150: [['E', { bounce: toggle }], ['R', { wall: toggle }]],
   157: [['E', { dashStacks: count(4) }]],
   161: [['W', { secondHit: decimal(120, Number.MIN_VALUE) }]],
   163: [['Q', { workedGround: toggle, rocks: count(5, 1) }], ['W E', { stones: count(4) }]],
@@ -101,6 +104,7 @@ const labels: Record<string, string> = {
   '3charged': 'chargedW', '7tether': 'etherealTether', '56tether': 'horrorTether',
   '79charged': 'fermented', '80charged': 'hurledQ', '120charged': 'fullRush', '887center': 'snipCentre',
   '164edge': 'outerW', '266edge': 'sweetSpot', '266tether': 'chain',
+  '150bounce': 'hopOnTarget', '150wall': 'throwIntoWall',
 }
 
 export function choices(id: number, scope: Scope, action?: string): Fields {
@@ -118,6 +122,12 @@ export function choices(id: number, scope: Scope, action?: string): Fields {
     immobilizes: toggle, newShield: decimal(100000, Number.MIN_VALUE), shieldDuration: decimal(100000, Number.MIN_VALUE),
   }
   if (scope === 'attacker') fields.shieldRemaining = decimal(100000)
+  const forms = formNames[id]
+  if (forms) {
+    delete fields.melee
+    if (scope === 'attacker') fields.form = forms
+    else if (id === 150 && (!action || canTransform(action))) fields.form = ['mega']
+  }
   for (const [slots, options] of champions[id] ?? []) {
     if (scope === 'attacker' || (slots && (!action || slots === '*' || slots.split(' ').includes(action))))
       Object.assign(fields, options)
@@ -139,6 +149,12 @@ export function validConditions(value: unknown, id: number, scope: Scope, action
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const allowed = choices(id, scope, action)
   return Object.entries(value).every(([key, v]) => {
+    // Older Nidalee scenarios could state her form per action and range separately.
+    if (id === 76 && scope !== 'target') {
+      if (key === 'melee') return typeof v === 'boolean'
+      if (key === 'form' && scope === 'step' && (!action || ['AA', 'Q', 'W', 'E'].includes(action)))
+        return v === 'human' || v === 'cougar'
+    }
     const choice = allowed[key]
     if (!Object.hasOwn(allowed, key) || !choice) return false
     if ('min' in choice) {

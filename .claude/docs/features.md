@@ -344,6 +344,11 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     who is ahead; it gives no difference between targets with different marks or between an impact and a full cast.
     The combo, drawn with icons, opens its editor. Ranks are dots (up to 5, ultimate 3; more for Udyr, Jayce,
     Aphelios, Karma, Elise and Nidalee). Scenarios open from the header; assumptions and combo hits start collapsed.
+  - **Forms** — choose the starting form below the champion picker. Jayce starts with the cannon, Elise and Nidalee
+    in human form. Their R switches forms. The combo shows which form casts each ability. The switch itself is free.
+    The app leaves the mana total unknown for a combo that includes a switch and a basic ability. Gnar starts in
+    Mini and his R deals no damage until he transforms. Select Mega at the start or mark the Q, W or R that
+    transforms him. The player specifies whether Mini lands on the target and whether Mega throws it into a wall.
   - **Patch:** the whole tab calculates on one patch, the newest of the reviewed season (from the reviewed patch,
     16.24, on) that both sources publish, and always shows its number (`utils/damage/patch.ts`). A notice says when it
     trails the game's patch (data not out yet, or a new season not reviewed) and when it is newer than the reviewed
@@ -353,7 +358,7 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     duration copied into the code moved; a changed champion carries a notice. If a list cannot be checked, builds
     using it are not calculated. Values that have no patch file stay in use and are listed with the assumptions.
   - **Refuses** ("not calculated", with the reason): a new season or a patch older than the reviewed one; champions
-    without rules (112 have them, and some of their buttons are still refused); items with an unreviewed effect, and
+    without rules (115 have them, and some of their buttons are still refused); items with an unreviewed effect, and
     Imperial Mandate on the attacker; runes it does not model, or whose trigger the scenario has to state and does
     not; hit timings it cannot order; a result that depends
     on how long control lasts on a target with tenacity; health lost and time to kill when average critical strikes

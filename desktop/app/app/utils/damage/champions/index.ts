@@ -27,7 +27,8 @@ import { masteryi, tryndamere } from './batch05-skirmishers'
 import { gwen, viego } from './batch05-skirmishers-blade'
 import { hecarim, olaf } from './batch05-skirmishers-brute'
 import { nocturne, trundle } from './batch05-skirmishers-night'
-import { chogath, darius, garen, nasus, nidalee, teemo } from './fighters'
+import { chogath, darius, garen, nasus, teemo } from './fighters'
+import { forms } from './forms'
 import { ahri, annie, brand, lux, morgana, ziggs } from './mages'
 import { ashe, ezreal, missFortune, vayne } from './marksmen'
 import { berserkerRage, bloodlust, shroud, warpath } from './passives'
@@ -36,7 +37,9 @@ import { soulFurnace } from './starting'
 
 export const kits: Record<number, Kit> = {
   1: annie, 17: teemo, 21: missFortune, 22: ashe, 25: morgana, 31: chogath,
-  63: brand, 67: vayne, 75: nasus, 76: nidalee, 81: ezreal, 86: garen,
+  63: brand, 67: vayne, 75: nasus, 81: ezreal, 86: garen,
+  // Keep one entry per champion in the roster. Each line selects its actual kit by form.
+  ...Object.fromEntries(Object.entries(forms).map(([id, set]) => [id, set.kits[0]])),
   99: lux, 103: ahri, 115: ziggs, 122: darius,
   ...batch01,
   ...batch02,

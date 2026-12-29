@@ -52,6 +52,12 @@ const strike: Timing = { cast: 'instant', starts: 'hit', attack: true }
  * for cast types, cooldown starts, locks and resets, against flags and cast times of the file.
  */
 export const castings: Readonly<Record<number, Partial<Record<AbilityKey, Button>>>> = {
+  // Initial forms. A rotation never presses the toggle or predicts a change of form.
+  60: { Q: cast, W: cast, E: cast, R: 'idle' },
+  76: { Q: cast, E: { ...cast, role: 'buff' }, R: 'idle' },
+  126: { Q: { ...instant, locked: 0.5 }, W: instant, E: cast, R: 'idle' },
+  // Catching the boomerang changes its cooldown, so only one throw has a known time.
+  150: { Q: { cast: 0.25, starts: 'unknown' }, W: 'idle', R: 'idle' },
   1: { Q: cast, W: cast, E: 'idle' },
   12: { Q: cast, W: instant, R: 'idle' },
   18: { Q: { cast: 'instant', starts: 'cast', role: 'buff' }, E: { cast: 'windup', starts: 'cast' }, R: cast },
@@ -73,4 +79,27 @@ export const castings: Readonly<Record<number, Partial<Record<AbilityKey, Button
   201: { Q: cast, W: 'idle', E: 'idle', R: cast },
   267: { Q: { cast: 'file', starts: 'cast', lands: 0.7 }, W: cast, R: cast },
   518: { Q: cast, W: 'idle', E: cast },
+}
+
+/** Spider, cougar, cannon and Mega. Scripts are the second set of buttons in the same champion bin. */
+export const alternate: Readonly<Record<number, {
+  scripts: Partial<Record<AbilityKey, string>>
+  buttons: Partial<Record<AbilityKey, Button>>
+}>> = {
+  60: {
+    scripts: { Q: 'EliseSpiderQCast', W: 'EliseSpiderW', E: 'EliseSpiderEInitial' },
+    buttons: { Q: cast, W: { ...instant, resets: true, role: 'buff' }, R: 'idle' },
+  },
+  76: {
+    scripts: { Q: 'Takedown', W: 'Pounce', E: 'Swipe' },
+    buttons: { Q: strike, R: 'idle' },
+  },
+  126: {
+    scripts: { Q: 'JayceShockBlast', W: 'JayceHyperCharge', E: 'JayceAccelerationGate' },
+    buttons: { Q: cast, W: { ...instant, starts: 'spent', resets: true, role: 'buff' }, E: { ...instant, role: 'buff' }, R: 'idle' },
+  },
+  150: {
+    scripts: { Q: 'GnarBigQ', W: 'GnarBigW', E: 'GnarBigE' },
+    buttons: { Q: { cast: 0.5, starts: 'unknown' }, W: cast, R: cast },
+  },
 }

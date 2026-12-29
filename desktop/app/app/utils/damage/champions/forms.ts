@@ -84,6 +84,11 @@ export function changeForm(stance: Stance, counters: Record<string, number>) {
   counters.form = 1 - stance.place
 }
 
+/** Rage Gene: Mega Gnar lasts fifteen seconds. Neither sustained mode predicts a transformation. */
+export function checkFormWindow(id: number, place: number | undefined, seconds: number) {
+  if (forms[id] && (place == null || (id === 150 && place === 1 && seconds > 15))) refuse('form')
+}
+
 /** Q in one form and Q in the other are two buttons, each with its own repeats, unless they share a cooldown. */
 export function repeatSlot(key: ActionKey, stance?: Stance) {
   return stance && !stance.shared ? `cast:${key}:${stance.place}` : `cast:${key}`

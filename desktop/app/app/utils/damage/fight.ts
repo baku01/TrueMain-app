@@ -4,6 +4,7 @@ import type { ComboStep, DamageLine, FightResult } from './types'
 import { actionStats } from './action-stats'
 import { beat } from './beat'
 import { attackWindup } from './champion-stats'
+import { checkFormWindow } from './champions/forms'
 import { premise } from './champions/impacts'
 import { after, before } from './clock'
 import { failure, refuse } from './errors'
@@ -36,6 +37,7 @@ function reloaded(input: Prepared, line: ReturnType<typeof combat>, now: number,
 
 /** Attacks back to back. The pause is one over the attack speed read right after each attack. */
 function attacks(input: Prepared, window: number): DamageLine {
+  checkFormWindow(input.scenario.attacker.championId, input.initial.counters.form, window)
   const line = combat(input, 'fight', window)
   const pace = beat()
   let time = 0

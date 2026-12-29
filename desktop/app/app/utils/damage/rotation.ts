@@ -5,6 +5,7 @@ import { actionStats } from './action-stats'
 import { beat } from './beat'
 import { baseCooldown, buttons, castTime, hasted, hasteOf, isSkill, manaCost, rowId, single, skills, suggest, timingOf } from './buttons'
 import { attackWindup } from './champion-stats'
+import { checkFormWindow } from './champions/forms'
 import { focused } from './champions/marksmen'
 import { after, before, compareTime, instant } from './clock'
 import { failure, numeric, refuse } from './errors'
@@ -45,7 +46,8 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
   const pace = beat()
   const opening = [...plan.opening ?? []]
   const attack = plan.priority.find(row => row.key === 'AA')
-  const charged = skills.find(key => timingOf(championId, key)?.starts === 'spent')
+  const charged = skills.find(key => timingOf(input, key)?.starts === 'spent')
+  const charges = championId === 126 ? 'charged' : 'spikes'
   /** When each button is ready again, and how often it was used. */
   const ready = new Map<string, number>()
   /** When each cooldown starts, which can still be ahead. */
@@ -69,7 +71,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     const { key, healthBelow } = row
     if (limited && row.uses != null && (uses.get(id) ?? 0) >= row.uses) {
       // A limit the engine needs, not one the player chose.
-      if (single(championId, key) && before(ready.get(id) ?? never, clock)) note('rotationPartial')
+      if (single(input, key) && before(ready.get(id) ?? never, clock)) note('rotationPartial')
       return Infinity
     }
     if (healthBelow != null) {
@@ -78,11 +80,12 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     }
     if (key === 'AA') return swing === never ? clock : Math.max(clock, swing - windup(row))
     const focus = { counters, ranks, time: clock, value: (script: string, name: string, rank = 1) => valueAt(numbers, script, name, rank) }
-    if (timingOf(championId, key)?.stacks && !focused(focus)) return Infinity
+    if (timingOf(input, key)?.stacks && !focused(focus)) return Infinity
     const cost = costOf(row)
     const back = Math.max(clock, ready.get(id) ?? never)
     // Without the mana the turn passes to the next button.
-    return cost && !before(clock, back) ? purse?.ready(cost, clock) ?? refuse('rotation') : back
+    const earliest = championId === 126 && key === 'Q' ? Math.max(back, counters.blowUntil ?? 0) : back
+    return cost && !before(clock, earliest) ? purse?.ready(cost, clock) ?? refuse('rotation') : earliest
   }
 
   /** The row to use now, or how long nothing is ready. */
@@ -111,7 +114,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
         // A cooldown that has not started has nothing to give back.
         if (at == null || !before(now, at) || order < 0) continue
         // No source tells whether the very hit that starts it already counts.
-        if (order === 0 && timingOf(championId, key)?.starts !== 'cast') refuse('timing')
+        if (order === 0 && timingOf(input, key)?.starts !== 'cast') refuse('timing')
         const cut = shrinks ? hasted(seconds, haste(key, now)) : seconds
         ready.set(key, after(now, Math.max(0, (at - now) * remaining - cut)))
       }
@@ -145,7 +148,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
   /** One attack, or an ability that is one. False: it would land after the window. */
   function strike(row: RotationRow) {
     const { key } = row
-    const timing = timingOf(championId, key)
+    const timing = timingOf(input, key)
     const wait = windup(row)
     if (!casts.length) clock = 0 - wait
     const start = clock
@@ -159,7 +162,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
     const { next, changed } = pace(release, attackSpeed(statsOf(row, release)))
     if (changed) note('attackInterval')
     swing = timing?.free ? never : next
-    if (charged && !counters.spikes && before(release, starts.get(charged) ?? never))
+    if (charged && !counters[charges] && before(release, starts.get(charged) ?? never))
       cool(charged, release, cooldown(charged, release))
     record(row, start, release, start, isSkill(key) ? cooldown(key, release) : undefined, timing?.starts === 'hit' ? release : start)
     clock = release
@@ -169,21 +172,21 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
 
   function use(row: RotationRow) {
     const { key, itemId } = row
-    const timing = timingOf(championId, key)
+    const timing = timingOf(input, key)
     const { channel = 0, lands = 0, locked = 0 } = timing ?? {}
     const wait = isSkill(key) && timing ? castTime(input, key, timing, () => speedOf(row)) : 0
     if (!casts.length) clock = 0 - wait
     const start = clock
     const release = after(start, wait)
     if (!before(release, window)) return false
-    if (uses.get(rowId(row)) && single(championId, key)) refuse('repeat')
+    if (uses.get(rowId(row)) && single(input, key)) refuse('repeat')
     line.act(row, casts.length, release, delay => lands || delay ? instant([release, lands, delay]) : release)
     line.flush(release)
     // The cost, and most cooldowns, count from the end of the cast time, before any channel.
     const done = channel ? after(release, -channel) : release
-    // `strike` brings the end of the spikes forward once the last one is spent.
+    // The last empowered attack can bring the cooldown forward.
     const from = timing?.starts === 'channel' ? numeric(counters.channelUntil, 'rotation')
-      : timing?.starts === 'spent' ? numeric(counters.spikesUntil, 'rotation') : done
+      : timing?.starts === 'spent' ? numeric(counters[charges + 'Until'], 'rotation') : done
     const back = isSkill(key) ? cooldown(key, Math.max(release, from))
       : key === 'item' ? own.effects.cooldowns?.items?.[itemId!] : own.effects.cooldowns?.[key as 'D' | 'F']
     record(row, start, release, done, back, from)
@@ -203,7 +206,7 @@ function play(input: Prepared, window: number, plan: RotationPlan, rows: readonl
         clock = next
         continue
       }
-      if (!(next.key === 'AA' || timingOf(championId, next.key)?.attack ? strike(next) : use(next))) break
+      if (!(next.key === 'AA' || timingOf(input, next.key)?.attack ? strike(next) : use(next))) break
       if (opening.length) opening.shift()
     }
   }
@@ -237,6 +240,7 @@ export function rotate(input: Prepared): RotationResult {
   let rows: RotationInfo[] = []
   let plan = rotation
   try {
+    checkFormWindow(input.scenario.attacker.championId, input.initial.counters.form, duration)
     rows = buttons(input)
     plan ??= suggest(input, rows)
     if (rows.some(row => row.reason === 'rotationKit')) refuse('rotationKit')

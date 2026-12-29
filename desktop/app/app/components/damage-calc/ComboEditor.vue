@@ -2,7 +2,8 @@
 import type { ChampionStaticData } from '#shared/types/static-data'
 import type { ComboStep } from '~/utils/damage/types'
 import ActionIcon from './ActionIcon.vue'
-import { action } from './results'
+import { comboActions } from './results'
+import { canTransform, comboForms, formAbility } from './forms'
 import { actions, moveStep, stepLimit, type Catalogue, type Trial } from './scenario'
 import NumberField from './NumberField.vue'
 import AssumptionFields from './AssumptionFields.vue'
@@ -15,13 +16,24 @@ const list = ref<HTMLOListElement>()
 const full = computed(() => trial.value.combo.length >= stepLimit)
 const items = computed(() => [...new Set(trial.value.attacker.items.map(item => item.id))])
 const itemName = (id: number) => props.catalogue.items[id]?.name || '#' + id
+const nextForm = computed(() => comboForms(trial.value.combo, trial.value.attacker).at(-1))
 const actionName = (key: string) => key === 'AA' ? t('dc.AA') : key
+function buttonTitle(key: string) {
+  if (!nextForm.value || !['Q', 'W', 'E', 'R'].includes(key)) return
+  return formAbility(key, props.statics, trial.value.attacker, nextForm.value)?.name
+}
 // D and F cast nothing until a spell sits in that slot.
 const addable = computed(() => actions.filter(key =>
   (key !== 'D' || trial.value.attacker.spells[0]) && (key !== 'F' || trial.value.attacker.spells[1])))
-const shown = computed(() => trial.value.combo.map(step => action(
-  step.key, { catalogue: props.catalogue, statics: props.statics, spells: trial.value.attacker.spells }, step.itemId,
-)))
+const shown = computed(() => comboActions(trial.value.combo, {
+  catalogue: props.catalogue, statics: props.statics, spells: trial.value.attacker.spells, attacker: trial.value.attacker,
+}))
+function transform(step: ComboStep, checked: boolean) {
+  const conditions = { ...step.conditions }
+  if (checked) conditions.form = 'mega'
+  else delete conditions.form
+  step.conditions = Object.keys(conditions).length ? conditions : undefined
+}
 const stepName = (step: ComboStep, i: number) => t('dc.step', {
   n: i + 1, key: step.itemId ? itemName(step.itemId) : actionName(step.key),
 })
@@ -42,9 +54,10 @@ function start(event: DragEvent, index: number) {
 <template>
   <div class="grid gap-2">
     <p class="text-sm">{{ t('dc.order') }}</p>
+    <strong v-if="nextForm" class="text-sm">{{ t('dc.nextForm', { form: t('dc.option.' + nextForm) }) }}</strong>
     <div class="flex flex-wrap gap-1">
       <button
-        v-for="key in addable" :key="key" :disabled="full" class="dc-btn"
+        v-for="key in addable" :key="key" :disabled="full" class="dc-btn" :title="buttonTitle(key)"
         :aria-label="key === 'AA' ? t('dc.appendAA') : t('dc.append', { key })" @click="trial.combo.push({ key })"
       >
         + {{ actionName(key) }}
@@ -84,8 +97,20 @@ function start(event: DragEvent, index: number) {
             <UIcon name="i-tabler-x" />
           </button>
         </div>
+        <label
+          v-if="trial.attacker.championId === 150 && canTransform(step.key)
+            && (shown[i]?.form === 'mini' || step.conditions?.form === 'mega')"
+          class="flex items-center gap-2 px-1 py-1 text-xs"
+        >
+          <input
+            type="checkbox" :checked="step.conditions?.form === 'mega'"
+            @change="transform(step, ($event.target as HTMLInputElement).checked)"
+          >
+          {{ t('dc.toMega') }}<span class="sr-only">{{ stepName(step, i) }}</span>
+        </label>
         <AssumptionFields
           v-model="step.conditions" class="advanced px-1" :champion-id="trial.attacker.championId" attack step
+          :active-form="shown[i]?.form"
           :attacker="trial.attacker" :action="step.key" :context="stepName(step, i)" :automatic-speed="automaticSpeed"
         />
       </li>

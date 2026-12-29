@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ChampionStaticData } from '#shared/types/static-data'
-import type { TargetResult } from '~/utils/damage/types'
+import type { DamageAttacker, TargetResult } from '~/utils/damage/types'
 import DamagePills from '~/components/damage/DamagePills.vue'
 import DamageTypes from './DamageTypes.vue'
 import ResultDetails from './ResultDetails.vue'
@@ -13,6 +13,7 @@ import type { Catalogue } from './scenario'
 
 const props = defineProps<{
   result: TargetResult
+  attacker?: DamageAttacker
   assumptions: string[]
   title: string
   catalogue: Catalogue
@@ -37,7 +38,7 @@ const refused = computed(() => {
   const line = rotation.value
   return line?.state === 'unsupported' && line.reason ? reasonText(line.reason, props.catalogue) : ''
 })
-const source = computed(() => ({ catalogue: props.catalogue, statics: props.statics, spells: props.spells }))
+const source = computed(() => ({ catalogue: props.catalogue, statics: props.statics, spells: props.spells, attacker: props.attacker }))
 // Abilities first: it is the number the attack-only one is read against.
 const fights = computed(() => {
   const played = refused.value ? undefined : rotation.value

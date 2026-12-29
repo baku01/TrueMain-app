@@ -1,7 +1,7 @@
 import { tr } from '#common/utils/i18n'
 import type { Conditions, DamageAttacker, InitialEffect } from '~/utils/damage/types'
 import { choices, conditionLabel } from './conditions'
-import { marksKey, type BoardTarget, type Side } from './scenario'
+import { marksKey, startingRanks, type BoardTarget, type Side } from './scenario'
 import { explicitZero, startingOptions } from './starting'
 
 interface Prefill {
@@ -30,6 +30,7 @@ const prefills: Record<number, Prefill> = {
   53: { conditions: { staticReady: true } },
   // All of them: six a second for 2.5 s.
   55: { conditions: { knives: 15 } },
+  60: { conditions: { form: 'human' } },
   67: { conditions: { wall: false } },
   // Her combo starts in human form; the near javelin is the smaller number.
   76: { conditions: { form: 'human', distance: 'min' } },
@@ -40,7 +41,9 @@ const prefills: Record<number, Prefill> = {
   121: { conditions: { isolation: false } },
   // Q lands with the blade, its usual use.
   122: { conditions: { blade: true } },
+  126: { conditions: { form: 'cannon' } },
   134: { conditions: { spheres: 3 } },
+  150: { conditions: { form: 'mini', bounce: true } },
   // The earliest his Q can be back: ExpandDuration in the game file.
   245: { conditions: { returnAfter: 1.75 } },
   360: { initial: [{ key: 'style', stacks: 6, remaining: 6 }] },
@@ -51,7 +54,8 @@ const prefills: Record<number, Prefill> = {
 const own = (effects: InitialEffect[]) => effects.map(effect => ({ ...effect }))
 
 /** For a champion just picked, whose conditions and starting state were cleared. */
-export function prefill(attacker: DamageAttacker) {
+export function prefill(attacker: DamageAttacker, previousId?: number) {
+  startingRanks(attacker, previousId)
   const { conditions, initial } = prefills[attacker.championId] ?? {}
   if (conditions) attacker.conditions = { ...conditions }
   const zeros = startingOptions(attacker, 'attacker').filter(o => explicitZero(o.key))
@@ -71,6 +75,7 @@ export function prefilledText(attacker: DamageAttacker) {
   const fields = choices(id, 'attacker')
   return Object.entries(prefills[id]?.conditions ?? {}).flatMap(([key, value]) => {
     if (attacker.conditions?.[key] !== value) return []
+    if (id === 150 && key === 'bounce' && attacker.conditions?.form === 'mega') return []
     const shown = typeof value === 'number' ? String(value) : tr('dc.option.' + value)
     return [tr('dc.' + conditionLabel(id, key, fields[key]!)) + ': ' + shown]
   }).join(' · ')

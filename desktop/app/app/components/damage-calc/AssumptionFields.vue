@@ -3,6 +3,7 @@ import type { ActionKey, Conditions, DamageAttacker } from '~/utils/damage/types
 import { initialOptions } from '~/utils/damage'
 import { championField, choices, conditionLabel } from './conditions'
 import { legacyKey } from './starting'
+import { formNames } from './forms'
 import NumberField from './NumberField.vue'
 
 const props = defineProps<{
@@ -12,6 +13,7 @@ const props = defineProps<{
   automaticSpeed?: boolean
   step?: boolean
   action?: ActionKey
+  activeForm?: string
   context?: string
 }>()
 const model = defineModel<Conditions>()
@@ -20,6 +22,19 @@ const { t } = useT()
 const groups = computed(() => {
   const { championId: id, attacker, attack, step, action } = props
   const fields = choices(id, step ? 'step' : attack ? 'attacker' : 'target', action)
+  // The initial form and Gnar's transformation have dedicated controls.
+  if (attack && formNames[id]) {
+    delete fields.form
+    if (step && id === 76 && model.value?.form != null) fields.form = formNames[76]!
+    if (id === 76 && model.value?.melee != null) fields.melee = [true, false]
+    const form = props.activeForm ?? attacker?.conditions?.form
+    if (id === 150 && form === 'mega') delete fields.bounce
+    if (step) {
+      if (id === 150 && form === 'mini') delete fields.wall
+      if (id === 126 && form === 'hammer') delete fields.gate
+      if (id === 76 && form === 'cougar') delete fields.distance
+    }
+  }
   if (attack && !step) {
     for (const option of initialOptions(id)) {
       const key = legacyKey(option.key)

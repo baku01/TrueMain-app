@@ -2,10 +2,10 @@ import type { ChampionNumbers, CombatStats, DamageHit } from '../types'
 import type { Kit, Rule } from './rule'
 import { championStat, growth } from '../champion-stats'
 import { after, before } from '../clock'
-import { positive, refuse } from '../errors'
+import { positive } from '../errors'
 import { calculateSpell, valueAt } from '../formula'
 import { frenzy, premise } from './impacts'
-import { attack, hit } from './rule'
+import { attack, hit, utility } from './rule'
 
 // 150. Values: 16.24 gnar.bin.json, by mScriptName and value name. Behaviour the file does not carry:
 // the Gnar ability pages on wiki.leagueoflegends.com.
@@ -52,10 +52,7 @@ const third = (counters: Readonly<Record<string, number>>, health: number): Dama
   ({ ...hit('magic', counters.hyperBase! + counters.hyperShare! * health, 'W'), tag: 'proc' })
 
 export const gnarMini: Kit = {
-  AA: hyper((c) => {
-    premise(c, 'Gnar does not reach maximum Rage by himself', 'Gnar não chega à Fúria máxima sozinho')
-    return attack(c)
-  }),
+  AA: hyper(attack),
   Q: hyper((c) => {
     premise(c, 'The boomerang hits the target once', 'O bumerangue acerta o alvo uma vez')
     return [hit('physical', c.spell('GnarQ', 'MiniTotalDamage'))]
@@ -75,7 +72,7 @@ export const gnarMini: Kit = {
     premise(c, 'E lands on the target', 'O E cai sobre o alvo')
     return [hit('physical', c.spell('GnarE', 'MiniTotalDamage'))]
   }),
-  R: () => refuse('form'),
+  R: utility,
   // A preset mark arrives in `hyper` and `hyperUntil`. One hit of each cast stacks.
   afterImpact: ({ counters, source, key, origin, time, target, step }) => {
     if (origin !== 'cast' || source !== key || !['AA', 'Q', 'E'].includes(source) || counters.hyperBase == null) return

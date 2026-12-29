@@ -1,6 +1,7 @@
 import { getActiveLocale, tr } from '#common/utils/i18n'
 import type { ChampionStaticData } from '#shared/types/static-data'
-import type { ActionKey, DamageLine, DamageSplit, DamageType, FightResult, RotationResult, TargetResult } from '~/utils/damage/types'
+import type { ActionKey, ComboStep, DamageAttacker, DamageLine, DamageSplit, DamageType, FightResult, RotationResult, TargetResult } from '~/utils/damage/types'
+import { comboForms, formAbility } from './forms'
 import { reasonText } from './reasons'
 import type { Catalogue } from './scenario'
 
@@ -79,13 +80,14 @@ export function timeToKillText(fight: FightResult, catalogue: Catalogue) {
 
 export interface ActionSource {
   catalogue: Catalogue
+  attacker?: DamageAttacker
   statics?: ChampionStaticData | null
   /** Summoner spell ids, D then F. */
   spells?: number[]
 }
 
 /** The name and picture a player knows an action by. */
-export function action(key: ActionKey, { catalogue, statics, spells }: ActionSource, itemId?: number) {
+export function action(key: ActionKey, { catalogue, statics, spells, attacker }: ActionSource, itemId?: number, form?: string) {
   if (key === 'item') {
     const item = itemId ? catalogue.items[itemId] : undefined
     return { short: '', name: item?.name || '#' + itemId, iconUrl: item?.iconUrl ?? '', attack: false }
@@ -95,8 +97,13 @@ export function action(key: ActionKey, { catalogue, statics, spells }: ActionSou
     const spell = catalogue.spells[spells?.[key === 'D' ? 0 : 1] ?? 0]
     return { short: key, name: spell?.name || key, iconUrl: spell?.iconUrl ?? '', attack: false }
   }
-  const ability = statics?.championSpells[key]
+  const ability = formAbility(key, statics, attacker, form)
   return { short: key, name: ability?.name || (key === 'P' ? tr('dc.passive') : key), iconUrl: ability?.iconUrl ?? '', attack: false }
+}
+
+export function comboActions(combo: ComboStep[], source: ActionSource) {
+  const forms = comboForms(combo, source.attacker)
+  return combo.map((step, i) => ({ ...action(step.key, source, step.itemId, forms[i]), form: forms[i] }))
 }
 
 // Actives the engine does not read that still raise damage, item.json 16.24.1:

@@ -63,7 +63,7 @@ const scores = computed(() => {
     const mana = manaBudget(trial, result?.mana, data.value?.champions[id], statics)
     const changed = !!data.value?.champions[id]?.changes?.length
     return {
-      key, trial, result, statics, mana, changed, spells: trial.attacker.spells,
+      key, trial, result, statics, mana, changed, spells: trial.attacker.spells, attacker: trial.attacker,
       assumptions: output?.assumptions ?? [], initial: initialSummary(trial, key),
       title: key.toUpperCase() + ' · ' + name(id),
     }
@@ -75,7 +75,9 @@ const compared = computed(() => {
   const [a, b] = scores.value
   return a?.result && b?.result ? { a: { ...a, result: a.result }, b: { ...b, result: b.result } } : null
 })
-const source = (score: typeof scores.value[number]) => ({ catalogue: catalogue.value, statics: score.statics, spells: score.spells })
+const source = (score: typeof scores.value[number]) => ({
+  catalogue: catalogue.value, statics: score.statics, spells: score.spells, attacker: score.attacker,
+})
 
 function editCombo(key: Side) {
   side.value = key
@@ -239,6 +241,7 @@ function apply(ids: number[]) {
             <template v-for="score in scores" v-else :key="score.key">
               <EstimateTable
                 v-if="score.result" :result="score.result" :assumptions="score.assumptions" :title="score.title"
+                :attacker="score.attacker"
                 :catalogue="catalogue" :statics="score.statics" :spells="score.spells" :custom-order="!!score.trial.rotation"
               >
                 <template #combo>

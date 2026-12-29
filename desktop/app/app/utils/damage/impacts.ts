@@ -2,32 +2,27 @@ import type { Amendment, Blow, Launch, Place } from './blow'
 import type { KitEffect } from './champions/rule'
 import type { Prepared } from './prepare'
 import type {
-  CombatStats, Conditions, ControlRequest, DamageEvent, DamageHit, DamageSplit, Impact, ImpactChange, ImpactEffect, ImpactOutcome,
+  CombatStats, Conditions, ControlRequest, DamageEvent, DamageHit, DamageSplit, Impact, ImpactEffect, ImpactOutcome,
 } from './types'
 import { penetrations, pierced, wakes } from './blow'
 import { after, before, compareTime } from './clock'
 import { controlled, requested, startControl, wake } from './control'
 import { numeric, refuse } from './errors'
+import { mitigated, portion } from './impact-mitigation'
 import { pool } from './pool'
-import { mitigation } from './stats'
 
 interface Pending { at: number, run: () => void }
 interface Application { at: number, cast: number }
 interface Charge { entry: Pending, blow: Blow, raw: number, factor: number, added: number }
 
-function portion(value: number) {
-  if (numeric(value, 'effect') < 0 || value > 1) refuse('effect')
-  return value
-}
-
 /** Every impact of one line on one clock. Contract: the order inside `land` is what items and runes rely on. */
 export function impactQueue(input: Prepared, counters: Record<string, number>, cutoff: number, note: (code: string) => void) {
-  const { own, enemy, defense, kit, scenario } = input
+  const { enemy, defense, scenario } = input
   const { items, runes } = scenario.attacker
   const { target } = input
   const equipped = items.length + runes.length > 0
   const guarded = (target.items?.length ?? 0) + (target.runes?.length ?? 0) > 0
-  const watched = [kit, own.effects, enemy.effects].some(side => side.onImpact || side.afterImpact)
+  const watched = !!input.snapshots || [input.kit, input.own.effects, enemy.effects].some(side => side.onImpact || side.afterImpact)
   const health = pool(input.health, input.shield)
   const events: DamageEvent[] = []
   const byType: DamageSplit = { physical: 0, magic: 0, true: 0 }
@@ -159,31 +154,10 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     held.entry = schedule(event.time, entry.run)
   }
 
-  function mitigated({ event, reduction }: Blow, attacker: CombatStats, changes: readonly (ImpactChange | undefined)[]) {
-    const { type } = event
-    if (type === 'true') return 1
-    const physical = type === 'physical'
-    let champion = reduction
-    // A cast can apply a resistance debuff between launch and impact.
-    if (!physical && before(event.time, counters.mrUntil ?? 0)) champion = numeric(counters.mrReduction)
-    const built = changes[1]?.[physical ? 'armorReductionPercent' : 'magicReductionPercent']
-    // Without its own field, this item's reduction still hides in the factor of the cast.
-    if (champion && built == null && items.some(item => item.id === (physical ? 3071 : 8010))) refuse('effect')
-    let flat = 0
-    let left = 1 - portion(champion)
-    for (const change of changes) {
-      flat += numeric(change?.[physical ? 'armor' : 'magicResist'] ?? 0, 'effect')
-      left *= 1 - portion(change?.[physical ? 'armorReductionPercent' : 'magicReductionPercent'] ?? 0)
-    }
-    if (flat < 0 && (physical ? attacker.bonusArmorPenPercent : attacker.bonusMagicPenPercent)) refuse('effect')
-    const field = physical ? 'armor' : 'magicResist'
-    const resisting = flat ? { ...enemy.stats, [field]: enemy.stats[field] + flat } : enemy.stats
-    return mitigation(type, attacker, resisting, defense, left === 1 - champion ? champion : 1 - left)
-  }
-
   function land(blow: Blow) {
     if (replaced(blow)) return
     const { event, origin, attacker, conditions, castTime, random } = blow
+    const { own, kit } = input.snapshots?.get(String(conditions.form)) ?? input
     const { time, key, step, source, type, raw } = event
     const place: Place = wait => wait ? after(time, wait) : time
     if (now.time !== time) Object.assign(now, { time, sources: new Set(), read: false })
@@ -213,7 +187,8 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     if (time !== castTime && latest && penetrations.some(name => latest![name] !== attacker[name])) note('castPenetration')
     const bonus = 1 + blow.amplify + numeric(champion?.amplify ?? 0) + numeric(mine?.amplify ?? 0)
     const factor = changes.reduce((product, change) => product * numeric(change?.multiplier ?? 1), 1)
-    const hurt = numeric(raw * mitigated(blow, pierced(attacker, mine?.penetration), changes) * blow.scale * bonus * factor)
+    const resistance = mitigated(input, counters, blow, pierced(attacker, mine?.penetration), changes)
+    const hurt = numeric(raw * resistance * blow.scale * bonus * factor)
     const flat = numeric(theirs?.flat ?? 0, 'effect')
     if (hurt < 0 || flat < 0) refuse('effect')
     const damage = Math.max(0, hurt - flat)

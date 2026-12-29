@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { ChampionStaticData } from '#shared/types/static-data'
-import type { ActionKey, DamageComparison, DamageLine, FightResult, RotationResult, TargetResult } from '~/utils/damage/types'
+import type { ActionKey, DamageAttacker, DamageComparison, DamageLine, FightResult, RotationResult, TargetResult } from '~/utils/damage/types'
+import { startingForm } from './forms'
 import ActionIcon from './ActionIcon.vue'
 import ResultCell from './ResultCell.vue'
 import { action, leftOut, leftOutText, percent, resultState, signed, tenth, timeToKillText, whole } from './results'
 import type { Catalogue } from './scenario'
 
 interface ComparedSide {
+  attacker?: DamageAttacker
   title: string
   result: TargetResult
   statics?: ChampionStaticData | null
@@ -106,6 +108,7 @@ const rows = computed(() => order.flatMap((key) => {
           <th scope="col"><span class="sr-only">{{ t('dc.action') }}</span></th>
           <th v-for="(side, i) in sides" :key="i" scope="col">
             {{ side.title }}
+            <span v-if="startingForm(side.attacker)"> · {{ t('dc.option.' + startingForm(side.attacker)) }}</span>
             <span class="block text-xs font-normal">{{ t('dc.' + resultState(side.result)) }}</span>
           </th>
           <th scope="col">{{ t('dc.difference') }}</th>

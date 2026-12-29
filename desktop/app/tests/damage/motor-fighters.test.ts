@@ -155,12 +155,14 @@ it('Cho uses bonus health for Feast and reads W from the effect array', () => {
   expect(run('E', 'AA', 'AA', 'AA', 'AA').combo.total).toBeCloseTo(400 + 3 * 150)
 })
 
-it('Nidalee requires human form and an explicit spear distance', () => {
+it('Nidalee keeps her spear distance and human damage after switching back', () => {
   const { scenario, run } = setup(76, [
     spell('JavelinToss', {
       HumanMinimumDamage: linear(70, 0.5), HumanMaximumDamage: modified('HumanMinimumDamage', num(3.25)),
     }),
     spell('Bushwhack', { DamagePerSecond: linear(10, 0.05) }, { DotDuration: 4 }),
+    spell('PrimalSurge', {}, { BonusAS: 0.2, ASDuration: 7 }),
+    spell('AspectOfTheCougar', { TotalTakedownDamage: linear(5, 0.4, 0.75) }, { TakedownDamageAmp: 1 }),
   ])
   expect(run('Q').combo.reason).toBe('form')
   // Human Q min=70+50, max=120*3.25, W=4*(10+5). E heals.
@@ -171,14 +173,14 @@ it('Nidalee requires human form and an explicit spear distance', () => {
   scenario.attacker.conditions = { form: 'human', distance: 'max' }
   expect(run('Q').combo.total).toBe(390)
   scenario.attacker.conditions = { form: 'cougar', distance: 'max' }
-  expect(run('Q').combo.total).toBeNull()
-  // R deals nothing and takes her out of the form whose abilities are calculated, or back to it.
+  expect(run('Q').combo.total).toBe(120)
+  // R deals nothing and restores the human spear.
   expect(run('R', 'Q').combo.total).toBe(390)
   scenario.attacker.conditions = { form: 'human', distance: 'min' }
   expect(run('Q', 'E', 'R').combo.total).toBe(120)
   expect(run('Q', 'E', 'R').combo.assumptions.some(note => note.startsWith('R only changes form'))).toBe(true)
   expect(run().line('R').state).toBe('noDamage')
-  expect(run('R', 'Q').combo.reason).toBe('form')
+  expect(run('R', 'Q').combo.total).toBe(120)
   expect(run('R', 'R', 'Q').combo.total).toBe(120)
 })
 
