@@ -21,7 +21,6 @@ function subject(id: number, scripts: unknown[]) {
   function full() {
     made.scenario.attacker.level = 18
     made.scenario.attacker.ranks = { Q: 5, W: 5, E: 5, R: 3 }
-    return made
   }
   return { ...made, line, play, full }
 }
@@ -102,7 +101,8 @@ describe('LeBlanc', () => {
   })
 
   it('reads the higher ranks', () => {
-    const made = leblanc().full()
+    const made = leblanc()
+    made.full()
     // Q 165 + 35; mimicked orb 230 + 40.
     expect(made.line('Q')).toBeCloseTo(200)
     expect(made.play(step('R', 0, { mimic: 'Q' })).total).toBeCloseTo(270)
