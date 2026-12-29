@@ -14,6 +14,7 @@ const shields = new Set([
 ])
 // Dashes, leaps, blinks, teleports and stealth exits of the reviewed kits.
 const dashes = new Set([
+  '126Q:hammer', '60Q:spider', '60E:spider', '150E:mini', '150E:mega', '76W:cougar',
   '4R', '12W', '13R', '18W', '32Q', '42W', '51E', '54R', '57W', '67Q', '81E', '89E', '103R',
   '111Q', '113Q', '115W', '122R', '142R', '201W', '236E', '497W', '497E', '518W', '518R', '711R',
   '55E', '84W', '84E', '84R', '91Q', '91E', '91R', '105Q', '105E', '121E', '121R', '131E', '238W', '238R',
@@ -31,6 +32,14 @@ const dashes = new Set([
   '24Q', '39Q', '58E', '64Q', '64W', '157E', '157R', '254Q', '254R', '777Q', '777E', '777R', '875R',
 ])
 
+/** A delayed impact keeps its casting form even after a transformation. */
+export function runeButton(owner: BuildContext, cast: Pick<EffectContext, 'key' | 'conditions'>) {
+  const key = String(owner.championId) + cast.key
+  return [60, 76, 126, 150].includes(owner.championId ?? 0) && cast.conditions.form
+    ? key + ':' + cast.conditions.form
+    : key
+}
+
 /** Katarina's dagger step: area damage with on-hit effects. */
 export function katarinaDagger(owner: BuildContext, cast: Pick<EffectContext, 'key'>) {
   return owner.championId === 55 && cast.key === 'P'
@@ -42,7 +51,7 @@ export function shieldsSelf(owner: BuildContext, cast: EffectContext) {
 
 /** Sudden Impact: a movement ability has to say whether it moved. */
 export function unmarkedDash(owner: BuildContext, cast: EffectContext) {
-  if (cast.conditions.mobility == null && dashes.has(String(owner.championId) + cast.key)) missingRune(
+  if (cast.conditions.mobility == null && dashes.has(runeButton(owner, cast))) missingRune(
     'This ability can move the champion. Set Mobility triggered for Sudden Impact.',
     'Esta habilidade pode mover o campeão. Informe Mobilidade ativada para Impacto Repentino.',
   )

@@ -110,10 +110,8 @@ export const jayceCannon: Kit = {
   W: (c) => {
     const script = 'JayceHyperCharge'
     const shots = count(c.value(script, 'NumAttacks'), 1, 8)
-    if (c.isolated) {
-      premise(c, `W: its ${shots} attacks`, `W: os ${shots} ataques dele`)
-      return Array.from({ length: shots }, () => charged(c))
-    }
+    // In isolation the timeline follows W with one basic attack per charge.
+    if (c.isolated) premise(c, `W: its ${shots} attacks`, `W: os ${shots} ataques dele`)
     const seconds = c.value(script, 'Duration')
     c.counters.charged = shots
     c.counters.chargedUntil = after(c.time, seconds)

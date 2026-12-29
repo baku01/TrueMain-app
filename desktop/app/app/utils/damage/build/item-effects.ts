@@ -227,7 +227,9 @@ export function itemHits(owner: BuildContext, cast: EffectContext, hits: readonl
     if (offense.has(id) && (contacts.length > 1 || contacts.some(h => h.delay))) refuse('timing')
     if (spellblades.includes(id)) {
       const amount = spellblade(owner, cast, id, contacts.length > 0, haste)
-      if (amount != null) added.push({ source, amount, type: id === 3100 || id === 2510 ? 'magic' : 'physical' })
+      // Takedown converts Spellblade only. Other on-hit effects keep their own damage type.
+      const takedown = owner.championId === 76 && cast.key === 'Q' && cast.conditions.form === 'cougar'
+      if (amount != null) added.push({ source, amount, type: takedown || id === 3100 || id === 2510 ? 'magic' : 'physical' })
     }
     if (contacts.length) {
       const hit = contact(id, cast, haste) ?? attackProc(owner, item, cast)

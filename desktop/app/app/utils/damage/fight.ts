@@ -1,8 +1,6 @@
-import type { ActionStats } from './action-stats'
 import type { Prepared } from './prepare'
-import type { ComboStep, DamageLine, FightResult } from './types'
-import { actionStats } from './action-stats'
-import { beat } from './beat'
+import type { DamageLine, FightResult } from './types'
+import { attackPace } from './beat'
 import { attackWindup } from './champion-stats'
 import { checkFormWindow } from './champions/forms'
 import { premise } from './champions/impacts'
@@ -13,13 +11,6 @@ import { attempt, combat, unavailable } from './timeline'
 
 export function noFight(duration: number, reason: string): FightResult {
   return { ...unavailable('fight', reason), duration, dps: null, timeToKill: null }
-}
-
-const attack: ComboStep = { key: 'AA' }
-
-export function attackSpeed({ stats, uncapped }: ActionStats) {
-  if (stats.attackSpeed <= 0 || (stats.attackSpeed > 3 && !uncapped)) refuse('fight')
-  return stats.attackSpeed
 }
 
 /**
@@ -39,7 +30,7 @@ function reloaded(input: Prepared, line: ReturnType<typeof combat>, now: number,
 function attacks(input: Prepared, window: number): DamageLine {
   checkFormWindow(input.scenario.attacker.championId, input.initial.counters.form, window)
   const line = combat(input, 'fight', window)
-  const pace = beat()
+  const swing = attackPace(input, line)
   let time = 0
   if (input.scenario.attacker.championId === 202 && input.initial.conditions.shot == null) {
     line.counters.jhinShot = 1
@@ -49,13 +40,7 @@ function attacks(input: Prepared, window: number): DamageLine {
     for (let step = 0; before(time, window); step++) {
       if (step >= 512) refuse('combo')
       const now = time
-      line.act(attack, step, now, wait => wait ? after(now, wait) : now)
-      line.flush(now)
-      const speed = attackSpeed(actionStats(
-        input, line.counters, now, attack, step, { ...input.initial.conditions }, 'interval',
-      ))
-      const { next, changed } = pace(now, speed)
-      if (changed) line.note('attackInterval')
+      const { next, speed } = swing(step, now)
       time = Math.max(next, reloaded(input, line, now, speed))
     }
     return line.finish()

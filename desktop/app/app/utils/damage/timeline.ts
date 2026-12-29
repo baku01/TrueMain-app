@@ -3,6 +3,7 @@ import type { Cast } from './champions/rule'
 import type { Prepared } from './prepare'
 import type { AbilityKey, ComboStep, DamageHit, DamageLine, EffectContext } from './types'
 import { actionStats } from './action-stats'
+import { attackPace } from './beat'
 import { activation, roles } from './champions/activation'
 import { changeForm, repeatSlot, stanceOf } from './champions/forms'
 import { premise } from './champions/impacts'
@@ -238,6 +239,16 @@ export function sequence(input: Prepared, key: DamageLine['key'], steps: ComboSt
       }
       const time = instant(offsets)
       line.act(action, step, time, wait => wait ? instant([...offsets, wait]) : time)
+      // Hyper Charge alone includes its attacks. A combo supplies its own AA steps.
+      if (key === 'W' && input.scenario.attacker.championId === 126 && input.initial.conditions.form === 'cannon') {
+        const swing = attackPace(input, line)
+        const shots = numeric(line.counters.charged)
+        let at = time
+        for (let shot = 1; shot <= shots; shot++) {
+          if (!before(at, line.counters.chargedUntil!)) refuse('timing')
+          at = swing(step + shot, at).next
+        }
+      }
     }
     return line.finish()
   }

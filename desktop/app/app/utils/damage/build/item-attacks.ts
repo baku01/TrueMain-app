@@ -17,6 +17,11 @@ const contactStackers = [4, 5, 11, 17, 19, 23, 24, 31, 67, 80, 92, 106, 110, 131
 // Rend (Guinsoo's_Rageblade#Notes). The others are refused.
 const phantomStacks: Record<number, string> = { 429: 'spears' }
 
+// Only Mini Gnar builds Hyper. The snapshot belongs to the form that struck.
+function countsContacts(owner: BuildContext) {
+  return owner.championId === 150 ? owner.build.conditions?.form === 'mini' : contactStackers.includes(owner.championId ?? 0)
+}
+
 function proc(item: DamageItem, cast: EffectContext, every: number, duration: number) {
   const { counters, time } = cast
   const count = 'contacts' + item.id
@@ -67,7 +72,7 @@ export function secondContact(owner: BuildContext, original: readonly DamageHit[
   if (!added.some(hit => hit.source === '2510')) return
   if (original.length !== 1 || owner.build.runes.some(r => [8005, 8008].includes(r.id))
     || owner.build.items.some(i => [3124, 3153, 3748, 3181, 6672, 6699].includes(i.id))
-    || contactStackers.includes(owner.championId ?? 0)) refuse('timing')
+    || countsContacts(owner)) refuse('timing')
   for (const hit of added.filter(h => ['1043', '3091', '3115'].includes(h.source ?? '')))
     added.push({ ...hit, delay: 0.2 })
 }
@@ -91,7 +96,7 @@ export function phantomHit(owner: BuildContext, cast: EffectContext, original: r
   if (counters.phantom) return
   const id = owner.championId ?? 0
   const stack = phantomStacks[id]
-  if (original.length !== 1 || (!stack && contactStackers.includes(id))
+  if (original.length !== 1 || (!stack && countsContacts(owner))
     || owner.build.items.some(i => [2015, 2510, 3087, 3094, 3095, 3153, 3181, 3748, 6672, 6699].includes(i.id))
     || owner.build.runes.some(r => [8005, 8008, 8437, 9923].includes(r.id))) refuse('effect')
   for (const hit of added.filter(h => ['3124', '1043', '3091', '3115'].includes(h.source ?? '')))

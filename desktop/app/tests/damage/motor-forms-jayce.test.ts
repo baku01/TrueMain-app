@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest'
+import { createResolveBuild } from '~/utils/damage/build'
+import { item, RUNE_TREE } from '../kit-fixtures'
 import { example } from './form-cases'
 
 it.each([[6, 60, 0.25], [11, 95, 0.3]])('spends each stance bonus on one attack at level %i', (level, bonus, shred) => {
@@ -45,4 +47,30 @@ it('uses three charged attacks and admits rank six only with a fixed rank-one R'
   expect(run('Q').combo.total).toBeCloseTo(285 + 26)
   scenario.attacker.ranks.R = 2
   expect(run('Q').combo.reason).toBe('rank')
+})
+
+it('resolves the isolated cannon W as three timed attacks with fresh health and one Sheen proc', () => {
+  const { scenario, data, run } = example(126, 'cannon')
+  const shop = {
+    3057: item(3057, { description: '<stats></stats><passive>Effect</passive>' }),
+    3153: item(3153, { description: '<stats>40 Attack Damage<br>25% Attack Speed<br>10% Life Steal</stats><passive>Effect</passive>' }),
+  }
+  data.resolveBuild = createResolveBuild(data.patch, shop, RUNE_TREE, data.champions, 'en')
+  scenario.attacker.items = [{ id: 3057 }, { id: 3153 }]
+  const { line, combo } = run('W', 'AA', 'AA', 'AA')
+  const w = line('W')
+  expect(w.reason).toBeNull()
+  expect(w.events.filter(h => h.source === '3057').map(h => h.step)).toEqual([1])
+  const blades = w.events.filter(h => h.source === '3153')
+  expect(blades.map(h => h.step)).toEqual([1, 2, 3])
+  // Each shot deals 70% of 120 AD. The first also spends Sheen for 80 base AD.
+  let health = 3000
+  for (const [i, hit] of blades.entries()) {
+    expect(hit.time).toBeCloseTo(i / 3)
+    expect(hit.raw).toBeCloseTo(health * 0.06)
+    health -= 84 + health * 0.06 + (i === 0 ? 80 : 0)
+  }
+  expect(w.total).toBeCloseTo(3000 - health)
+  expect(combo.total).toBeCloseTo(3000 - health)
+  expect(run('W').combo.total).toBe(0)
 })

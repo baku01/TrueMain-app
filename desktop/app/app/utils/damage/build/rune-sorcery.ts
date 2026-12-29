@@ -3,19 +3,24 @@ import { after, before, elapsed } from '../clock'
 import { numeric, refuse } from '../errors'
 import { adaptive } from './attributes'
 import { abilityDamage } from './item-effects'
+import { runeButton } from './rune-coverage'
 import { missingRune } from './rune-state'
 
 // Damage categories, not the number of targets selected in the calculator.
 // wiki.leagueoflegends.com/en-us/Deathfire_Touch and Axiom_Arcanist.
-const single = new Set(['1Q', '17Q', '25Q', '31R', '63Q', '76Q', '81Q', '81E', '86R', '103E', '122R'])
+// Spell effects on the ability pages. Takedown is both an attack and a single-target spell.
+const single = new Set(['1Q', '17Q', '25Q', '31R', '63Q', '81Q', '81E', '86R', '103E', '122R',
+  '60Q:human', '60Q:spider', '76Q:human', '76Q:cougar', '126E:hammer', '150E:mini'])
 const area = new Set(['1W', '1R', '22W', '25R', '31Q', '31W', '55P', '63W', '81R', '99Q', '99E', '99R',
-  '103Q', '115Q', '115W', '115E', '115R', '122Q'])
-const periodic = new Set(['17R', '21E', '25W', '75R'])
+  '103Q', '115Q', '115W', '115E', '115R', '122Q',
+  '60W:human', '76W:cougar', '76E:cougar', '126Q:hammer', '126Q:cannon',
+  '150Q:mini', '150Q:mega', '150W:mega', '150E:mega', '150R:mega'])
+const periodic = new Set(['17R', '21E', '25W', '75R', '76W:human', '126W:hammer'])
 
 function category(owner: BuildContext, cast: Pick<EffectContext, 'key' | 'conditions'>) {
   const supplied = cast.conditions.runeDamageKind
   if (supplied === 'single' || supplied === 'area' || supplied === 'periodic') return supplied
-  const key = String(owner.championId) + cast.key
+  const key = runeButton(owner, cast)
   if (single.has(key)) return 'single'
   if (area.has(key)) return 'area'
   if (periodic.has(key)) return 'periodic'

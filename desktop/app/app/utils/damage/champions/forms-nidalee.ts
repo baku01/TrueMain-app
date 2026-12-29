@@ -14,8 +14,6 @@ export const huntSeconds = 4
 /** Pounce: seconds it gives back to the mark, never past its first length. */
 const pounceSeconds = 1.5
 const cat = 'AspectOfTheCougar'
-// Sheen, Trinity Force, Iceborn Gauntlet, Essence Reaver, Bloodsong, Dusk and Dawn.
-const physicalBlades = [3057, 3078, 6662, 3508, 3877, 2510]
 
 const hunted = (c: Cast) => before(c.time, c.counters.huntedUntil ?? 0)
 
@@ -57,8 +55,6 @@ export const nidaleeCougar: Kit = {
   // Takedown: the step holds the button and its attack. Only the bonus part of a critical strike
   // counts, as magic damage, and the factors of the ability leave it alone.
   Q: (c) => {
-    // It also turns Spellblade into magic damage, which the items cannot tell yet.
-    if (c.build.items.some(({ id }) => physicalBlades.includes(id))) refuse('effect')
     const rank = c.ranks.R
     const missing = Math.max(0, 1 - c.currentHealth / c.target.health)
     let factor = 1 + c.value(cat, 'TakedownDamageAmp', rank) * missing

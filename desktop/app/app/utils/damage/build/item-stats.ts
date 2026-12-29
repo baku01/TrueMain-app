@@ -74,13 +74,14 @@ const onAttack: Partial<Record<ActionKey, number[]>> = { Q: [19, 21, 81, 157, 77
 // Buttons that are themselves an empowered attack, which Guinsoo's_Rageblade#Notes counts as attacks.
 // No source says whether Yun Tal or Navori count them.
 const empowered: Record<number, ActionKey> = {
-  48: 'Q', 53: 'E', 54: 'W', 67: 'Q', 75: 'Q', 86: 'Q', 89: 'Q', 106: 'Q', 119: 'Q', 120: 'E',
+  48: 'Q', 53: 'E', 54: 'W', 67: 'Q', 75: 'Q', 76: 'Q', 86: 'Q', 89: 'Q', 106: 'Q', 119: 'Q', 120: 'E',
   122: 'W', 164: 'Q', 222: 'Q', 254: 'E',
 }
-type Press = Pick<EffectContext, 'key' | 'counters' | 'step'>
+type Press = Pick<EffectContext, 'key' | 'counters' | 'step' | 'conditions'>
 
-function empoweredSwing(id: number, { key, counters, step }: Press) {
+function empoweredSwing(id: number, { key, counters, step, conditions }: Press) {
   if (empowered[id] !== key) return false
+  if (id === 76) return conditions.form === 'cougar'
   // Trundle Q and Hecarim E only arm the attack in a combo. The kit marks the isolated attack.
   return (id !== 48 && id !== 120) || counters.kitSwing === step + 1
 }

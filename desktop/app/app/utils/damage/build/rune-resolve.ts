@@ -2,7 +2,7 @@ import type { BuildContext, DamageHit, DamageRune, EffectContext } from '../type
 import { after, before } from '../clock'
 import { numeric, positive, refuse } from '../errors'
 import { adaptive } from './attributes'
-import { shieldsSelf } from './rune-coverage'
+import { runeButton, shieldsSelf } from './rune-coverage'
 import { enabled, graspHealth, missingRune } from './rune-state'
 
 // 16.24 perks.json. Grasp stacks are previous permanent health gains.
@@ -70,9 +70,14 @@ function shock(owner: BuildContext, cast: EffectContext, rune: DamageRune, added
     'Informe Imobiliza o inimigo na ação que imobiliza, não no atacante.',
   )
   if (before(time, counters.shockReady ?? 0) || conditions.ccImmune) return
-  const key = String(owner.championId) + cast.key
-  const known = ['99Q', '25Q', '103E', '89Q', '113E'].includes(key)
-  const free = ['AA', 'D', 'F', 'item'].includes(cast.key) || ['99E', '99R', '25W', '103Q', '103W', '103R', '51E', '54Q'].includes(key)
+  const key = runeButton(owner, cast)
+  // Cocoon, Thundering Blow, Wallop and GNAR! immobilize even without hitting terrain.
+  const known = ['99Q', '25Q', '103E', '89Q', '113E', '60E:human', '126E:hammer', '150W:mega', '150R:mega'].includes(key)
+  const free = ['AA', 'D', 'F', 'item'].includes(cast.key) || ['99E', '99R', '25W', '103Q', '103W', '103R', '51E', '54Q',
+    '60Q:human', '60W:human', '60Q:spider', '60W:spider', '60E:spider',
+    '76Q:human', '76W:human', '76E:human', '76Q:cougar', '76W:cougar', '76E:cougar',
+    '126Q:hammer', '126W:hammer', '126Q:cannon', '126W:cannon', '126E:cannon',
+    '150Q:mini', '150W:mini', '150E:mini', '150R:mini', '150Q:mega', '150E:mega'].includes(key)
   if (!known && !free && typeof conditions.immobilizes !== 'boolean') refuse('passive')
   const trigger = known || conditions.immobilizes === true
   if (!trigger) return
