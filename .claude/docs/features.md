@@ -370,19 +370,13 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     too little mana (the rotation models both).
   - **Not present:** overlay, live match read, kill signal, opening a scenario link from outside the app.
 - **Confronto · Jev** (`/jev`, `pages/jev.vue`) — choose Local or TypeSafe in Settings → Integrations (#26).
-  Local uses OpenJev Verdict for draft picks and Teacher for build purchases in sequence. Other slots use the most
-  popular option. Each click uses the provider shown when the player clicked. Leaving the page, turning off
-  Jev in draft or switching providers cancels local work. A Local click never calls TypeSafe (`utils/jev-ask.ts`,
-  `src-tauri/src/jev.rs`, `jev_local.rs`). Concurrent requests share the Teacher download. Only the current session
-  can save the model while a request still needs it (`jev_teacher.rs`).
-  Verdict reads the pick's questions four at a time, one batch after the other, each with its own 120 s limit
-  (`askBatches`). Without a compatible graphics card, as on Windows, a whole pick can take minutes: the Ask button
-  shows how many questions are read and stops the read, and one projected past a minute waits for the player to
-  continue or stop — before the first batch where this computer's pace is already saved (`utils/jev-pace.ts`,
-  in `localStorage`), else once a batch is measured, the one that loads the model left out. A stopped read shows
-  no ranking of its own — stopping an Ask again keeps the previous one, said to be so, while the draft is the same —; the batches read are kept while the app is open and the next ask goes on from them. Settings →
-  Integrations says so beside the Local mode (#22). A read whose first batch runs past its 120 s ends there, says this computer is too
-  slow for local reading right now and offers to try again. TypeSafe asks are unchanged and never offered as a way out.
+  Local is free and sends nothing to TypeSafe. Champion picks are ordered at once by the source's statistics alone,
+  the screen says so and lists no enemy reading (#22). Builds use Teacher, which orders the purchases in sequence on
+  this computer; the other slots use the most popular option. Each click uses the provider shown when the player
+  clicked. Leaving the page, turning off Jev in draft or switching providers cancels Teacher's work. A Local click
+  never calls TypeSafe (`utils/jev-ask.ts`, `src-tauri/src/jev.rs`, `jev_local.rs`). Concurrent requests share the
+  Teacher download. Only the current session can save the model while a request still needs it (`jev_teacher.rs`).
+  The app deletes the files left by OpenJev Verdict, which used to read the picks; Teacher's stay.
   The shell stores the TypeSafe key in `jev-key` until the player removes it in Settings. It only returns the
   last four characters to the webview. One click can make several paid calls
   through batching and retries (`POST api.typesafe.ai/v1/systemone`, pinned to `jev-1.14.0`).

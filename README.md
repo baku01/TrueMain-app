@@ -78,9 +78,9 @@ Em **Configurações → Seleção de campeões**, você pode ativar separadamen
 Em **Confronto · Jev**, escolha seu campeão, a rota e o adversário para testar uma composição. Configure as recomendações em **Configurações → Integrações → Jev (TypeSafe AI)**.
 
 - **API do TypeSafe** — Uma pergunta pode gerar **várias chamadas pagas**. O app divide a análise em lotes e pode repetir automaticamente os que falharem.
-- **Modelo local** — A análise roda no computador, sem cobrança por consulta e sem precisar da chave do TypeSafe. Para sugestões de campeão, clique em **Baixar Verdict**. Para builds experimentais, o primeiro pedido em **Perguntar ao Jev** baixa o **Teacher** separadamente. Ele simula compras na ordem da build. Runas, feitiços e itens fora do catálogo seguem a popularidade.
+- **Local** — Sem cobrança por consulta, sem chave do TypeSafe e sem enviar nada a ele. As sugestões de campeão são ordenadas só pelas estatísticas da fonte. Para builds experimentais, o primeiro pedido em **Perguntar ao Jev** baixa o **Teacher**, que roda no computador e simula compras na ordem da build. Runas, feitiços e itens fora do catálogo seguem a popularidade.
 
-**Como apagar a chave** — O TrueMain salva a chave do TypeSafe em texto simples no arquivo `jev-key`, na pasta de configuração do app. No macOS, o app restringe o acesso ao dono do arquivo. No Windows, valem as permissões da pasta do usuário. Trocar para **Modelo local** mantém a chave salva. Para apagá-la deste computador, selecione **API do TypeSafe → Remover → Confirmar remoção** nas configurações do Jev.
+**Como apagar a chave** — O TrueMain salva a chave do TypeSafe em texto simples no arquivo `jev-key`, na pasta de configuração do app. No macOS, o app restringe o acesso ao dono do arquivo. No Windows, valem as permissões da pasta do usuário. Trocar para **Local** mantém a chave salva. Para apagá-la deste computador, selecione **API do TypeSafe → Remover → Confirmar remoção** nas configurações do Jev.
 
 ### Overlay
 
@@ -136,7 +136,7 @@ O desktop lê o cliente e a partida no próprio computador. Veja quais dados os 
 | Perfis e histórico | Ao carregar seu perfil ou o de outro jogador, o desktop pode enviar Riot ID, região e identificadores de jogador ou partida a serviços como Blitz, OP.GG e championmastery.gg. |
 | Guias | Com o app em português, a tradução é automática. O app envia títulos e trechos dos guias do MOBAFire ao Google Tradutor. Os guias também podem carregar imagens do Imgur e miniaturas de vídeos do YouTube. |
 | Dados do jogo | Os apps buscam textos e imagens no Data Dragon e no Community Dragon. O desktop consulta a Riot para as notas da atualização. |
-| Jev | No modo API, o desktop envia ao TypeSafe a chave e perguntas sobre campeões, rota e opções de build. Veja [custos e remoção da chave](#jev). No modo local, o app baixa o Verdict do Hugging Face e o Teacher do Google Drive conforme o uso. As consultas externas de estatísticas continuam. |
+| Jev | No modo API, o desktop envia ao TypeSafe a chave e perguntas sobre campeões, rota e opções de build. Veja [custos e remoção da chave](#jev). No modo Local, nada vai ao TypeSafe, e o app baixa o Teacher do Google Drive no primeiro pedido de build. As consultas externas de estatísticas continuam. |
 | Celular | O celular pareado pode ler a lista de amigos e o histórico de partidas. Os comandos e dados do cliente trafegam cifrados. Antes de estabelecer o canal cifrado, o celular envia um identificador persistente em texto claro na rede local. Veja [como funcionam o pareamento e a reconexão](mobile/README.md#privacidade-e-permissões). |
 | Atualizações | Os dois apps consultam as releases no GitHub. O desktop pode instalar uma atualização ao abrir se não houver seleção ou jogo em andamento. No Android, confirme a instalação no sistema. |
 
