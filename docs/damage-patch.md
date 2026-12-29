@@ -10,7 +10,7 @@ of everything the rules depend on, so the app knows what a later patch changed.
 | ------ | ------ |
 | New value in a champion file | Calculated with the new value |
 | New structure in a champion calculation | Refused: the lines and combos that read it, or that take loose values from the same spell |
-| New or missing value name in a spell without calculations (Garen R, Ryze R, Darius E, Vayne R, Karthus W, Master Yi R, Tryndamere R, Nocturne’s passive and W, Trundle W, Olaf W and R, Viego E, Aatrox R, Camille R, Fiora E and R, Warwick W, Kalista W, Twitch R, Xayah W) | The lines that read that spell are refused |
+| New or missing value name in a spell without calculations (Aatrox R, Camille R, Darius E, Ezreal’s passive, Fiora E and R, Garen R, Kalista W, Karthus W, Master Yi R, Nocturne’s passive and W, Olaf W and R, Ryze R, Tristana Q, Trundle W, Tryndamere R, Twitch R, Vayne R, Viego E, Warwick W, Xayah W, Yone E, Zed W) | The lines that read that spell are refused |
 | Any value or structure of an item, or a purchase limit of its groups | That item is refused by name |
 | Text of a rune, or text or cooldown of a summoner spell | That rune or spell is refused by name |
 | Duration that our code repeats (`pins.ts`) | Only the repeated button or the starting mark is refused |
@@ -55,6 +55,12 @@ season. Then update `patch` in `wiki.ts`, and the cut files and expected numbers
 The `check` job compares the committed file with the patch it names. It therefore fails between accepting a
 later patch and ticking `rules`, so do both in one review.
 
+## When a combo needs more information
+
+LeBlanc’s R copies the last basic ability in the combo. If she opens with R, choose Q, W or E for it to copy.
+For each Taliyah Q after the first, specify on that step whether she casts from Worked Ground. When W pushes
+the target over E, enter how many stones detonate (0–4) on the step that triggers the detonation.
+
 ## Left out of the calculation
 
 Lissandra’s passive (it needs a champion’s death), LeBlanc’s Mirror Image (no damage), the healing of Swain’s R, the
@@ -74,6 +80,9 @@ Without the empty entry the patch check passes, and only the test `cover every c
 its artifact holds the filled file for the patch that the rules were written against. Commit that file.
 
 ## Tests
+
+`default-combos.test.ts` checks that the champions in `desktop/app/tests/fixtures/damage-champions/` match the
+calculator’s roster. It uses the screen’s opening Q, E, R combo and checks for a finite total or a listed refusal.
 
 `desktop/app/tests/fixtures/damage-patch/` holds real 16.24 files cut down to the nodes the engine reads.
 `patch-e2e.test.ts` runs 17 champions through the loader, the build and the engine, with the arithmetic in

@@ -16,10 +16,14 @@ export interface PatchCase {
   /** Base and growth in Data Dragon's order: health, armor, magic resist, AD, attack speed, then its ratio. */
   stats: [number, number, number, number, number, number, number, number, number, number, number]
   conditions?: Conditions
+  attack?: (ad: number, level: number) => Raw
   lines: Partial<Record<ActionKey, (at: At) => Raw>>
   /** Level 11. */
   combo?: { keys: ActionKey[], ranks: Partial<Ranks>, attacker?: Partial<DamageAttacker>, raw: (ad: number) => Raw }
 }
+
+// Darius starts with three stacks. Each hit refreshes them and adds one, with no bonus AD.
+const bleed = (level: number) => 4 * (13 + level - 1)
 
 // Numbers of the 16.24 files, written out by hand from each spell.
 export const cases: Record<string, PatchCase> = {
@@ -78,12 +82,14 @@ export const cases: Record<string, PatchCase> = {
     id: 122,
     stats: [652, 114, 37, 5.2, 32, 2.05, 64, 5, 0.625, 1, 0.625],
     conditions: { blade: true, bleedStacks: 3 },
+    attack: (ad, level) => [ad + bleed(level)],
     lines: {
-      Q: ({ ad, r }) => [[50, 80, 110, 140, 170][r]! + [1, 1.1, 1.2, 1.3, 1.4][r]! * ad],
-      W: ({ ad, r }) => [[1.4, 1.45, 1.5, 1.55, 1.6][r]! * ad],
-      R: ({ r }) => [0, 0, [125, 250, 375][r]! * 1.6],
+      Q: ({ ad, r, level }) => [[50, 80, 110, 140, 170][r]! + [1, 1.1, 1.2, 1.3, 1.4][r]! * ad + bleed(level)],
+      W: ({ ad, r, level }) => [[1.4, 1.45, 1.5, 1.55, 1.6][r]! * ad + bleed(level)],
+      R: ({ r, level }) => [bleed(level), 0, [125, 250, 375][r]! * 1.6],
     },
-    combo: { keys: ['E', 'R'], ranks: { E: 5, R: 2 }, raw: () => [0, 0, 250 * 1.6] },
+    // E leaves 60% of Thresh's 33 armor for the bleed.
+    combo: { keys: ['E', 'R'], ranks: { E: 5, R: 2 }, raw: () => [bleed(11) * 1.33 / 1.198, 0, 250 * 1.6] },
   },
   Ashe: {
     id: 22,
@@ -219,6 +225,7 @@ export const cases: Record<string, PatchCase> = {
       Q: ({ ad, r }) => [[30, 50, 70, 90, 110][r]! + ad + 100],
       // The impact, then five pulses of a tenth of these totals.
       E: ({ r }) => [0, [50, 80, 110, 140, 170][r]! + 5 * [10, 16, 22, 28, 34][r]!],
+      R: ({ r, health }) => [0, 15 * [0.03, 0.04, 0.05][r]! * health],
     },
     combo: { keys: ['Q', 'AA'], ranks: { Q: 5 }, raw: ad => [110 + ad + 100 + ad] },
   },

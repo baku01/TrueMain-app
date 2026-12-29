@@ -66,8 +66,28 @@ it('Garen waits for the whole spin before R when no delay is stated', () => {
   }
 })
 
-it('Darius applies E penetration, distinguishes Q edges and rejects unmodeled Might', () => {
+const hemorrhage = spell('DariusHemoMarker', {
+  BleedDamagePerStack: linear(23, 0, 0, 0.25),
+  NoxianMightBonusAD: calc(num(85)),
+}, { MaxStacks: 5, BleedDuration: 5, SecondsPerTick: 1.26 })
+
+it('Darius keeps the bleed clock on refresh and drops the old ticks still to come', () => {
+  const { scenario, run } = setup(122, [hemorrhage])
+  scenario.attacker.ranks.E = 0
+  scenario.combo = [{ key: 'AA' }, { key: 'AA', delay: 2 }]
+  const refreshed = run().combo
+  expect(refreshed.events.filter(e => e.source === 'P').map(e => [e.time, e.raw]))
+    .toEqual([[1.25, 5.75], [2.5, 11.5], [3.75, 11.5], [5, 11.5], [6.25, 11.5]])
+  expect(refreshed.total).toBeCloseTo(200 + 23 / 4 + 2 * 23)
+  scenario.combo = [{ key: 'AA' }, { key: 'AA', delay: 1.25 }]
+  expect(run().combo.total).toBeCloseTo(200 + 23 / 4 + 2 * 23)
+  scenario.combo = [{ key: 'AA' }, { key: 'AA', delay: 5 }]
+  expect(run().combo.total).toBeCloseTo(200 + 2 * 23)
+})
+
+it('Darius applies E penetration to the bleed and gains Might after the fifth stack', () => {
   const { run, scenario } = setup(122, [
+    hemorrhage,
     spell('DariusAxeGrabCone', {}, { PassivePercentArmorPen: 20 }),
     spell('DariusCleave', {
       BladeDamage: calc(num(50), {
@@ -81,19 +101,27 @@ it('Darius applies E penetration, distinguishes Q edges and rejects unmodeled Mi
   ], { attackDamage: 40 })
   scenario.targets[0]!.armor = 100
   scenario.attacker.conditions = { blade: true, bleedStacks: 3 }
-  // E leaves 80 armor. Q=50+140. W=1.4*140. R=(125+.75*40)*(1+3*.2).
+  // The first hit refreshes all three initial stacks and adds a fourth.
+  const bleed = 4 * (23 + 0.25 * 40)
   const { line, combo } = run('Q', 'R')
-  expect(line('Q').total).toBeCloseTo(190 / 1.8)
-  expect(line('W').total).toBeCloseTo(196 / 1.8)
+  expect(line('Q').total).toBeCloseTo((190 + bleed) / 1.8)
+  expect(line('W').total).toBeCloseTo((196 + bleed) / 1.8)
   expect(line('E').state).toBe('noDamage')
-  expect(line('R').total).toBeCloseTo(248)
-  expect(line('AA').total).toBeCloseTo(140 / 1.8)
-  // Q adds a fourth stack before R: 155 x (1 + 4 x 0.2).
-  expect(combo.total).toBeCloseTo(190 / 1.8 + 279)
+  expect(line('R').total).toBeCloseTo(248 + bleed / 1.8)
+  expect(line('AA').total).toBeCloseTo((140 + bleed) / 1.8)
+  // R reads four stacks before adding the fifth. At level 11 Might grants 30 + 9 × 5 + 10 AD.
+  const full = 5 * (23 + 0.25 * (40 + 85))
+  expect(combo.total).toBeCloseTo((190 + full) / 1.8 + 279)
+  expect(run('Q', 'R', 'AA').combo.total).toBeCloseTo((190 + 225 + full) / 1.8 + 279)
+  scenario.combo = [{ key: 'Q' }, { key: 'R' }, { key: 'AA', delay: 5 }]
+  expect(run().combo.total).toBeCloseTo((190 + full + 140 + 33) / 1.8 + 279)
   scenario.attacker.conditions = { blade: false, bleedStacks: 4 }
-  expect(run('Q', 'R').combo.reason).toBe('passive')
+  expect(run('Q', 'R').combo.total).toBeCloseTo((190 * 0.35 + full) / 1.8 + 279)
   expect(run().line('Q').total).toBeCloseTo(190 * 0.35 / 1.8)
-  // With Might's unknown B, AA=(140+B)/1.8, handle=(190+B)*.35/1.8, W=1.4*(140+B)/1.8.
+  // The handle cannot refresh the bleed or keep the initial stacks alive for R.
+  scenario.combo = [{ key: 'Q', delay: 4 }, { key: 'R', delay: 1 }]
+  expect(run().combo.total).toBeCloseTo((190 * 0.35 + 33) / 1.8 + 155)
+  // At five initial stacks the remaining duration of Might is unknown.
   scenario.attacker.conditions = { blade: false, bleedStacks: 5 }
   const empowered = run()
   for (const key of ['AA', 'Q', 'W', 'R'] as const)
@@ -102,12 +130,15 @@ it('Darius applies E penetration, distinguishes Q edges and rejects unmodeled Mi
   expect(run('R').combo.reason).toBe('passive')
 })
 
+const fury = spell('NasusR', { DamageCalc: linear(0.03, 0.0001) },
+  { BonusHealth: 300, Duration: 15, TickRate: 0.5, MaxDamageCap: 240 })
+
 it('Nasus requires stacks and keeps them outside the critical multiplier', () => {
   const stacks = { __type: 'BuffCounterByCoefficientCalculationPart', mCoefficient: 1 }
   const { run, scenario } = setup(75, [
     spell('NasusE', { InitialDamage: linear(50, 0.6), TotalDotDamage: linear(50, 0.6) },
       { Duration: 5, ArmorShredPercent: -0.3 }),
-    spell('NasusR', {}, { BonusHealth: 300, Duration: 15 }),
+    fury,
     spell('NasusQ', {
       TotalDamage: calc(num(30), stat(1, 2), stacks),
       CritDamage: calc({
@@ -117,9 +148,9 @@ it('Nasus requires stacks and keeps them outside the critical multiplier', () =>
     }),
   ])
   expect(run().line('E').total).toBe(50 + 60 + 5 * (10 + 12))
-  // The attack after E meets 70 of the 100 armor, and R only closes the line.
+  // The attack after E meets 70 armor. R deals 4% of 3000 per second with 100 AP.
   scenario.targets[0]!.armor = 100
-  expect(run('E', 'AA', 'R').combo.total).toBeCloseTo(220 + 100 / 1.7)
+  expect(run('E', 'AA', 'R').combo.total).toBeCloseTo(220 + 100 / 1.7 + 1800)
   scenario.targets[0]!.armor = 0
   expect(run('Q').combo.reason).toBe('stacks')
   scenario.attacker.conditions = { nasusStacks: 200 }
@@ -127,6 +158,20 @@ it('Nasus requires stacks and keeps them outside the critical multiplier', () =>
   expect(run('Q', 'W').combo.total).toBe(330)
   scenario.crit = 'always'
   expect(run('Q').combo.total).toBe(460)
+})
+
+it('Nasus caps the aura per second before resistance and counts only time in range', () => {
+  const { run, scenario } = setup(75, [fury])
+  const aura = run('R').line('R')
+  expect(aura.events).toHaveLength(30)
+  expect(aura.events[0]).toMatchObject({ time: 0.5, raw: 60 })
+  expect(aura.events.at(-1)).toMatchObject({ time: 15, raw: 60 })
+  Object.assign(scenario.targets[0]!, { health: 8000, magicResist: 100 })
+  scenario.combo = [{ key: 'R', conditions: { rSeconds: 2 } }]
+  expect(run().combo.total).toBeCloseTo(4 * 120 / 2)
+  expect(run().line('R').total).toBeCloseTo(30 * 120 / 2)
+  scenario.attacker.conditions = { rSeconds: 16 }
+  expect(run('R').combo).toMatchObject({ total: null, reason: 'stacks' })
 })
 
 it('Cho uses bonus health for Feast and reads W from the effect array', () => {

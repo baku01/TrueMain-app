@@ -42,7 +42,7 @@ const champions: Record<number, [string, Fields][]> = {
   63: [['W', { ablaze: toggle }]],
   67: [['E', { wall: toggle }], ['', { silverStacks: count(2) }]],
   69: [['W', { ticks: count(19, 1) }]],
-  75: [['', { nasusStacks: count(100000) }]],
+  75: [['', { nasusStacks: count(100000) }], ['R', { rSeconds: count(15, 1) }]],
   76: [['AA Q W E', { form: ['human', 'cougar'] }], ['Q', { distance: ['min', 'max'] }]],
   79: [['Q', { charged: toggle }]],
   80: [['', { stacks: count(5) }], ['Q', { charged: toggle }], ['R', { center: toggle }]],
@@ -99,7 +99,7 @@ const labels: Record<string, string> = {
   '43tether': 'tetherW', '57brush': 'saplingBrush', '34ticks': 'ticksR', '69ticks': 'ticksW',
   '82stacks': 'riseStacks', '106stacks': 'stormStacks', '5stacks': 'determinationStacks', '80stacks': 'willStacks',
   '3charged': 'chargedW', '7tether': 'etherealTether', '56tether': 'horrorTether',
-  '79charged': 'fermented', '80charged': 'hurledQ', '120charged': 'fullRush', '887center': 'snipCentre',
+  '75rSeconds': 'auraSeconds', '79charged': 'fermented', '80charged': 'hurledQ', '120charged': 'fullRush', '887center': 'snipCentre',
   '164edge': 'outerW', '266edge': 'sweetSpot', '266tether': 'chain',
 }
 
@@ -143,7 +143,7 @@ export function validConditions(value: unknown, id: number, scope: Scope, action
     if (!Object.hasOwn(allowed, key) || !choice) return false
     if ('min' in choice) {
       if (typeof v !== 'number' || !Number.isFinite(v) || v < choice.min || v > choice.max) return false
-      if (choice.step === 0.25) return Number.isInteger(v * 4)
+      if (choice.step === 0.25 || choice.step === 5) return Number.isInteger((v - choice.min) / choice.step)
       return choice.step !== undefined || Number.isInteger(v)
     }
     return choice.some(item => item === v)

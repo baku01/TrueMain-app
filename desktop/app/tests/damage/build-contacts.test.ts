@@ -155,14 +155,24 @@ function equip(championId: number, build: Partial<DamageBuild>) {
   })
 }
 
-it('counts a button that is the attack itself only when it is alone on its line', () => {
-  const charge = spell('HecarimRamp', { MinDamage: calc(num(30)), MaxDamage: calc(num(60)) }, { Duration: 4 })
-  const made = play(120, [charge], { runes: [{ id: 8008, stacks: 6 }] })
+it.each([
+  {
+    id: 120, key: 'E' as const,
+    script: spell('HecarimRamp', { MinDamage: calc(num(30)), MaxDamage: calc(num(60)) }, { Duration: 4 }),
+  },
+  {
+    id: 48, key: 'Q' as const,
+    script: spell('TrundleTrollSmash', { TotalDamage: calc(num(10), stat(1.15, 2)) },
+      { BonusAD: 20, SapDebuffDuration: 5, PrepDuration: 7 }),
+  },
+])('counts $id $key as an attack alone, and only the following attack in a combo', ({ id, key, script }) => {
+  const made = play(id, [script], { runes: [{ id: 8008, stacks: 6 }] })
   Object.assign(made.stats, { movespeed: 345 })
   // Lethal Tempo at full stacks adds its bolt to every attack.
-  const bolts = (events: { source: string }[] = []) => events.filter(event => event.source === '8008')
-  expect(bolts(made.run().line('E').events)).toHaveLength(1)
-  expect(bolts(made.line(step('E')).events)).toHaveLength(0)
+  const bolts = (events: { source: string, step: number }[]) =>
+    events.filter(event => event.source === '8008').map(event => event.step)
+  expect(bolts(made.run().line(key).events)).toEqual([0])
+  expect(bolts(made.line(step(key), step('AA')).events)).toEqual([1])
 })
 
 it('measures the bonus attack speed of Jhin, and of no one else, against his base', () => {

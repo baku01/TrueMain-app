@@ -1,7 +1,9 @@
+import type { DamageHit } from '../types'
 import type { Cast, Kit, Rule } from './rule'
 import { championStat } from '../champion-stats'
-import { after, before } from '../clock'
+import { after, before, elapsed } from '../clock'
 import { positive, refuse } from '../errors'
+import { calculateSpell } from '../formula'
 import { growth } from '../stats'
 import { premise } from './impacts'
 import { attack, count, hit, magic, utility } from './rule'
@@ -55,32 +57,58 @@ export const garen: Kit = {
   },
 }
 
-// Hemorrhage (wiki, Darius/Hemorrhage): damaging attacks and abilities add a stack for 5 s, R after
-// its damage. Five grant Noxian Might, whose attack damage is not computed. The bleed is left out.
-function hemorrhage(c: Cast) {
-  if (c.counters.hemoUntil == null) {
-    const stated = count(c.conditions.bleedStacks ?? 0, 0, 5)
-    premise(c, `Hemorrhage stacks on the target at the start: ${stated}`,
-      `Cargas de Hemorragia no alvo no início: ${stated}`)
-    c.counters.hemo = stated
-    c.counters.hemoUntil = after(0, 5)
-  }
-  const stacks = before(c.time, c.counters.hemoUntil) ? c.counters.hemo! : 0
-  if (stacks >= 5) refuse('passive')
-  return stacks
+const hemo = 'DariusHemoMarker'
+
+// Hemorrhage grants Noxian Might after the fifth hit. Its bleed sees the bonus, the hit itself does not.
+function bleedDamage(c: Cast, stacks: number, maximum: number) {
+  if (stacks < maximum) return c.spell(hemo, 'BleedDamagePerStack', 1)
+  // Overlord's Retribution reads all AD at build time, before this bonus.
+  if (c.build.items.some(item => item.id === 2501) && (c.conditions.attackerHealthFraction ?? 1) !== 1) refuse('effect')
+  const active = before(c.time, c.counters.kitADUntil ?? 0)
+  const bonus = c.spell(hemo, 'NoxianMightBonusAD', 1)
+  c.counters.kitAD = bonus
+  c.counters.kitADUntil = c.counters.hemoUntil!
+  premise(c, 'At full stacks Noxian Might boosts the bleed and subsequent hits',
+    'Com as cargas completas, o Poder de Noxus aumenta o sangramento e os golpes seguintes')
+  if (active) return c.spell(hemo, 'BleedDamagePerStack', 1)
+  const stats = { ...c.stats, attackDamage: c.stats.attackDamage + bonus }
+  return calculateSpell({ numbers: c.numbers, level: c.level, base: c.base, stats }, hemo, 'BleedDamagePerStack', 1)
 }
 
-function wound(c: Cast) {
-  c.counters.hemo = hemorrhage(c) + 1
-  c.counters.hemoUntil = after(c.time, 5)
-}
-
-function bleeding(rule: Rule): Rule {
+// Decimate's handle neither adds nor refreshes a stack. Noxian Guillotine reads stacks before adding its own.
+function bleeding(rule: (c: Cast, stacks: number) => DamageHit[]): Rule {
   return (c) => {
-    hemorrhage(c)
-    const hits = rule(c)
-    wound(c)
-    c.note('direct')
+    const { counters, time } = c
+    const duration = positive(c.value(hemo, 'BleedDuration', 1), 'timing')
+    const maximum = count(c.value(hemo, 'MaxStacks', 1), 1, 5)
+    if (counters.hemoUntil == null) {
+      const stated = count(c.conditions.bleedStacks ?? 0, 0, maximum)
+      // Starting at five does not tell us how much of Noxian Might is left.
+      if (stated === maximum) refuse('passive')
+      premise(c, `Initial Hemorrhage stacks: ${stated}. Bleed counted from the first application in this line`,
+        `Cargas iniciais de Hemorragia: ${stated}. Sangramento contado a partir da primeira aplicação nesta sequência`)
+      counters.hemo = stated
+      counters.hemoUntil = duration
+    }
+    const held = before(time, counters.hemoUntil) ? counters.hemo! : 0
+    const hits = rule(c, held)
+    if (c.key === 'Q' && !c.conditions.blade) return hits
+    counters.hemo = Math.min(held + 1, maximum)
+    counters.hemoUntil = after(time, duration)
+    // SecondsPerTick is 1.26 in the file. Hemorrhage specifies four equal ticks in 5 s (1.25 s).
+    const period = positive(c.value(hemo, 'SecondsPerTick', 1), 'timing')
+    const ticks = count(Math.round(duration / period), 1, 32)
+    const every = duration / ticks
+    const amount = bleedDamage(c, counters.hemo, maximum) * counters.hemo / ticks
+    // A refresh keeps the running clock. The queue has already paid any tick tied with this hit.
+    let next = held && counters.hemoNext != null ? counters.hemoNext : after(time, every)
+    for (let i = 0; i < ticks && !before(time, next); i++) next = after(next, every)
+    if (!before(time, next)) refuse('timing')
+    counters.hemoNext = next
+    for (let i = 0; i < ticks; i++) {
+      const delay = elapsed(after(next, i * every), time)
+      hits.push({ ...hit('physical', amount, 'P'), delay, tag: 'proc', renew: { group: 'hemorrhage' } })
+    }
     return hits
   }
 }
@@ -97,13 +125,11 @@ export const darius: Kit = {
     return [{ ...hit('physical', amount), attack: true, onHit: true, tag: 'both' }]
   }),
   E: utility,
-  R: (c) => {
-    const stacks = hemorrhage(c)
+  R: bleeding((c, stacks) => {
     const bonus = c.value('DariusExecute', 'RDamagePercentPerHemoStack')
     const amount = c.spell('DariusExecute', 'Damage') * (1 + bonus * stacks)
-    wound(c)
     return [hit('true', amount)]
-  },
+  }),
 }
 
 export const nasus: Kit = {
@@ -131,14 +157,20 @@ export const nasus: Kit = {
     return [hit('magic', c.spell('NasusE', 'InitialDamage')),
       ...Array.from({ length: ticks }, (_, i) => ({ ...hit('magic', tick), delay: i + 1 }))]
   },
-  // Fury of the Sands: health, resistances, an aura and half the cooldown of Q. The aura is not
-  // counted, and a rotation, where the cooldown would matter, is refused.
+  // Fury of the Sands halves Q's cooldown in a rotation. Both DamageCalc and the cap are per second.
   R: (c) => {
     if (c.refund) refuse('ability')
-    premise(c, 'R: the damage of its aura is not counted', 'R: o dano da aura não é contado')
+    const duration = positive(c.value('NasusR', 'Duration'), 'timing')
+    const seconds = count(c.conditions.rSeconds ?? duration, 1, duration)
+    const every = positive(c.value('NasusR', 'TickRate'), 'timing')
+    const ticks = count(seconds / every, 1, 64)
+    const perSecond = Math.min(c.value('NasusR', 'MaxDamageCap'), c.spell('NasusR', 'DamageCalc') * c.target.health)
+    premise(c, `The target stays in the aura of R for ${seconds} s`, `O alvo fica na aura do R por ${seconds} s`)
     c.counters.kitHealth = c.value('NasusR', 'BonusHealth')
-    c.counters.kitHealthUntil = after(c.time, c.value('NasusR', 'Duration'))
-    return []
+    c.counters.kitHealthUntil = after(c.time, duration)
+    return Array.from({ length: ticks }, (_, i): DamageHit => ({
+      ...hit('magic', perSecond * every), delay: (i + 1) * every, periodic: true, tag: 'ability',
+    }))
   },
 }
 

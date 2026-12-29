@@ -53,6 +53,11 @@ it('recalculates permanent attack and movement bonuses independently for every i
   expect(dynamic.moveSpeedPercent).toBeUndefined()
   // The move speed shard stands whatever comes and goes.
   expect(dynamic.standingSpeed).toEqual({ flat: 0, percent: 0.025 })
+  const transient = snapshot({ items: ids(3006, 3086), runes: ids(8275, 5010), spells: [] })
+  expect(transient.moveSpeedFlat).toBeUndefined()
+  expect(transient.moveSpeedPercent).toBeUndefined()
+  expect(transient.standingSpeed?.flat).toBe(45)
+  expect(transient.standingSpeed?.percent).toBeCloseTo(0.04 + 0.025)
   expect(snapshot({ items: [], runes: [], spells: [] })).toMatchObject({
     itemAttackSpeed: 0, moveSpeedFlat: 0, moveSpeedPercent: 0,
   })
