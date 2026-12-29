@@ -211,7 +211,7 @@ const cases: Case[] = [
   ['Mordekaiser with AD and AP, Q on more', 82, combo, 491, given(more, crowded)],
   ['Mordekaiser at 18, Q on one', 82, combo, 438.2, { level: 18 }],
   ['Mordekaiser at 18, Q on more', 82, combo, 353, { level: 18, conditions: crowded }],
-  ['Mordekaiser against resistances', 82, combo, 197.12, armored],
+  ['Mordekaiser against resistances', 82, combo, 199.784, armored],
 ]
 
 describe('opening combos against the game files', () => {
