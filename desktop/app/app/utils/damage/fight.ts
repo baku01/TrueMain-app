@@ -9,6 +9,8 @@ import { failure, refuse } from './errors'
 import { valueAt } from './formula'
 import { attempt, combat, unavailable } from './timeline'
 
+export { attackSpeed } from './beat'
+
 export function noFight(duration: number, reason: string): FightResult {
   return { ...unavailable('fight', reason), duration, dps: null, timeToKill: null }
 }

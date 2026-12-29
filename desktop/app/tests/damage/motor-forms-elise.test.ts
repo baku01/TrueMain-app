@@ -16,6 +16,7 @@ it.each([[6, 2, 24], [11, 3, 34]])('separates the bite from the attack passive a
 it('preserves Rappel, drops Frenzy and keeps Cocoon exclusive to the human form', () => {
   const { data, run } = example(60, 'spider')
   data.resolveBuild = ({ side }) => side === 'target' ? {} : {
+    bonus: { attackDamage: 20 },
     onCast: ({ key, attacker }) => {
       if (key === 'AA' && attacker.attackSpeed !== 1) return { reason: 'timing' }
       return {}

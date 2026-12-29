@@ -21,6 +21,7 @@ it('spends Hyper once, even when the passive and Mini R are written as steps', (
   scenario.targets[0]!.marks = [{ key: 'hyper', stacks: 2, remaining: 3.5 }]
   const casts = new Set<string>()
   data.resolveBuild = ({ side }) => side === 'target' ? {} : {
+    bonus: { attackDamage: 20 },
     onCast: ({ key }) => {
       casts.add(key)
       return {}

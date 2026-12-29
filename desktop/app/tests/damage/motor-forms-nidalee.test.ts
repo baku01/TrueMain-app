@@ -26,6 +26,7 @@ it('carries the spear mark and self buff through R, without spending another cas
   scenario.attacker.conditions = { form: 'human', distance: 'min' }
   const seen: unknown[] = []
   data.resolveBuild = ({ side, build }) => side === 'target' ? {} : {
+    bonus: { attackDamage: 20 },
     onCast: ({ key, attacker }) => {
       seen.push([key, build.conditions?.form, attacker.attackSpeed])
       return {}
