@@ -10,7 +10,7 @@ import RankDots from './RankDots.vue'
 import { prefill } from './defaults'
 import { whole } from './results'
 import { rankLimit, resetSpeeds, skills, type Catalogue, type Side, type Trial } from './scenario'
-import { explicitZero, hasBuildSpeed, startingOptions } from './starting'
+import { hasBuildSpeed } from './starting'
 
 const props = defineProps<{
   catalogue: Catalogue
@@ -34,8 +34,6 @@ function setChampion(id: number | null) {
   delete attacker.value.conditions
   delete attacker.value.initial
   delete attacker.value.mana
-  const zeros = startingOptions(attacker.value, 'attacker').filter(o => explicitZero(o.key))
-  if (zeros.length) attacker.value.initial = zeros.map(o => ({ key: o.key, stacks: 0 }))
   prefill(attacker.value)
   for (const step of trial.value.combo) delete step.conditions
   emit('champion')

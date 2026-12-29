@@ -101,7 +101,8 @@ it('Jinx loses a tenth of all her bonus attack speed on the rocket', () => {
 it('Jinx fires the bolt of Lethal Tempo with the attack speed of the rocket', () => {
   const { scenario, data, run } = setup(222, [switcheroo])
   data.resolveBuild = createResolveBuild(data.patch, {}, RUNE_TREE, data.champions, 'en')
-  Object.assign(scenario.attacker, { conditions: { melee: false }, runes: [{ id: 8008, stacks: 6 }] })
+  // With no items, bonus AD and AP are tied at zero. Choose physical damage for the bolt.
+  Object.assign(scenario.attacker, { conditions: { melee: false, adaptive: 'physical' }, runes: [{ id: 8008, stacks: 6 }] })
   // The rocket is 110. The bolt: 0.667 x (9 + 21 x 10/17) x (1 + 0.9 x 6 x 4.8%).
   expect(run('Q').combo.total).toBeCloseTo(110 + 17.934)
   // The minigun: 100, and the whole 28.8%.

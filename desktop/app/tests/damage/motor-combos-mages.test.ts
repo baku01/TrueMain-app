@@ -32,9 +32,11 @@ describe('Brand', () => {
 
   it('adds no stack until 4 s after the explosion', () => {
     const { play } = brand()
-    const first = [step('Q'), step('E'), step('R')]
-    expect(play(...first, step('Q')).total).toBeCloseTo(830 + 135)
-    expect(play(...first, step('Q', 7)).total).toBeCloseTo(830 + 135 + 60)
+    const first = [step('W'), step('E'), step('R')]
+    const damage = 145 + 115 + 130 + 90 + 300 + 60
+    // The blast lands at 2 s. Q hits during the lockout, then at its exact end in a fresh combo.
+    expect(play(...first, step('Q', 3)).total).toBeCloseTo(damage + 135)
+    expect(play(...first, step('Q', 6)).total).toBeCloseTo(damage + 135 + 60)
   })
 
   it('lets a stack run out before W', () => {
@@ -89,6 +91,8 @@ it('Velkoz: R turns to true damage once its passive goes off', () => {
 
 describe('Zoe', () => {
   const zoe = () => subject(142, [
+    // More Sparkles at level 11: 16 + 5 × 4 + 5 × 6, plus 20% AP.
+    spell('ZoePassive', { PassiveDamage: linear(66, 0.2) }),
     spell('ZoeQ', { TotalDamageTooltip: linear(134, 0) }),
     spell('ZoeE', { TotalDamageTooltip: linear(70, 0.45), BreakDamageTooltip: linear(70, 0.45) },
       { DrowsyDuration: 1.4, SleepDuration: 2.25, BrittleLinger: 1, PercentPen: 0.3 }),
@@ -99,7 +103,8 @@ describe('Zoe', () => {
     expect(play(step('E'), step('Q', 2)).total).toBeCloseTo(115 + 134 + 115)
     expect(play(step('E'), step('Q')).total).toBeCloseTo(115 + 134)
     expect(play(step('E'), step('Q', 5)).total).toBeCloseTo(115 + 134)
-    expect(play(step('E'), step('Q', 2), step('Q')).total).toBeCloseTo(115 + 134 + 115 + 134)
+    // Neither the attack nor its passive damage can wake the target a second time.
+    expect(play(step('E'), step('Q', 2), step('AA')).total).toBeCloseTo(115 + 134 + 115 + 100 + 86)
   })
 
   it('takes the magic resistance of the sleep into the waking hit', () => {
@@ -133,6 +138,7 @@ describe('Zoe', () => {
 it('Ekko: R before Q is back counts its hit with the return', () => {
   const { play } = subject(245, [
     spell('EkkoQ', { InitialDamage: linear(110, 0), RecallDamage: linear(110, 0) }, { ExpandDuration: 1.75 }),
+    spell('EkkoE', {}, { BuffDuration: 3 }),
     spell('EkkoR', { TotalDamage: linear(375, 0) }),
     spell('EkkoPassive', { ThreeHitDamage: calc(num(185)) }, { LockoutTime: 4 }),
   ])

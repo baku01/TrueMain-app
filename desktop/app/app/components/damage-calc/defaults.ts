@@ -2,6 +2,7 @@ import { tr } from '#common/utils/i18n'
 import type { Conditions, DamageAttacker, InitialEffect } from '~/utils/damage/types'
 import { choices, conditionLabel } from './conditions'
 import { marksKey, type BoardTarget, type Side } from './scenario'
+import { explicitZero, startingOptions } from './starting'
 
 interface Prefill {
   conditions?: Conditions
@@ -30,7 +31,6 @@ const prefills: Record<number, Prefill> = {
   // All of them: six a second for 2.5 s.
   55: { conditions: { knives: 15 } },
   67: { conditions: { wall: false } },
-  75: { conditions: { nasusStacks: 0 } },
   // Her combo starts in human form; the near javelin is the smaller number.
   76: { conditions: { form: 'human', distance: 'min' } },
   91: { conditions: { closeRange: false } },
@@ -54,7 +54,10 @@ const own = (effects: InitialEffect[]) => effects.map(effect => ({ ...effect }))
 export function prefill(attacker: DamageAttacker) {
   const { conditions, initial } = prefills[attacker.championId] ?? {}
   if (conditions) attacker.conditions = { ...conditions }
-  if (initial) attacker.initial = [...attacker.initial ?? [], ...own(initial)]
+  const zeros = startingOptions(attacker, 'attacker').filter(o => explicitZero(o.key))
+  if (zeros.length || initial) {
+    attacker.initial = [...zeros.map(o => ({ key: o.key, stacks: 0 })), ...own(initial ?? [])]
+  }
 }
 
 export function prefillMarks(target: BoardTarget, championId: number, side: Side) {
