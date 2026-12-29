@@ -14,8 +14,39 @@
       "annier/tibberstotalresists": "8ghr2t",
       "anniew/totaldamage": "fk3bx0"
     },
-    "2": {},
-    "3": {},
+    "2": {
+      "olafaxethrowcast/tooltipcdrefund": "1mmybjw",
+      "olafaxethrowcast/totaldamage": "mrrbzx",
+      "olafberzerkerrage/maxattackspeed": "1xjt0q3",
+      "olafberzerkerrage/maxlifesteal": "18vo18v",
+      "olaffrenziedstrikes/maxshieldcalc": "1cmab01",
+      "olaffrenziedstrikes/shieldcalc": "1wt9jt5",
+      "olaffrenziedstrikes/values": "1khrq72",
+      "olafragnarok/ad": "1vafpx",
+      "olafragnarok/values": "x0lgr1",
+      "olafrecklessstrike/{fcf1daee}": "8gxbjq",
+      "olafrecklessstrike/healthcostcalc": "17587yj",
+      "olafrecklessstrike/totaldamage": "rmqrm6"
+    },
+    "3": {
+      "galioe/pvedamage": "h0637v",
+      "galioe/totaldamage": "1up3hy7",
+      "galiopassive/passivecooldownmodified": "1x4hi7m",
+      "galiopassive/totaldamage": "j3xkdy",
+      "galioq/{85f4c0e9}": "a2clpu",
+      "galioq/percentsuperqdamagett": "t1wgv6",
+      "galioq/qmissiledamage": "1tcewov",
+      "galioq/superqmonstermaxdamagetotal": "1gw6x52",
+      "galior/totaldamage": "1ic3npn",
+      "galiow/{7a7521c1}": "zvl0nq",
+      "galiow/{c9a870dd}": "1g309re",
+      "galiow/magicdamagereduction": "z5j1aa",
+      "galiow/maxtotaldamage": "qmiu3c",
+      "galiow/mintotaldamage": "7vp0cc",
+      "galiow/passiveshieldooctimer": "3tbsjq",
+      "galiow/physicaldamagereduction": "v0797f",
+      "galiow/totalpassiveshield": "1jf7v4p"
+    },
     "4": {
       "cardmasterstack/bonusdamage": "nun7dj",
       "pickacard/bluedamage": "50wb9z",
@@ -39,7 +70,19 @@
       "xinzhaow/thrustdamage": "51dnxo",
       "xinzhaow/totalslowduration": "556j93"
     },
-    "7": {},
+    "7": {
+      "leblance/delayeddamage": "nb7nk0",
+      "leblance/initialdamage": "s14t54",
+      "leblancq/bonusminiondamage": "73tdsu",
+      "leblancq/damage": "1jex8ns",
+      "leblancq/markdamage": "1cwcqv1",
+      "leblancr/re1damage": "1mb0v2e",
+      "leblancr/re2damage": "1yfqvyx",
+      "leblancr/rq1damage": "1ww4a8q",
+      "leblancr/rq2damage": "zi34l",
+      "leblancr/rwdamage": "en6xax",
+      "leblancw/totaldamage": "ccn5dx"
+    },
     "8": {
       "vladimirbloodgorged/approximateapbonusavoidingrecursion": "r3hh5s",
       "vladimirbloodgorged/approximatehpbonusavoidingrecursion": "7z5zs6",
@@ -59,7 +102,19 @@
       "vladimirsanguinepool/totaldamage": "6zadef",
       "vladimirsanguinepool/totalheal": "1mvsk5v"
     },
-    "11": {},
+    "11": {
+      "alphastrike/{b0f66055}": "1irhgv0",
+      "alphastrike/critbonus": "10e2wai",
+      "alphastrike/singlecrittotaldamage": "41u9ns",
+      "alphastrike/singletotaldamage": "x63hcj",
+      "alphastrike/subesquentdamage": "fs9pj7",
+      "alphastrike/totaldamage": "xmoc2x",
+      "highlander/values": "13rak00",
+      "masteryipassive/totaldamage": "1268714",
+      "meditate/initialdr": "6is1um",
+      "meditate/totalheal": "8urak8",
+      "wujustyle/totaldamage": "ycwyqg"
+    },
     "12": {
       "alistare/attackbonusdamage": "1co8ncu",
       "alistare/totaldamage": "3cxfyy",
@@ -159,7 +214,15 @@
       "volleyrank4/totaldamage": "rmqrm6",
       "volleyrank5/totaldamage": "rmqrm6"
     },
-    "23": {},
+    "23": {
+      "tryndameree/totaldamage": "1bdxrmq",
+      "tryndamerepassive/{dc63b617}": "os07k8",
+      "tryndamerepassive/passivecritconversiontooltip": "mca6t0",
+      "tryndamereq/baseheal": "1vdl85d",
+      "tryndamereq/healperfury": "1m4h239",
+      "tryndamereq/maximumheal": "1ksy090",
+      "undyingrage/values": "yiqeh7"
+    },
     "24": {
       "jaxe/maxdamage": "1lzboft",
       "jaxe/maxpercenthealthdamage": "mhj7b2",
@@ -313,8 +376,27 @@
       "veigarr/maxdamage": "1gcq7k6",
       "veigarr/mindamage": "u7bp3c"
     },
-    "48": {},
-    "50": {},
+    "48": {
+      "trundledesecrate/values": "11517aj",
+      "trundlediseaseoverseer/regenpercent": "13ureu5",
+      "trundlepain/totalpercenthpdamage": "hd8s8i",
+      "trundletrollsmash/totaldamage": "z5985t"
+    },
+    "50": {
+      "swaine/secondarydamage": "694luc",
+      "swainpassive/maxhealthgained": "x3rxuy",
+      "swainpassive/passivehealcalculated": "utdftm",
+      "swainpassive/passivehealpercent": "1bcg90h",
+      "swainq/extraboltdamage": "1wigedc",
+      "swainq/initialdamage": "9446vp",
+      "swainq/maxdamage": "um31h7",
+      "swainr/damagecalc": "16fjfqn",
+      "swainr/demonflaredamagetotal": "9dtg2o",
+      "swainr/healingcalc": "uqdyny",
+      "swainr/minionmonsterheal": "pu16m6",
+      "swainw/miniondamage": "1xy9prd",
+      "swainw/totaldamage": "fk3bx0"
+    },
     "51": {
       "caitlyne/netdamage": "10u5z2m",
       "caitlynpassive/{36ebd3cf}": "powck7",
@@ -360,7 +442,17 @@
       "katarinar/totaladdamagecalc": "hh2nud",
       "katarinar/totaldamagecalc": "1ytkaie"
     },
-    "56": {},
+    "56": {
+      "nocturneduskbringer/totaldamage": "mrrbzx",
+      "nocturnep/totaldamagecrit": "dlo8bw",
+      "nocturnep/totaldamagenocrit": "196yv6j",
+      "nocturnep/totalhealing": "12cbiik",
+      "nocturnep/values": "1oycksp",
+      "nocturneparanoia/damage": "z64jq9",
+      "nocturneparanoia2/damage": "z64jq9",
+      "nocturneshroudofdarkness/values": "1p1bhe2",
+      "nocturneunspeakablehorror/totaldamage": "f68ea9"
+    },
     "57": {
       "maokaie/empoweredsaplingduration": "1gnyma6",
       "maokaie/empoweredslowamount": "bn2lx9",
@@ -469,7 +561,17 @@
       "primalsurge/maxhealing": "1mb51wf",
       "primalsurge/totalhealing": "1jcwfs2"
     },
-    "79": {},
+    "79": {
+      "gragase/totaldamage": "fk3bx0",
+      "gragaspassive/healamount": "vtcnmr",
+      "gragaspassive/healcooldown": "14tajtj",
+      "gragasq/maxdamage": "12i4uzp",
+      "gragasq/mindamage": "1n5p22r",
+      "gragasqtoggle/mindamage": "1n5p22r",
+      "gragasr/damagedone": "1p2aes8",
+      "gragasw/damagereduction": "36fjjn",
+      "gragasw/totaldamage": "17xvf13"
+    },
     "80": {
       "pantheone/{e62bc5e9}": "9pnr7y",
       "pantheone/damagecalc": "uvkanc",
@@ -762,7 +864,18 @@
       "dravenrcast/rpassivetruedamage": "1frsxvi",
       "dravenspinning/totaldamage": "1pntpri"
     },
-    "120": {},
+    "120": {
+      "hecarimpassive/bonusad": "z1u7i3",
+      "hecarimramp/maxdamage": "rhtz6j",
+      "hecarimramp/mindamage": "pqvek1",
+      "hecarimrapidslash/damage": "18lbo9a",
+      "hecarimrapidslash/miniondamage": "3ywomd",
+      "hecarimrapidslash/rampagebonusdamageperc": "7orgwk",
+      "hecarimult/damagedone": "1p2aes8",
+      "hecarimw/allytooltipleachvalue": "1hz9vd7",
+      "hecarimw/leechamount": "jtbw9z",
+      "hecarimw/totaldamage": "hvsmu5"
+    },
     "121": {
       "khazixe/{8b6fe763}": "10wevb6",
       "khazixe/{ba2719ef}": "1masvz0",
@@ -793,7 +906,14 @@
       "dariushemomarker/noxianmightbonusad": "1pqvvu1",
       "dariusnoxiantacticsonh/empoweredattackdamage": "1fe3c2q"
     },
-    "127": {},
+    "127": {
+      "lissandrae/totaldamage": "1up3hy7",
+      "lissandrapassive/totaldamage": "a5203y",
+      "lissandraq/totaldamage": "1t35b14",
+      "lissandrar/calculateddamage": "1pmsq40",
+      "lissandrar/healamount": "1816ysq",
+      "lissandraw/totaldamage": "1up3hy7"
+    },
     "131": {
       "dianaorbs/shieldvalue": "2jty4n",
       "dianaorbs/totaldamage": "1xb3n0h",
@@ -829,7 +949,15 @@
       "zoeq/totaldamagetooltip": "psnuo6",
       "zoew/missiledamagetooltip": "1ucmnpm"
     },
-    "143": {},
+    "143": {
+      "zyrae/totaldamage": "1up3hy7",
+      "zyrap/{c951f1e1}": "k6y0m8",
+      "zyrap/monstermod": "ic5jcd",
+      "zyrap/plantdamage": "714kai",
+      "zyrap/seedcooldown": "scied5",
+      "zyraq/initialdamage": "1qr6pnv",
+      "zyrar/totaldamage": "1up3hy7"
+    },
     "145": {
       "kaisae/totalcasttime": "17lyslp",
       "kaisae/totalmovespeed": "112ez9y",
@@ -873,7 +1001,17 @@
       "velkozw/initialdamage": "olemft",
       "velkozw/secondarydamage": "uk77l7"
     },
-    "163": {},
+    "163": {
+      "taliyahe/detonationdamage": "c44qc",
+      "taliyahe/maxdetonationdamagetooltip": "tavwhs",
+      "taliyahe/scatterdamage": "13m2ik7",
+      "taliyahpassive/totalms": "q9hyno",
+      "taliyahq/{c363b92e}": "1tu8f51",
+      "taliyahq/bigrockdamage": "1ci6six",
+      "taliyahq/maxdamagetooltip": "rwu9km",
+      "taliyahq/rockdamage": "18aksnc",
+      "taliyahq/totalbonusflatmonsterdamage": "10fydau"
+    },
     "164": {
       "camillee/totaldamage": "1moqr7k",
       "camillepassive/passivecooldown": "1udyobi",
@@ -917,7 +1055,18 @@
       "jinxr/damagemax": "i1sl1a",
       "jinxw/totaldamage": "1wqfi18"
     },
-    "234": {},
+    "234": {
+      "viegoe/totalmovespeed": "viysqg",
+      "viegoe/values": "ly8by1",
+      "viegopassive/percenthealthheal": "ta44wu",
+      "viegoq/healthcritdamage": "1ss863a",
+      "viegoq/secondattackdamage": "1jvnt21",
+      "viegoq/totaldamage": "1c9742b",
+      "viegoq/totalpercenthealthonhit": "wpafr5",
+      "viegor/totaldamage": "1dtvd8q",
+      "viegor/totalpercenthealth": "14sf010",
+      "viegow/totaldamage": "hvsmu5"
+    },
     "236": {
       "lucianpassive/critdamage": "rsgstv",
       "lucianpassive/minioncritdamage": "wi6e74",
@@ -1118,7 +1267,29 @@
       "settw/maxdamage": "rzfvfn",
       "settw/maxgrit": "1mzkgjf"
     },
-    "887": {},
+    "887": {
+      "gwene/bonusattackspeed": "1wndcc8",
+      "gwene/onhitdamage": "9jy047",
+      "gwenp/{5bade13c}": "10tc7ha",
+      "gwenp/{540bce84}": "glqqu",
+      "gwenp/{4097817a}": "cmjlba",
+      "gwenp/{4197830d}": "91xcmm",
+      "gwenp/executedamage": "18a91zh",
+      "gwenp/healcap": "1s834e5",
+      "gwenp/healingpercent": "wj3fhs",
+      "gwenp/monsterdamagecap": "1z11dxk",
+      "gwenp/passivemaxqtooltip": "1rlzmma",
+      "gwenp/passivemaxrtooltip": "o7ocze",
+      "gwenp/percenthealth1000cuts": "1p1q8iq",
+      "gwenq/finalswipedamage": "1931tnq",
+      "gwenq/maxdamage": "zcy26h",
+      "gwenq/miniswipedamage": "1ks20sg",
+      "gwenr/maxdamage": "apqatl",
+      "gwenr/totaldamage": "1up3hy7",
+      "gwenr/totaldamage3": "m1vn8v",
+      "gwenr/totaldamage5": "42nwlf",
+      "gwenw/totalresists": "12ftzfr"
+    },
     "888": {
       "renatae/{fe737c05}": "kpk0ay",
       "renatae/shieldcalc": "1yb4bil",
@@ -1132,7 +1303,21 @@
       "renataw/finalmscalc": "1g9kdi8",
       "renataw/mscalc": "qg5jlg"
     },
-    "893": {},
+    "893": {
+      "aurorae/damagecalc": "6tuuq7",
+      "aurorapassive/{394d1781}": "1bg9xv9",
+      "aurorapassive/{406b6e3e}": "15iiyyh",
+      "aurorapassive/bonusmscalc": "1u1bdis",
+      "aurorapassive/cooldownduration": "t88o8t",
+      "aurorapassive/healcalc": "109afej",
+      "aurorapassive/movespeedcalc": "1jlpzzf",
+      "aurorapassive/procdamage": "nq5a4f",
+      "auroraq/{f7c018c7}": "713db2",
+      "auroraq/damage": "12lq383",
+      "auroraq/q2damagemax": "103pkw3",
+      "auroraqreturnmissile/damage": "12lq383",
+      "aurorar/damagecalc": "6tuuq7"
+    },
     "902": {
       "milioe/shieldcalc": "1odjxdn",
       "miliopassive/adburstratio": "1m3xtno",
