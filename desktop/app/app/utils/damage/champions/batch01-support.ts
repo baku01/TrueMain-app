@@ -60,8 +60,8 @@ function ebb(rule: Rule): Rule {
   return (c) => {
     const hits = rule(c)
     if ((c.counters.tide ?? 0) > 0 && before(c.time, c.counters.tideUntil ?? 0)) {
-      // Area spells have a separate modifier. The basic attack case is unambiguous.
-      if (c.key !== 'AA') refuse('variant')
+      // https://wiki.leagueoflegends.com/en-us/Template:Data_Nami/Tidecaller's_Blessing: `AoeMod` of the file only
+      // lowers the bonus of area abilities on targets that are not champions.
       hits.push({ ...hit('magic', c.spell('NamiE', 'TotalDamage', c.ranks.E), 'E'), tag: 'proc' })
       c.counters.tide = c.counters.tide! - 1
     }

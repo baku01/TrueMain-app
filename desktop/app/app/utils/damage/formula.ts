@@ -115,7 +115,7 @@ const interpolation = new Set([
 ])
 
 /** Keep the real intermediate levels. Tooltip ranges discard the internal breakpoints. */
-function levelValue(part: Node, level: number) {
+export function levelValue(part: Node, level: number) {
   if (part.__type === 'ByCharLevelFormulaCalculationPart') {
     return numeric(array(part.values ?? part.mValues)[level])
   }
@@ -128,7 +128,9 @@ function levelValue(part: Node, level: number) {
     const progress = part.mScaleByStatProgressionMultiplier ? growth(level) : level - 1
     return start + (numeric(part.mEndValue) - start) * progress / 17
   }
-  let value = numeric(part.mLevel1Value)
+  if (part.__type !== 'ByCharLevelBreakpointsCalculationPart') refuse('formula')
+  // MordekaiserQ.QDamage omits the zero starting value before its first increase at level 10.
+  let value = Object.hasOwn(part, 'mLevel1Value') ? numeric(part.mLevel1Value) : 0
   let increment = numeric(part.mInitialBonusPerLevel ?? 0)
   const points = array(part.mBreakpoints ?? []).map(node)
   for (let i = 2; i <= level; i++) {

@@ -7,7 +7,7 @@ import ResultDetails from './ResultDetails.vue'
 import ResultLines from './ResultLines.vue'
 import { reasonText } from './reasons'
 import {
-  commonReason, explanation, leftOutText, lostText, maxHealth, percent, resultState, tenth, timeToKillText, whole,
+  commonReason, explanation, killText, leftOutText, lostText, maxHealth, percent, resultState, tenth, timeToKillText, whole,
 } from './results'
 import type { Catalogue } from './scenario'
 
@@ -70,6 +70,7 @@ const fights = computed(() => {
             {{ t('dc.ofHealth', { percent: percent(combo.healthLostPercent), health: whole(health) }) }}
           </p>
           <p v-if="lostText(combo)">{{ lostText(combo) }}</p>
+          <p v-if="killText(combo, catalogue)" class="font-semibold">{{ killText(combo, catalogue) }}</p>
           <p v-if="combo.coverage === 'impact'" class="font-semibold">{{ t('dc.combo') }} · {{ t('dc.impactOnly') }}</p>
           <p v-if="!shared && (combo.reason || combo.coverage !== 'impact') && explanation(combo, catalogue)">
             {{ explanation(combo, catalogue) }}

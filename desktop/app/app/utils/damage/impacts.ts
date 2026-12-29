@@ -122,7 +122,7 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
         random: from.random && raw > 0
           && (from.origin === 'impact' || Boolean((hit.attack && !hit.fixedAttack) || hit.canCrit)),
         attack: hit.attack === true, onHit: hit.onHit === true || hit.attack === true,
-        tag: hit.tag, wakes: wakes(hit),
+        tag: hit.tag, wakes: wakes(hit), seen: from.seen ?? from.key,
       }
       if (from.now) land(blow)
       else if (hit.charge) hold(hit.charge, blow)
@@ -188,7 +188,7 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     if (now.time !== time) Object.assign(now, { time, sources: new Set(), read: false })
     now.sources.add(source)
     const facts = {
-      origin, time, castTime, step, key, source, type, raw, attack: blow.attack, onHit: blow.onHit, tag: blow.tag, random,
+      origin, time, castTime, step, key: blow.seen, source, type, raw, attack: blow.attack, onHit: blow.onHit, tag: blow.tag, random,
       attacker, target: enemy.stats, targetBase: defense, counters, conditions,
       ...(watched && controlled(input, counters, conditions, time, time === castTime)),
     }
@@ -206,7 +206,7 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     if (mine?.flat || mine?.store || theirs?.amplify || theirs?.penetration || theirs?.before?.length) refuse('effect')
     if (mine?.before?.length) {
       if (mine.before.some(hit => hit.delay || hit.renew)) refuse('timing')
-      launch(mine.before, { key, step, time, attacker, conditions, place, origin: 'impact', now: true, random: false })
+      launch(mine.before, { key, seen: blow.seen, step, time, attacker, conditions, place, origin: 'impact', now: true, random: false })
     }
     if (time !== castTime && latest && penetrations.some(name => latest![name] !== attacker[name])) note('castPenetration')
     const bonus = 1 + blow.amplify + numeric(champion?.amplify ?? 0) + numeric(mine?.amplify ?? 0)
@@ -267,7 +267,7 @@ export function impactQueue(input: Prepared, counters: Record<string, number>, c
     for (const effect of effects) if (effect?.reason) refuse(effect.reason)
     if (reply?.hits?.length) refuse('effect')
     for (const effect of [trait, gain])
-      if (effect?.hits?.length) launch(effect.hits, { key, step, time, attacker, conditions, place, origin: 'impact', random })
+      if (effect?.hits?.length) launch(effect.hits, { key, seen: blow.seen, step, time, attacker, conditions, place, origin: 'impact', random })
     for (const change of trait?.amend ?? []) amend(change, place, random)
     for (const effect of effects) control(effect?.controls, conditions, place)
     settle(effects, event, origin)

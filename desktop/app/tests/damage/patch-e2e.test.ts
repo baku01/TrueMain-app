@@ -75,9 +75,11 @@ it('matches totals worked out by hand', async () => {
   expect(await total(103, 11, { Q: 5 }, 'Q')).toBeCloseTo(229.01, 3)
 })
 
-it('refuses a Brand combo rather than leaving out the burn', async () => {
+it('counts both full Blaze burns when Brand hits with E and Q', async () => {
   const { combo } = await play({ id: 63, level: 11, ranks: { Q: 5, E: 5 }, combo: ['E', 'Q'] })
-  expect(combo).toMatchObject({ state: 'unsupported', reason: 'passive', total: null })
+  const health = 620 + 120 * 8.775
+  expect(combo.reason).toBeNull()
+  expect(combo.total).toBeCloseTo(taken([0, 155 + 190 + 2 * 0.02 * health], 8.775), 3)
 })
 
 it('applies the armor penetration of Darius E to his other lines', async () => {

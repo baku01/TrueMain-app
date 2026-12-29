@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ManaState } from '~/utils/damage/types'
+import { prefilledText } from './defaults'
 import { whole } from './results'
 import { gold, type Catalogue, type Trial } from './scenario'
 
@@ -12,6 +13,7 @@ const props = defineProps<{
   compared?: boolean
 }>()
 const { t } = useT()
+const assumed = computed(() => prefilledText(props.trial.attacker))
 const cost = computed(() => gold(props.trial.attacker.items, props.catalogue.items))
 const loadout = computed(() => {
   const { items, runes, spells } = props.trial.attacker
@@ -33,6 +35,7 @@ const loadout = computed(() => {
       <img v-for="(asset, i) in loadout" :key="i" :src="asset.iconUrl" :alt="asset.name" :title="asset.name" class="size-6 rounded">
     </div>
     <p v-if="initial">{{ t('dc.initial') }} · {{ initial }}</p>
+    <p v-if="assumed">{{ t('dc.prefilled', { list: assumed }) }}</p>
     <template v-if="mana">
       <p>
         {{ t('dc.manaPool', { available: whole(mana.available), max: whole(mana.maximum), base: whole(mana.base), bonus: whole(mana.bonus) }) }}

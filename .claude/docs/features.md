@@ -321,10 +321,11 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   player builds by hand, outside the match. It reads static patch files only (Data Dragon, Community Dragon).
   - **Does:** attacker champion, level, ability ranks, items, runes, summoner spells, starting state and mana; up to
     six targets (practice dummy, three editable profiles, or a champion with its build); a combo of up to 32 steps,
-    reordered by drag or keyboard; damage by type and health lost per ability, attack and combo; DPS and time to kill
-    over a set window, with attacks only and with an ability rotation; A against B; build search over up to ten
-    candidate items (ranked by combo or attacks-only figures); 25 local scenarios, a `truemain://damage/v1#` link
-    pasted into the tab, and JSON file export and import.
+    reordered by drag or keyboard; on picking a champion, the values its abilities need are filled in
+    (`components/damage-calc/defaults.ts`), editable and listed with the assumptions; damage by type and health lost
+    per ability, attack and combo; DPS and time to kill over a set window, with attacks only and with an ability
+    rotation; A against B; build search over up to ten candidate items (ranked by combo or attacks-only figures); 25
+    local scenarios, a `truemain://damage/v1#` link pasted into the tab, and JSON file export and import.
   - **Rotation** (the Rotation tab, `utils/damage/rotation.ts`): the first ready button of a priority list is used,
     waiting on cooldowns, mana and base mana regeneration, with no movement or projectile travel. The suggested order
     is stated on screen (buffs, then longest cooldown, finishers below 40% health, attacks in between) and claims no
@@ -352,7 +353,7 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     duration copied into the code moved; a changed champion carries a notice. If a list cannot be checked, builds
     using it are not calculated. Values that have no patch file stay in use and are listed with the assumptions.
   - **Refuses** ("not calculated", with the reason): a new season or a patch older than the reviewed one; champions
-    without rules (80 have them, and some of their buttons are still refused); items with an unreviewed effect, and
+    without rules (96 have them, and some of their buttons are still refused); items with an unreviewed effect, and
     Imperial Mandate on the attacker; runes it does not model, or whose trigger the scenario has to state and does
     not; hit timings it cannot order; a result that depends
     on how long control lasts on a target with tenacity; health lost and time to kill when average critical strikes

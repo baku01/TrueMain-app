@@ -36,7 +36,10 @@ it('Mordekaiser hits a lone target harder and burns from the third hit', () => {
   // Q = (80 + 14 + 60 + 70) x 1.3. AA = 150 + 40.
   expect(run('Q').combo.total).toBeCloseTo(291.2)
   expect(run('AA').combo.total).toBeCloseTo(190)
-  expect(run('R').line('R').reason).toBe('effect')
+  // R deals nothing and closes the line: the stats it steals are not computed.
+  expect(run('R').line('R').state).toBe('noDamage')
+  expect(run('Q', 'R').combo.total).toBeCloseTo(291.2)
+  expect(run('R', 'Q').combo.reason).toBe('effect')
   scenario.attacker.conditions = { multipleTargets: true, stacks: 2 }
   expect(run('Q').combo.total).toBeCloseTo(224 + burn)
   scenario.attacker.conditions = { stacks: 2 }

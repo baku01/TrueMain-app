@@ -121,7 +121,10 @@ function attacking(owner: BuildContext, impact: Impact, result: ImpactChange & {
         break
       case 3071: // Black Cleaver, ShredPerStack. Basic damage counts its own stack:
         // attacks and on-hit abilities (Ezreal and Miss Fortune Q), Black_Cleaver#Notes.
-        if (impact.onHit && type === 'physical' && impact.raw > 0) shred(item, impact, 'carve', 5, 0.01)
+        // Pantheon's armed attack is three strikes at one instant, and each of them is a
+        // cast instance of its own (wiki, Shield_Vault).
+        if (impact.onHit && type === 'physical' && impact.raw > 0)
+          shred(item, impact, 'carve', 5, owner.championId === 80 && impact.attack ? 0 : 0.01)
         result.armorReductionPercent = 0.06 * shredStacks(item, impact, 'carve', 5)
         break
       case 8010: // Bloodletter's Curse, ShredPerStack. The field is sent even at zero.

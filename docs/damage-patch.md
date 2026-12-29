@@ -10,7 +10,7 @@ of everything the rules depend on, so the app knows what a later patch changed.
 | ------ | ------ |
 | New value in a champion file | Calculated with the new value |
 | New structure in a champion calculation | Refused: the lines and combos that read it, or that take loose values from the same spell |
-| New or missing value name in a spell without calculations (Garen R, Ryze R, Darius E, Vayne R, Karthus W) | The lines that read that spell are refused |
+| New or missing value name in a spell without calculations (Garen R, Ryze R, Darius E, Vayne R, Karthus W, Aatrox R, Camille R, Fiora E and R, Warwick W, Kalista W, Twitch R, Xayah W) | The lines that read that spell are refused |
 | Any value or structure of an item, or a purchase limit of its groups | That item is refused by name |
 | Text of a rune, or text or cooldown of a summoner spell | That rune or spell is refused by name |
 | Duration that our code repeats (`pins.ts`) | Only the repeated button or the starting mark is refused |

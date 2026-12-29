@@ -3,7 +3,8 @@ import { championStat } from '../champion-stats'
 import { after, before } from '../clock'
 import { positive, refuse } from '../errors'
 import { growth } from '../stats'
-import { attack, count, direct, hit, magic, utility } from './rule'
+import { premise } from './impacts'
+import { attack, count, hit, magic, utility } from './rule'
 
 // Tags: `spelleffects` and the notes of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
 
@@ -54,31 +55,55 @@ export const garen: Kit = {
   },
 }
 
-// Noxian Might changes the AD in every direct hit, not just the execute.
-function beforeMight(rule: Rule): Rule {
+// Hemorrhage (wiki, Darius/Hemorrhage): damaging attacks and abilities add a stack for 5 s, R after
+// its damage. Five grant Noxian Might, whose attack damage is not computed. The bleed is left out.
+function hemorrhage(c: Cast) {
+  if (c.counters.hemoUntil == null) {
+    const stated = count(c.conditions.bleedStacks ?? 0, 0, 5)
+    premise(c, `Hemorrhage stacks on the target at the start: ${stated}`,
+      `Cargas de Hemorragia no alvo no início: ${stated}`)
+    c.counters.hemo = stated
+    c.counters.hemoUntil = after(0, 5)
+  }
+  const stacks = before(c.time, c.counters.hemoUntil) ? c.counters.hemo! : 0
+  if (stacks >= 5) refuse('passive')
+  return stacks
+}
+
+function wound(c: Cast) {
+  c.counters.hemo = hemorrhage(c) + 1
+  c.counters.hemoUntil = after(c.time, 5)
+}
+
+function bleeding(rule: Rule): Rule {
   return (c) => {
-    if (count(c.conditions.bleedStacks ?? 0, 0, 5) === 5) refuse('passive')
-    return rule(c)
+    hemorrhage(c)
+    const hits = rule(c)
+    wound(c)
+    c.note('direct')
+    return hits
   }
 }
 
 export const darius: Kit = {
-  AA: beforeMight(direct(attack)),
-  Q: beforeMight(direct((c) => {
+  AA: bleeding(attack),
+  Q: bleeding((c) => {
     if (typeof c.conditions.blade !== 'boolean') refuse('variant')
     return [hit('physical', c.spell('DariusCleave', c.conditions.blade ? 'BladeDamage' : 'HandleDamage'))]
-  })),
-  W: beforeMight(direct((c) => {
+  }),
+  W: bleeding((c) => {
     nonCritical(c)
     const amount = c.spell('DariusNoxianTacticsONH', 'EmpoweredAttackDamage')
     return [{ ...hit('physical', amount), attack: true, onHit: true, tag: 'both' }]
-  })),
-  E: utility,
-  R: beforeMight((c) => {
-    const stacks = count(c.conditions.bleedStacks, 0, 4)
-    const bonus = c.value('DariusExecute', 'RDamagePercentPerHemoStack')
-    return [hit('true', c.spell('DariusExecute', 'Damage') * (1 + bonus * stacks))]
   }),
+  E: utility,
+  R: (c) => {
+    const stacks = hemorrhage(c)
+    const bonus = c.value('DariusExecute', 'RDamagePercentPerHemoStack')
+    const amount = c.spell('DariusExecute', 'Damage') * (1 + bonus * stacks)
+    wound(c)
+    return [hit('true', amount)]
+  },
 }
 
 export const nasus: Kit = {
@@ -92,14 +117,28 @@ export const nasus: Kit = {
     return [{ ...hit('physical', amount), attack: true, onHit: true, tag: 'both' }]
   },
   W: utility,
+  // Spirit Fire (wiki): the armor reduction holds while the target stays in the fire, and 1 s more.
   E: (c) => {
-    // An isolated zone has no later physical attack to benefit from its armor reduction.
-    if (!c.isolated) refuse('effect')
+    if (!c.isolated) {
+      premise(c, 'What follows E lands while the target stands in Spirit Fire',
+        'O que vem depois do E acerta com o alvo dentro do Fogo Espiritual')
+    }
+    c.counters.shredUntil = after(c.time, c.value('NasusE', 'Duration') + 1)
+    c.counters.shredAmount = -c.value('NasusE', 'ArmorShredPercent')
     const ticks = count(c.value('NasusE', 'Duration'), 1, 32)
     const tick = c.spell('NasusE', 'TotalDotDamage') / ticks
     c.note('zone')
     return [hit('magic', c.spell('NasusE', 'InitialDamage')),
       ...Array.from({ length: ticks }, (_, i) => ({ ...hit('magic', tick), delay: i + 1 }))]
+  },
+  // Fury of the Sands: health, resistances, an aura and half the cooldown of Q. The aura is not
+  // counted, and a rotation, where the cooldown would matter, is refused.
+  R: (c) => {
+    if (c.refund) refuse('ability')
+    premise(c, 'R: the damage of its aura is not counted', 'R: o dano da aura não é contado')
+    c.counters.kitHealth = c.value('NasusR', 'BonusHealth')
+    c.counters.kitHealthUntil = after(c.time, c.value('NasusR', 'Duration'))
+    return []
   },
 }
 
@@ -137,13 +176,25 @@ export const chogath: Kit = {
   },
 }
 
+/** Whether she is a cougar now: what the step states, then what R left, then the start of the line. */
+function cougar(c: Cast) {
+  const stated = c.stated?.form
+  const form = stated ?? c.conditions.form
+  if (form !== 'human' && form !== 'cougar') refuse('form')
+  return stated == null && c.counters.cougar != null ? c.counters.cougar === 1 : form === 'cougar'
+}
+
+function human(c: Cast) {
+  if (cougar(c)) refuse('form')
+}
+
 export const nidalee: Kit = {
   AA: (c) => {
-    if (c.conditions.form !== 'human') refuse('form')
+    human(c)
     return attack(c)
   },
   W: (c) => {
-    if (c.conditions.form !== 'human') refuse('form')
+    human(c)
     if (!c.isolated) refuse('timing')
     const ticks = count(c.value('Bushwhack', 'DotDuration'), 1, 32)
     const amount = c.spell('Bushwhack', 'DamagePerSecond')
@@ -151,12 +202,18 @@ export const nidalee: Kit = {
     return Array.from({ length: ticks }, (_, i) => ({ ...hit('magic', amount), delay: i + 1 }))
   },
   E: (c) => {
-    if (c.conditions.form !== 'human') refuse('form')
+    human(c)
+    return []
+  },
+  R: (c) => {
+    c.counters.cougar = cougar(c) ? 0 : 1
+    premise(c, 'R only changes form, and the cougar abilities are not calculated yet',
+      'R só troca de forma, e as habilidades de puma ainda não são calculadas')
     return []
   },
   Q: (c) => {
-    const { form, distance } = c.conditions
-    if (form !== 'human' || (distance !== 'min' && distance !== 'max')) refuse('form')
+    const { distance } = c.conditions
+    if (cougar(c) || (distance !== 'min' && distance !== 'max')) refuse('form')
     return [hit('magic', c.spell('JavelinToss', distance === 'min' ? 'HumanMinimumDamage' : 'HumanMaximumDamage'))]
   },
 }
@@ -167,15 +224,26 @@ export const teemo: Kit = {
     if (before(c.time, c.counters.poisonUntil ?? 0)) refuse('timing')
     return [...attack(c), ...poison(c)]
   },
+  // Toxic Shot is a passive: on its button line, the poison of one attack.
   E: (c) => {
-    if (!c.isolated) refuse('passive')
-    c.note('poison')
-    return poison(c)
+    if (c.isolated) {
+      c.note('poison')
+      return poison(c)
+    }
+    if (c.refund) refuse('passive')
+    premise(c, 'E is passive and adds nothing as a step: its poison comes with each attack',
+      'O E é passivo e não soma nada como passo: o veneno vem com cada ataque')
+    return []
   },
   Q: magic('TeemoQ', 'CalculatedDamage'),
   W: utility,
   R: (c) => {
-    if (!c.isolated) refuse('timing')
+    if (!c.isolated) {
+      // A second mushroom would refresh the poison, which is not computed.
+      if (c.refund || c.counters.mushroom) refuse('timing')
+      c.counters.mushroom = 1
+      premise(c, 'R: the target steps on the mushroom', 'R: o alvo pisa no cogumelo')
+    }
     const ticks = count(c.value('TeemoR', 'DebuffDuration'), 1, 32)
     const amount = c.spell('TeemoR', 'TotalDamage') / ticks
     c.note('dot')
