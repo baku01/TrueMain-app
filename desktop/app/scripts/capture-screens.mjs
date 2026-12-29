@@ -22,7 +22,9 @@ const button = (page, name) => page.getByRole('button', { name, exact: true }).c
 const dummy = { kind: 'dummy', health: 1000, armor: 0, magicResist: 0 }
 
 /** Opens a saved damage scenario the way a player does: pasted into the library. */
-const damageScenario = (championId, attacker = {}, targets = [dummy], tab = 'Atacante') => async (page) => {
+const damageScenario = (
+  championId, attacker = {}, targets = [dummy], tab = 'Atacante', combo = [{ key: 'Q' }, { key: 'E' }, { key: 'R' }],
+) => async (page) => {
   const board = {
     version: 1,
     patch: '16.24.1',
@@ -31,7 +33,7 @@ const damageScenario = (championId, attacker = {}, targets = [dummy], tab = 'Ata
     b: null,
     a: {
       crit: 'never',
-      combo: [{ key: 'Q' }, { key: 'E' }, { key: 'R' }],
+      combo,
       attacker: { championId, level: 11, ranks: { Q: 3, W: 1, E: 5, R: 2 }, items: [], runes: [], spells: [], ...attacker },
     },
   }
@@ -40,6 +42,30 @@ const damageScenario = (championId, attacker = {}, targets = [dummy], tab = 'Ata
   await button(page, 'Prévia')
   await button(page, 'Abrir e substituir o cenário atual')
   await button(page, tab)
+}
+
+// Keep the attacker tab open so the selector and the resulting combo are visible together.
+async function selectForm(page, name, combo) {
+  const selector = page.getByRole('radiogroup', { name: 'Forma inicial', exact: true })
+  await selector.getByRole('radio', { name, exact: true }).click()
+  await selector.getByRole('radio', { name, exact: true, checked: true }).waitFor()
+  await page.getByRole('button', { name: combo }).waitFor()
+  await selector.scrollIntoViewIfNeeded()
+}
+
+async function jayceCombo(page) {
+  await damageScenario(126, {
+    ranks: { Q: 3, W: 1, E: 5, R: 1 }, conditions: { form: 'hammer' },
+  }, [dummy], 'Atacante', [
+    { key: 'E' }, { key: 'Q' }, { key: 'R', delay: 0.25 },
+    { key: 'Q' }, { key: 'E', delay: 0.75 }, { key: 'AA', delay: 0.5 },
+  ])(page)
+  await selectForm(page, 'Canhão', /^Editar combo A:.*Canhão.*Martelo/)
+}
+
+async function megaGnar(page) {
+  await damageScenario(150, { conditions: { form: 'mini' } })(page)
+  await selectForm(page, 'Mega', /^Editar combo A:.*Mega/)
 }
 
 /** Three candidates picked as a player picks them, two new slots, then the search. */
@@ -111,6 +137,8 @@ const SCREENS = [
   ['damage-condition', 'no-client', '/damage', damageScenario(8, { conditions: { charged: true } })],
   ['damage-condition-missing', 'no-client', '/damage', damageScenario(8)],
   ['damage-combo', 'no-client', '/damage', page => button(page, 'Combo')],
+  ['damage-jayce', 'no-client', '/damage', jayceCombo],
+  ['damage-gnar-mega', 'no-client', '/damage', megaGnar],
   ['damage-target', 'no-client', '/damage', page => button(page, 'Alvo')],
   // Ashe with Plated Steelcaps and Spirit Visage, beside a training dummy.
   ['damage-target-champion', 'no-client', '/damage', damageScenario(99, {}, [

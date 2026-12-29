@@ -324,6 +324,7 @@ const calculator: Record<string, [string, string]> = {
   'dc.fury': ['Fury at the start (steps of 5)', 'Fúria no início (de 5 em 5)'],
   'dc.bolts': ['Q bolts on the target (1–5)', 'Raios do Q no alvo (1–5)'],
   'dc.rSeconds': ['Seconds draining with R', 'Segundos drenando com R'],
+  'dc.auraSeconds': ['Seconds in the aura of R (1–15, default 15)', 'Segundos na aura do R (1–15, padrão 15)'],
   'dc.passiveReady': ['Passive ready at the start', 'Passiva pronta no início'],
   'dc.trail': ['Following the Dusk Trail (Q)', 'Seguindo o Rastro Crepuscular (Q)'],
   'dc.blocked': ['W blocks an ability', 'O W bloqueia uma habilidade'],

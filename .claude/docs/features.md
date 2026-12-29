@@ -365,9 +365,15 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     make them random. Yun Tal Wildarrows without the critical strike chance it already earned, typed on the item.
     Some champions refuse particular builds: Riftmaker, Overlord's Bloodmail or Overgrowth while the champion adds
     health (Sion, Cho'Gath, Renekton's or Volibear's ultimate); Sundered Sky, and Shadowflame below 40% health, on
-    Yasuo and Yone; Katarina's Death Lotus with items or runes its daggers would apply only in part; Electrocute on
-    Zed's Shadow Slash while a shadow is out. Sett gets no attacks-only DPS or time to kill, as no source times the
-    right punch.
+    Yasuo and Yone, and Electrocute on Zed's Shadow Slash while a shadow is out. Sett gets no attacks-only DPS or
+    time to kill, as no source times the right punch.
+    Overlord's Bloodmail with Retribution active is refused on Olaf, Tryndamere, Trundle, Nocturne and Hecarim
+    because their attack damage can change after the item is calculated. Phantom Hit is refused on Master Yi,
+    Tryndamere, Viego, Gwen and Aurora when it could repeat a champion effect or advance a counter.
+    Master Yi's Alpha Strike and Katarina's Death Lotus apply a fraction of the on-hit damage from Recurve Bow,
+    Wit's End, Nashor's Tooth and Blade of the Ruined King. Alpha Strike also applies Guinsoo's Wrath. Death Lotus
+    refuses Guinsoo's Rageblade because the knives also trigger attack effects. Both abilities refuse unsupported
+    on-hit effects such as Spellblade.
     A rotation is refused alone, the other figures staying, when the champion's whole kit was not read for it (21 are,
     Tristana among them, in `utils/damage/champions/casting.ts`) or when a button in the order cannot be timed.
   - **Partial:** a line that covers only an ability's impact says so.

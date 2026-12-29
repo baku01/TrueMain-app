@@ -111,16 +111,19 @@ const cases: Case[] = [
   ['Brand with AD and AP and the burn', 63, combo, 1110.882, more],
   ['Brand at 18, the explosion', 63, combo, 120, { level: 18 }, burst],
   ['Brand at 18 with the burn', 63, combo, 630, { level: 18 }],
-  // Darius: Q with the blade, the bleed left out, R read at one stack.
-  ['Darius', 122, combo, 539.45, { conditions: bladed }],
-  ['Darius with AD and AP', 122, combo, 665.45, given(more, bladed)],
-  ['Darius at 18', 122, combo, 588.8, { level: 18, conditions: bladed }],
-  ['Darius against resistances', 122, combo, 449.656, given(armored, bladed)],
-  // Nasus: the target stands in E for its 5 s, and the aura of R is left out.
-  ['Nasus', 75, combo, 512.1, given({ health: 3000 }, unstacked)],
-  ['Nasus on the dummy', 75, combo, 512.1, { conditions: unstacked }],
-  ['Nasus with AD and AP', 75, combo, 692.1, given(more, unstacked)],
-  ['Nasus at 18', 75, combo, 545, given(late, unstacked)],
+  // Darius: R reads the stack from the blade of Q, then adds a second for all four bleed ticks.
+  ['Darius, direct hits', 122, combo, 539.45, { conditions: bladed }, blows],
+  ['Darius with the full bleed', 122, combo, 585.45, { conditions: bladed }],
+  ['Darius with AD and AP', 122, combo, 741.45, given(more, bladed)],
+  ['Darius at 18', 122, combo, 648.8, { level: 18, conditions: bladed }],
+  ['Darius against resistances', 122, combo, 478.406, given(armored, bladed)],
+  // Nasus: 5 s in E and 30 half-second ticks in the aura of R.
+  ['Nasus', 75, combo, 512.1 + 1800, given({ health: 3000 }, unstacked)],
+  ['Nasus on the dummy, Q and E', 75, 'Q E', 512.1, { conditions: unstacked }],
+  ['Nasus with AD and AP', 75, combo, 692.1 + 2250, given(more, unstacked)],
+  ['Nasus at 18', 75, combo, 545 + 1800, given(late, unstacked)],
+  ['Nasus, one second in R', 75, 'R', 2 * 60, given({ health: 3000 }, { rSeconds: 1 })],
+  ['Nasus, capped R', 75, 'R', 30 * 120, { health: 8000 }],
   // Nidalee: only the javelin deals damage.
   ['Nidalee up close', 76, combo, 110, { conditions: human }],
   ['Nidalee at full range', 76, combo, 357.5, { conditions: thrown }],
@@ -211,10 +214,16 @@ const cases: Case[] = [
   ['Mordekaiser with AD and AP, Q on more', 82, combo, 491, given(more, crowded)],
   ['Mordekaiser at 18, Q on one', 82, combo, 438.2, { level: 18 }],
   ['Mordekaiser at 18, Q on more', 82, combo, 353, { level: 18, conditions: crowded }],
-  ['Mordekaiser against resistances', 82, combo, 197.12, armored],
+  ['Mordekaiser against resistances', 82, combo, 199.784, armored],
 ]
 
 describe('opening combos against the game files', () => {
+  it('keeps the target in the aura of Nasus for 15 seconds by default', () => {
+    const aura = play(75, 'R', { health: 3000 })
+    expect(aura.events).toHaveLength(30)
+    for (const event of aura.events) expect(event.damage).toBeCloseTo(60)
+  })
+
   it.each(cases)('%s', (label, id, written, expected, scene = {}, measure = total) => {
     const actual = measure(play(id, written, scene))
     expect(Math.abs(actual - expected), `${label}: ${actual} instead of ${expected}`).toBeLessThanOrEqual(0.01)

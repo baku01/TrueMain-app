@@ -59,7 +59,8 @@ export const olaf: Kit = {
 /** Devastating Charge is the attack itself plus its own damage, which takes no critical strike. */
 function devastate(c: Cast): DamageHit {
   // E already read the scenario default. Only an explicit choice on the attack overrides it.
-  const full = c.isolated ? c.conditions.charged === true : (c.stated?.charged ?? (c.counters.chargeFull === 1)) === true
+  const charged = c.isolated ? c.conditions.charged : c.stated?.charged ?? (c.counters.chargeFull === 1)
+  const full = charged === true
   if (full) premise(c, 'E: charged over the full distance', 'E: carregado na distância máxima')
   else premise(c, 'E: the shortest charge', 'E: a menor carga')
   premise(c, 'Warpath counts no move speed from E on this hit', 'O golpe do E não soma a velocidade do E à passiva')

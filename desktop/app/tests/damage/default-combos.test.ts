@@ -64,6 +64,11 @@ it('states only what the screen offers, and names each condition', () => {
   }
 })
 
+it('accepts starting Fury only in steps of five', () => {
+  for (const fury of [0, 5, 95, 100]) expect(validConditions({ fury }, 23, 'attacker')).toBe(true)
+  for (const fury of [-5, 1, 2.5, 105]) expect(validConditions({ fury }, 23, 'attacker')).toBe(false)
+})
+
 it('stops listing a value the player changed', () => {
   const { attacker } = picked(105).a
   expect(prefilledText(attacker)).not.toBe('')

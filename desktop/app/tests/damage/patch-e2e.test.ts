@@ -35,7 +35,8 @@ it.each(Object.entries(cases))('%s: stats, attack and every calculated ability a
     expect(own.magicResist).toBeCloseTo(mr + mrLevel * growth, 4)
     expect(own.attackDamage).toBeCloseTo(ad, 4)
     expect(own.attackSpeed).toBeCloseTo(speed + ratio * speedLevel * growth / 100, 4)
-    expect(plain.line('AA').total, `AA at ${level}`).toBeCloseTo(taken([ad], growth), 3)
+    const attack = taken(champion.attack?.(ad, level) ?? [ad], growth)
+    expect(plain.line('AA').total, `AA at ${level}`).toBeCloseTo(attack, 3)
 
     for (const [name, raw] of Object.entries(champion.lines)) {
       const key = name as ActionKey
@@ -86,6 +87,15 @@ it('applies the armor penetration of Darius E to his other lines', async () => {
   const { line } = await play({ id: 122, level: 11, ranks: { Q: 5, E: 5 }, attacker: { conditions: { blade: false } } })
   // 35% of (170 + 1.4 * 107.875), against 60% of 33 armor.
   expect(line('Q').total).toBeCloseTo(0.35 * (170 + 1.4 * 107.875) / 1.198, 3)
+})
+
+it('reads Noxian Might from the file only after the attack that completes Hemorrhage', async () => {
+  const { combo } = await play({
+    id: 122, level: 11, ranks: { R: 2 }, combo: ['AA', 'R'], attacker: { conditions: { bleedStacks: 4 } },
+  })
+  const might = 30 + 9 * 5 + 10
+  const physical = 107.875 + 5 * (23 + 0.25 * might)
+  expect(combo.total).toBeCloseTo(taken([physical, 0, 2 * (250 + 0.75 * might)], 8.775), 3)
 })
 
 it('adds real items, a rune and a summoner spell', async () => {
