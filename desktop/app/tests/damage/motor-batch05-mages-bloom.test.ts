@@ -104,7 +104,8 @@ describe('Aurora', () => {
     const made = aurora({ critChance: 0.5 })
     made.scenario.crit = 'average'
     const combo = made.play(step('AA'), step('E'))
-    expect(combo.reason).toBeUndefined()
+    expect(combo.reason).toBeNull()
+    expect(combo.healthLost).toBeNull()
     expect(combo.total).toBeCloseTo(150 + 150)
   })
 })
