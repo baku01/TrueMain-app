@@ -1,4 +1,4 @@
-import type { ActionKey, CalculateDamage, CompareDamage, DamageScenario, DamageData, DamageTarget, TargetResult } from './types'
+import type { ActionKey, CalculateDamage, CompareDamage, DamageLine, DamageScenario, DamageData, DamageTarget, TargetResult } from './types'
 import { failure, refuse } from './errors'
 import { fight, noFight } from './fight'
 import { manaState } from './mana'
@@ -55,6 +55,9 @@ function delta(a: number | null, b: number | null) {
   return a == null || b == null ? null : a - b
 }
 
+/** Damage cut at the kill says nothing about which side deals more. */
+const whole = ({ total, assumptions }: DamageLine) => assumptions.includes('untilKill') ? null : total
+
 function identity(target: DamageTarget) {
   return JSON.stringify(target, (_, value) => {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return value
@@ -74,7 +77,7 @@ export const compareDamage: CompareDamage = (first, second, data) => {
     const paced = (field: 'dps' | 'timeToKill') =>
       equalWindow ? delta(left.rotation?.[field] ?? null, right.rotation?.[field] ?? null) : null
     return {
-      combo: delta(left.combo.total, right.combo.total),
+      combo: delta(whole(left.combo), whole(right.combo)),
       dps: equalWindow ? delta(left.fight.dps, right.fight.dps) : null,
       timeToKill: equalWindow ? delta(left.fight.timeToKill, right.fight.timeToKill) : null,
       rotationDps: paced('dps'), rotationTimeToKill: paced('timeToKill'),

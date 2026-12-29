@@ -1,6 +1,5 @@
 import type { JevQuestion } from '~/utils/jev'
 import type { Request } from '~/utils/jev-read'
-import { jevModel, LOCAL_BATCH, LOCAL_MODEL } from '~/utils/jev'
 
 /**
  * What a request is estimated to cost against Jev's context limits
@@ -25,10 +24,9 @@ export const REQUEST_TOKENS = 40_000
 /**
  * Requests split so none carries more than `size` questions nor, by its
  * estimate (`tokensOf`), more than `tokens`; each part keeps the whole state.
- * A question too large for a part alone still goes, alone. The local model
- * takes smaller parts (`LOCAL_BATCH`).
+ * A question too large for a part alone still goes, alone.
  */
-export function batches(request: Request, size = jevModel() === LOCAL_MODEL ? LOCAL_BATCH : 150, tokens = REQUEST_TOKENS): Request[] {
+export function batches(request: Request, size = 150, tokens = REQUEST_TOKENS): Request[] {
   const entries = Object.entries(request.questions)
   if (!entries.length) return []
   const base = tokensOf(request.state)

@@ -1,7 +1,7 @@
 import type { DamageHit } from '../types'
 import type { Cast, Kit } from './rule'
 import { championStat } from '../champion-stats'
-import { after, before } from '../clock'
+import { after, before, elapsed } from '../clock'
 import { numeric, refuse } from '../errors'
 import { spellRecord } from '../formula'
 import { multiplier } from '../stats'
@@ -89,12 +89,17 @@ export const ekko: Kit = {
       return [hit('magic', c.spell('EkkoE', 'TotalDamage'))]
     }
     c.counters.dive = after(c.time, c.value('EkkoE', 'BuffDuration'))
+    premise(c, 'The empowered attack of E counts only with an attack after it', 'O ataque reforçado do E só entra com um ataque depois')
     return []
   },
   R: (c) => {
-    returned(c)
     premise(c, 'R reaches the target', 'O R alcança o alvo')
-    return [hit('magic', c.spell('EkkoR', 'TotalDamage')), ...resonance(c, c.time)]
+    // With Q still out, its return is written first: R's own Resonance hit counts when Q is back.
+    const back = c.counters.timewinder ?? 0
+    const early = before(c.time, back)
+    if (early) premise(c, 'R before Q is back: its return still hits', 'R antes da volta do Q: a volta ainda acerta')
+    const proc = early ? resonance(c, back, elapsed(back, c.time)) : resonance(c, c.time)
+    return [hit('magic', c.spell('EkkoR', 'TotalDamage')), ...proc]
   },
 }
 
@@ -123,11 +128,12 @@ const daggers = ['qDagger', 'wDagger']
 
 // Death_Lotus: each knife applies reduced on-hit and on-attack effects, the page lists what takes the
 // same reduction, and each knife is a hit of its own for Conqueror, Electrocute and Eclipse.
+// Plain on-hit damage is not refused: a knife carries it as a share (OnHitRatio).
 const lotusItems = new Set([
   // Listed: Scout's Slingshot, Blackfire Torch, Hextech Alternator, Liandry's Torment, Luden's Echo.
   3144, 2503, 3145, 6653, 6655,
   // On hit or on attack.
-  1043, 2015, 2510, 3032, 3057, 3078, 3087, 3091, 3094, 3095, 3100, 3115, 3124, 3153, 3179, 3181,
+  2015, 2510, 3032, 3057, 3078, 3087, 3094, 3095, 3100, 3124, 3179, 3181,
   3302, 3508, 3742, 3748, 3877, 6610, 6662, 6672, 6699,
   // A stack per knife.
   6692,
@@ -169,11 +175,12 @@ export const katarina: Kit = {
     const all = count(rate * c.value('KatarinaR', 'Duration'), 1, 32)
     const knives = count(c.conditions.knives ?? (c.isolated ? all : undefined), 1, all)
     const magical = c.spell('KatarinaR', 'DamageCalc')
+    const onHitShare = c.value('KatarinaR', 'OnHitRatio')
     const physical = (c.stats.attackDamage - c.base.attackDamage) * lotusRatio(c)
     premise(c, `Death Lotus knives on the target: ${knives}`, `Adagas do R no alvo: ${knives}`)
     c.counters.channelUntil = after(c.time, knives / rate)
     return Array.from({ length: knives }, (_, i): DamageHit[] => [
-      { ...hit('magic', magical), delay: i / rate },
+      { ...hit('magic', magical), delay: i / rate, onHitShare },
       { ...hit('physical', physical), delay: i / rate },
     ]).flat()
   },

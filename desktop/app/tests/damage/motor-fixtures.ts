@@ -43,13 +43,18 @@ export function champion(stats: Record<string, number>, spells: unknown[] = [], 
     baseArmorModifiable: at('armor'), armorPerLevelModifiable: at('armorperlevel'),
     baseMR: at('spellblock'), mrPerLevel: at('spellblockperlevel'),
     baseDamageModifiable: at('attackdamage'), damagePerLevelModifiable: at('attackdamageperlevel'),
-    attackSpeedModifiable: at('attackspeed'), attackSpeedPerLevelModifiable: at('attackspeedperlevel'),
+    attackSpeedModifiable: at('attackspeed'),
+    // Jhin's record leaves this field out: delete the stat to do the same.
+    get attackSpeedPerLevelModifiable() {
+      return stats.attackspeedperlevel == null ? undefined : at('attackspeedperlevel')
+    },
     attackSpeedRatioModifiable: at('attackspeedratio'), baseMoveSpeedModifiable: at('movespeed'),
     critDamageMultiplier: stats.critdamage,
     primaryAbilityResource: { 'arType': 0, '{726ee5cd}': at('mp'), '{6216bf7b}': at('mpperlevel') },
   }
   const bin: Record<string, unknown> = Object.fromEntries(spells.map((value, i) => [i, value]))
-  bin['Characters/Test/CharacterRecords/Root'] = { ...root, ...extra }
+  // Copying `root` would freeze the field that can disappear.
+  bin['Characters/Test/CharacterRecords/Root'] = Object.assign(root, extra)
   // Data Dragon really lists zero AD growth. The engine must not read it.
   return { stats: { attackdamageperlevel: 0 }, bin }
 }

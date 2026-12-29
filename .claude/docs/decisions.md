@@ -429,7 +429,7 @@ remain here as historical context for the original project.
 - Narrow draft headers mirror each damage bar in the localised key (2026-12-28) — #26
 - Profile refreshes isolate shared LP and insights reads from stale results and failures (2026-12-28) — #26
 - Local Jev work belongs to one request and provider. A Local click never calls the paid API (2026-12-28) — #26
-- A local read projected past a minute waits for the player, can be stopped, and never offers the paid API instead (2026-12-28) — #22
+- The Local mode orders champion picks by statistics alone; OpenJev Verdict (30 of 82 right) is removed, reversing the local read of the pick (2026-12-28) — #22
 - Teacher requests share a download and only the current session can save it (2026-12-28) — #26
 - Start League client reads and subscription together and reconcile the gameflow phase (2026-12-28) — #26
 - The loading roster sends one versioned row at a time with snapshot recovery and timelines scoped to one read (2026-12-28) — #26

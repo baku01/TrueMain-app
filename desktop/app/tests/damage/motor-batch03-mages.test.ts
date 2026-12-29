@@ -267,6 +267,23 @@ it('Vladimir spends Crimson Rush on one Q', () => {
   expect(run().combo.total).toBeCloseTo(2 * 432.9 + 2 * 234)
 })
 
+it('Vladimir plays Q, charged E and R in a row, each after the channel before it', () => {
+  const { scenario, run } = vladimir()
+  scenario.attacker.conditions = { charged: true }
+  const { combo } = run('Q', 'E', 'R')
+  // E lands at 1 s, before the plague. R = 227 x 1.1 bursts 4 s after its own cast.
+  expect(combo.total).toBeCloseTo(146 + 235.6 + 249.7)
+  expect(combo.events.map(event => [event.source, event.time])).toEqual([['Q', 0], ['E', 1], ['R', 5]])
+  expect(combo.assumptions).toContain('channelWait')
+  expect(run('Q', 'R').combo.assumptions).not.toContain('channelWait')
+  // A later delay counts from the end of the wait, here inside the plague.
+  scenario.combo = [{ key: 'E' }, { key: 'R' }, { key: 'Q', delay: 2 }]
+  expect(run().combo.total).toBeCloseTo(235.6 + 249.7 + 160.6)
+  expect(run().combo.events.find(event => event.source === 'Q')?.time).toBe(3)
+  scenario.combo = [{ key: 'Q' }, { key: 'E' }, { key: 'R', delay: 0.5 }]
+  expect(run().combo).toMatchObject({ total: null, reason: 'timing' })
+})
+
 it('Vladimir charges E for a second before the full hit', () => {
   const { scenario, run } = vladimir()
   scenario.attacker.conditions = { charged: true }

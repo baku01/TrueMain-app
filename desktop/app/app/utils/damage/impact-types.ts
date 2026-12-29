@@ -42,6 +42,7 @@ export interface Impact {
   raw: number
   attack: boolean
   onHit: boolean
+  onHitShare?: number
   /** Stated by the kit. It wins over whatever source and key suggest. */
   tag?: DamageTag
   /** A mean over critical strikes. No threshold may be decided with it. */

@@ -245,6 +245,11 @@ _Avoid_: builder
 The desktop app's live view of the League client's draft, with pick and ban suggestions each ranked on a
 measured reason. Never a win probability.
 
+**Local mode**:
+Jev set to ask no one: free, nothing sent to TypeSafe. Picks are ordered by the source's statistics alone, and
+**Teacher** — the one model run on the player's computer — orders a build's purchases.
+_Avoid_: local model (for the mode)
+
 **Blind safety**:
 How safe a pick is while the role opponent is still unknown.
 

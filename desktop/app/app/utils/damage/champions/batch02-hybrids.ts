@@ -141,11 +141,41 @@ export const corki: Kit = {
     const pulse = c.spell('CarpetBomb', 'MaximumDamage') / n
     return Array.from({ length: n }, (_, i) => ({ ...hit('magic', pulse), delay: i / rate }))
   },
-  E: () => refuse('effect'),
+  // GGun. A tick every 0.25 s, the first after that wait: the page has the full reduction at 1 s, on the fourth.
+  E: (c) => {
+    const read = (name: string) => c.value('GGun', name)
+    const rate = read('TicksPerSecond')
+    const ticks = count(read('SprayDuration') * rate, 1, 64)
+    c.counters.sprayCut = -read('ShredMax') / read('ShredCap')
+    c.counters.sprayCap = read('ShredCap')
+    c.counters.sprayLasts = read('ShredDuration')
+    premise(c, 'The target stays in the whole E, and each tick lands before the resistance reduction it adds',
+      'O alvo fica no E inteiro, e cada acerto entra antes da redução de resistências que ele soma')
+    if (Math.min(c.target.armor, c.target.magicResist) < -read('ShredMax')) {
+      premise(c, 'E takes no resistance below 0', 'O E não leva nenhuma resistência abaixo de 0')
+    }
+    const amount = c.spell('GGun', 'TotalDamage') / ticks
+    return Array.from({ length: ticks }, (_, i) => ({ ...hit('physical', amount), delay: (i + 1) / rate, periodic: true }))
+  },
   R: (c) => {
     const shot = (c.counters.missiles ?? 0) + 1
     c.counters.missiles = shot
     premise(c, 'First two missiles normal, third empowered', 'Dois mísseis normais, terceiro fortalecido')
     return [hit('physical', c.spell('MissileBarrage', shot % 3 ? 'RSmallMissileDamage' : 'RBigMissileDamage'))]
+  },
+  // No source we hold gives the damage against a negative resistance, so the lower number stands.
+  onImpact: ({ type, time, counters, target }) => {
+    if (type === 'true' || !before(time, counters.sprayUntil ?? 0)) return undefined
+    const cut = counters.sprayed! * counters.sprayCut!
+    return type === 'physical'
+      ? { armor: -Math.min(cut, Math.max(0, target.armor)) }
+      : { magicResist: -Math.min(cut, Math.max(0, target.magicResist)) }
+  },
+  afterImpact: ({ source, time, counters }) => {
+    if (source !== 'E') return undefined
+    const held = before(time, counters.sprayUntil ?? 0) ? counters.sprayed! : 0
+    counters.sprayed = Math.min(counters.sprayCap!, held + 1)
+    counters.sprayUntil = after(time, counters.sprayLasts!)
+    return undefined
   },
 }

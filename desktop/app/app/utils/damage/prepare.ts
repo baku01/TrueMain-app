@@ -61,7 +61,8 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
     if (stacks) own.stats.health += stacks * valueAt(numbers, 'Feast', 'RHealthPerStack', attacker.ranks.R)
     initial.counters.feastApplied = stacks
   }
-  applyPassives(own.stats, attacker, numbers, base)
+  const said: string[] = []
+  applyPassives(own.stats, attacker, numbers, base, { speed: own.effects, note: text => said.push(text) })
   startingSpeed(initial.counters, attacker, numbers, own.stats, base)
   const defense = targetBase(target, data)
   const targetConditions = { ...target.conditions }
@@ -76,7 +77,7 @@ export function prepare(scenario: DamageScenario, target: DamageTarget, data: Da
   const health = positive(target.currentHealth ?? enemy.stats.health, 'target')
   const shield = numeric(target.shield ?? 0, 'target')
   if (health > enemy.stats.health || shield < 0) refuse('target')
-  const assumptions = [...(own.effects.assumptions ?? []), ...(enemy.effects.assumptions ?? []), ...unwatchedPremises(patch, attacker, target)]
+  const assumptions = [...(own.effects.assumptions ?? []), ...(enemy.effects.assumptions ?? []), ...unwatchedPremises(patch, attacker, target), ...said]
   if (target.kind === 'champion') assumptions.push('baseTarget')
   if (shield) assumptions.push('shield')
   if (attacker.championId === 14 && attacker.conditions.soulHealth == null) {

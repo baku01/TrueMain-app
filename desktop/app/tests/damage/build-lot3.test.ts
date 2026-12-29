@@ -38,7 +38,7 @@ it('lets the dagger pickup set off Luden and Bastionbreaker', () => {
 it('refuses a repeated on-hit on champions whose kit counts contacts', () => {
   const attack: DamageHit = { type: 'physical', amount: 100, attack: true, onHit: true }
   const blade: DamageHit = { type: 'magic', amount: 50, source: '2510' }
-  for (const championId of [4, 24, 131, 245, 254]) {
+  for (const championId of [4, 11, 23, 24, 131, 234, 245, 254, 887, 893]) {
     const owner = { championId, build: { items: [], runes: [] } } as unknown as BuildContext
     expect(() => secondContact(owner, [attack], [blade]), String(championId)).toThrow()
   }

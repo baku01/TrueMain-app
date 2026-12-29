@@ -14,15 +14,22 @@ import { stacks } from './runes'
 // Sources: https://wiki.leagueoflegends.com/en-us/ + the named rune.
 // All scalings below are for levels 1–18. The extended top-lane level
 // table on the wiki includes levels 19–20, not the endpoints used here.
-// One stack per cast. The exceptions on the page: each hit of Renekton's W counts as a use of its own,
-// and Zed's Razor Shuriken and Shadow Slash give a stack per hit while his Shadows are out.
-function electroStacks(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[]) {
-  const split = (owner.championId === 238 && cast.key === 'Q') || (owner.championId === 58 && cast.key === 'W')
-  if (split) return Math.max(1, original.filter(hit => hit.amount > 0).length)
+// One stack per cast. The exceptions on the pages: each hit of Renekton's W counts as a use of its own, as do
+// the strikes of Pantheon's armed attack and the six of Warwick's R (not the Eternal Hunger riding on them), and
+// Zed's Razor Shuriken and Shadow Slash give a stack per hit while his Shadows are out.
+const splitCasts = ['238Q', '58W', '80AA', '19R']
+
+/** One entry for each stack of this cast: when it lands, which only Warwick's channel spreads out. */
+function electroUses(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[]) {
+  const spell = String(owner.championId) + cast.key
+  if (splitCasts.includes(spell)) {
+    const uses = original.filter(hit => hit.amount > 0 && hit.source !== 'P')
+      .map(hit => spell === '19R' ? hit.delay ?? 0 : 0)
+    return uses.length ? uses : [0]
+  }
   // How many slashes of Zed's E reach the target is not known.
-  if (owner.championId === 238 && cast.key === 'E'
-    && ['wShadow', 'rShadow'].some(name => before(cast.time, cast.counters[name] ?? 0))) refuse('effect')
-  return 1
+  if (spell === '238E' && ['wShadow', 'rShadow'].some(name => before(cast.time, cast.counters[name] ?? 0))) refuse('effect')
+  return [0]
 }
 
 function electrocute(owner: BuildContext, cast: EffectContext, original: readonly DamageHit[]): DamageHit | undefined {
@@ -33,14 +40,16 @@ function electrocute(owner: BuildContext, cast: EffectContext, original: readonl
     counters.electroUntil = after(time, 3)
     counters.electroCount = 0
   }
-  counters.electroCount = (counters.electroCount ?? 0) + electroStacks(owner, cast, original)
+  const held = counters.electroCount ?? 0
+  const uses = electroUses(owner, cast, original)
+  counters.electroCount = held + uses.length
   if (counters.electroCount < 3) return
   counters.electroReady = after(time, 20)
   // Unlike adaptive force, compare the scaled contributions. Ties are magic.
   const ad = 0.1 * (attacker.attackDamage - owner.base.attackDamage)
   const ap = 0.05 * attacker.abilityPower
   return {
-    type: ad > ap ? 'physical' : 'magic', source: '8112', delay: 0.25,
+    type: ad > ap ? 'physical' : 'magic', source: '8112', delay: 0.25 + uses[Math.max(0, 2 - held)]!,
     amount: 70 + 10 * (owner.level - 1) + ad + ap,
   }
 }

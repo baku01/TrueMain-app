@@ -67,6 +67,8 @@ export interface FormulaInput {
   level: number
   bonusMana?: () => number
   maxMana?: () => number
+  /** Units per second after the caps. Only a passive applied with the build knows it. */
+  bonusMoveSpeed?: () => number
   stats: CombatStats
   base: CombatStats
 }
@@ -100,8 +102,10 @@ export function valueAt(numbers: ChampionNumbers, script: string, name: string, 
 }
 
 function statOf(input: FormulaInput, id: number, formula: number) {
+  if (id === 7 && formula === 2 && input.bonusMoveSpeed) return numeric(input.bonusMoveSpeed())
   const fields: Record<number, keyof CombatStats> = {
-    0: 'abilityPower', 1: 'armor', 2: 'attackDamage', 8: 'critChance', 9: 'critDamage', 12: 'health',
+    0: 'abilityPower', 1: 'armor', 2: 'attackDamage', 6: 'magicResist', 8: 'critChance', 9: 'critDamage',
+    12: 'health',
   }
   const field = fields[id]
   if (!field || ![0, 1, 2].includes(formula)) refuse('formula')
@@ -115,7 +119,7 @@ const interpolation = new Set([
 ])
 
 /** Keep the real intermediate levels. Tooltip ranges discard the internal breakpoints. */
-function levelValue(part: Node, level: number) {
+export function levelValue(part: Node, level: number) {
   if (part.__type === 'ByCharLevelFormulaCalculationPart') {
     return numeric(array(part.values ?? part.mValues)[level])
   }
@@ -128,7 +132,9 @@ function levelValue(part: Node, level: number) {
     const progress = part.mScaleByStatProgressionMultiplier ? growth(level) : level - 1
     return start + (numeric(part.mEndValue) - start) * progress / 17
   }
-  let value = numeric(part.mLevel1Value)
+  if (part.__type !== 'ByCharLevelBreakpointsCalculationPart') refuse('formula')
+  // MordekaiserQ.QDamage omits the zero starting value before its first increase at level 10.
+  let value = Object.hasOwn(part, 'mLevel1Value') ? numeric(part.mLevel1Value) : 0
   let increment = numeric(part.mInitialBonusPerLevel ?? 0)
   const points = array(part.mBreakpoints ?? []).map(node)
   for (let i = 2; i <= level; i++) {

@@ -1,9 +1,9 @@
 import type { DamageHit } from '../types'
 import type { Cast, Kit, Rule } from './rule'
-import { championStat } from '../champion-stats'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { premise } from './impacts'
+import { bonusMoveSpeed } from './passives'
 import { attack, count, hit, magic, utility } from './rule'
 
 // CDragon 16.24, champion 16. Equinox hits again when the field ends.
@@ -60,8 +60,8 @@ function ebb(rule: Rule): Rule {
   return (c) => {
     const hits = rule(c)
     if ((c.counters.tide ?? 0) > 0 && before(c.time, c.counters.tideUntil ?? 0)) {
-      // Area spells have a separate modifier. The basic attack case is unambiguous.
-      if (c.key !== 'AA') refuse('variant')
+      // https://wiki.leagueoflegends.com/en-us/Template:Data_Nami/Tidecaller's_Blessing: `AoeMod` of the file only
+      // lowers the bonus of area abilities on targets that are not champions.
       hits.push({ ...hit('magic', c.spell('NamiE', 'TotalDamage', c.ranks.E), 'E'), tag: 'proc' })
       c.counters.tide = c.counters.tide! - 1
     }
@@ -93,13 +93,9 @@ function tailwind(c: Cast): DamageHit {
   const { moveSpeedFlat: flat, moveSpeedPercent: percent } = c.speed
   let speed: unknown
   if (flat != null && percent != null) {
-    const base = championStat(c.numbers, 'movespeed')
-    if (base <= 0 || flat < 0 || percent < 0) refuse('stats')
+    if (percent < 0) refuse('stats')
     const passive = c.ranks.W ? c.spell('SowTheWind', 'TotalMS', c.ranks.W) : 0
-    const raw = (base + flat) * (1 + percent + passive)
-    // https://wiki.leagueoflegends.com/en-us/Movement_speed
-    const effective = raw > 490 ? 475 + (raw - 490) * 0.5 : raw > 415 ? 415 + (raw - 415) * 0.8 : raw
-    speed = effective - base
+    speed = bonusMoveSpeed(c.numbers, flat, percent + passive)
   }
   else if (!c.equipped && flat == null && percent == null) speed = c.conditions.bonusMoveSpeed
   if (typeof speed !== 'number' || !Number.isFinite(speed) || speed < 0) refuse('stats')

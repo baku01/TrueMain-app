@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { declared } from '~/components/damage-calc/declare'
+import { declared, declareText } from '~/components/damage-calc/declare'
 import type { Conditions, DamageResult, DamageScenario } from '~/utils/damage/types'
 
 const line = (key: string, reason: string) => ({ key, reason })
@@ -31,4 +31,19 @@ it('reads the step conditions for the combo and the attacker ones for the button
 it('lists every condition a button still needs', () => {
   expect(reasons(declared(result([['R', 'variant']], 'timing'), scenario(34, undefined, [{ key: 'R' }]))))
     .toEqual(['declare:34:fullyFormed,ticks', 'timing', 'fight'])
+})
+
+it('asks for the stones only on the buttons that set them off', () => {
+  expect(reasons(declared(result([['Q', 'variant'], ['W', 'stacks']], 'stacks'),
+    scenario(163, undefined, [{ key: 'E' }, { key: 'W' }]))))
+    .toEqual(['declare:163:workedGround', 'declare:163:stones', 'declare:163:stones', 'fight'])
+  expect(declareText('declare:163:workedGround')).toContain('state it on the step')
+  expect(declareText('declare:7:mimic')).toContain('R copies')
+})
+
+it('names the same key by what it does on each champion', () => {
+  expect(reasons(declared(result([['W', 'variant']], 'variant'), scenario(266, undefined, [{ key: 'W' }]))))
+    .toEqual(['declare:266:tether', 'declare:266:tether', 'fight'])
+  expect(declareText('declare:266:tether')).toContain('W chain holds')
+  expect(declareText('declare:498:feathersHit')).toContain('E feathers through the target')
 })

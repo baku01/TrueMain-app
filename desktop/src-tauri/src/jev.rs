@@ -2,9 +2,8 @@
 //! build and rune picks: the request goes out from here, with the player's API
 //! key, so the key never reaches the webview once saved. It is kept in the
 //! app's config folder, readable by the user alone, and the frontend only ever
-//! learns whether one is set and its last four characters. The same questions
-//! can go to OpenJev Verdict run in this process instead, free and without a
-//! key (`jev_local.rs`).
+//! learns whether one is set and its last four characters. With the local mode
+//! chosen nothing is asked (`jev_local.rs`).
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -49,8 +48,8 @@ fn read_key(identifier: &str) -> Option<String> {
 }
 
 /// Whether a key is saved, and its last four characters to recognise it by;
-/// who answers, and whether a call can go out at all (`ready`: a key for
-/// TypeSafe, the model downloaded for the local one).
+/// who answers, and whether the page can be asked at all (`ready`: a key for
+/// TypeSafe; the local mode needs none).
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyStatus {
@@ -70,7 +69,7 @@ fn status_of(key: Option<&str>, provider: &Provider, local: jev_local::LocalStat
         }),
         provider: provider.kind,
         ready: match provider.kind {
-            ProviderKind::Local => local.installed,
+            ProviderKind::Local => true,
             ProviderKind::Typesafe => key.is_some(),
         },
         local,
@@ -93,8 +92,7 @@ pub async fn jev_key_status(app: tauri::AppHandle) -> Result<KeyStatus, String> 
         .map_err(|error| error.to_string())?
 }
 
-/// Choose who answers: TypeSafe, or OpenJev Verdict in this process (which
-/// answers once downloaded, `jev_local_download`).
+/// Choose who answers: TypeSafe, or the local mode.
 #[tauri::command]
 pub async fn jev_set_provider(app: tauri::AppHandle, kind: ProviderKind) -> Result<KeyStatus, String> {
     tokio::task::spawn_blocking(move || set_provider(&app, kind))
@@ -105,10 +103,9 @@ pub async fn jev_set_provider(app: tauri::AppHandle, kind: ProviderKind) -> Resu
 fn set_provider(app: &tauri::AppHandle, kind: ProviderKind) -> Result<KeyStatus, String> {
     jev_local::write_provider(&app.config().identifier, &Provider { kind })?;
     if kind == ProviderKind::Typesafe {
-        // ~600 MB the player no longer asks: loaded again if they come back.
+        // Teacher's weights leave memory: loaded again if the player comes back.
         app.state::<jev_local::LocalState>().invalidate();
         crate::jev_teacher::unload(app);
-        jev_local::unload_later(&app.state::<jev_local::LocalState>());
     }
     current_status(app)
 }
@@ -193,9 +190,8 @@ fn too_large(message: String) -> JevError {
 /// The body that goes out: `model`, `state` and `questions` alone, the model
 /// pinned, the questions an object of at most `MAX_QUESTIONS`, the whole at
 /// most `MAX_BODY_BYTES`. A refusal reads as Jev's own 400 or 413 would, so
-/// the page does not ask the same request again. `model` is `JEV_MODEL` for
-/// TypeSafe, `jev_local::LOCAL_MODEL` for a local model.
-fn checked_body(body: serde_json::Value, model: &str) -> Result<serde_json::Value, JevError> {
+/// the page does not ask the same request again.
+fn checked_body(body: serde_json::Value) -> Result<serde_json::Value, JevError> {
     let refused = |message: String| {
         JevError::Http(JevHttpError {
             status: 400,
@@ -221,7 +217,7 @@ fn checked_body(body: serde_json::Value, model: &str) -> Result<serde_json::Valu
             "Jev request refused: {questions} questions, {MAX_QUESTIONS} at most"
         )));
     }
-    fields.insert("model".into(), model.into());
+    fields.insert("model".into(), JEV_MODEL.into());
     let body = serde_json::Value::Object(fields);
     let size = serde_json::to_vec(&body)
         .map_err(|error| refused(error.to_string()))?
@@ -234,22 +230,19 @@ fn checked_body(body: serde_json::Value, model: &str) -> Result<serde_json::Valu
     Ok(body)
 }
 
+/// Only a saved choice of TypeSafe lets a call go out to it.
+fn paid(provider: &Provider) -> Result<(), JevError> {
+    match provider.kind {
+        ProviderKind::Typesafe => Ok(()),
+        ProviderKind::Local => Err("local Jev ask cancelled".into()),
+    }
+}
+
 /// One System One call: `body` is the request as TypeSafe documents it
 /// (`model`, `state`, `questions`, checked by `checked_body`), the answer
 /// handed back as it came.
 #[tauri::command]
-pub async fn jev_system_one(
-    app: tauri::AppHandle,
-    body: serde_json::Value,
-    request_id: Option<String>,
-    generation: Option<u64>,
-) -> Result<serde_json::Value, JevError> {
-    let local = app.state::<jev_local::LocalState>();
-    let ticket = match (request_id, generation) {
-        (Some(id), Some(version)) => Some(local.ticket(id, version)?),
-        (None, None) => None,
-        _ => return Err("incomplete local Jev request".into()),
-    };
+pub async fn jev_system_one(app: tauri::AppHandle, body: serde_json::Value) -> Result<serde_json::Value, JevError> {
     // Off the async runtime: a file read blocks its thread.
     let identifier = app.config().identifier.clone();
     let (provider, key) = tokio::task::spawn_blocking(move || {
@@ -257,24 +250,8 @@ pub async fn jev_system_one(
     })
     .await
     .map_err(|error| error.to_string())?;
-    if provider?.kind == ProviderKind::Local {
-        let ticket = ticket.ok_or("local Jev ask cancelled")?;
-        let body = checked_body(body, jev_local::LOCAL_MODEL)?;
-        // Wait asynchronously. Only the one active batch occupies a blocking worker.
-        let permit = local.queue.clone().lock_owned().await;
-        return tokio::task::spawn_blocking(move || {
-            let _permit = permit;
-            ticket.check().map_err(jev_local::http_of)?;
-            let engine = app.state::<jev_local::LocalState>().engine(&app.config().identifier)?;
-            engine.answer(&body, jev_local::LOCAL_MODEL, ticket).map_err(jev_local::http_of)
-        })
-        .await
-        .map_err(|error| error.to_string())?;
-    }
-    if ticket.is_some() || body["model"] == jev_local::LOCAL_MODEL {
-        return Err("local Jev ask cancelled".into());
-    }
-    let body = checked_body(body, JEV_MODEL)?;
+    paid(&provider?)?;
+    let body = checked_body(body)?;
     let response = CLIENT
         .clone()?
         .post(ENDPOINT)
@@ -309,33 +286,33 @@ mod tests {
     #[test]
     fn the_status_shows_the_last_four_characters_only() {
         let typesafe = Provider::default();
-        let status = status_of(Some("ts-secret-1234"), &typesafe, local(false));
+        let status = status_of(Some("ts-secret-1234"), &typesafe, local());
         assert_eq!((status.set, status.hint.as_deref(), status.ready), (true, Some("1234"), true));
-        let status = status_of(None, &typesafe, local(true));
+        let status = status_of(None, &typesafe, local());
         assert_eq!((status.set, status.hint, status.ready), (false, None, false));
     }
 
-    fn local(installed: bool) -> jev_local::LocalStatus {
-        jev_local::LocalStatus {
-            generation: 0,
-            installed,
-            teacher_installed: false,
-            downloading: false,
-            total_bytes: 1,
-            leftover_bytes: 0,
-            model: "m",
-        }
+    fn local() -> jev_local::LocalStatus {
+        jev_local::LocalStatus { generation: 0, teacher_installed: false }
     }
 
     #[test]
-    fn the_local_model_is_ready_once_downloaded_without_a_key() {
+    fn the_local_mode_is_ready_without_a_key_or_a_download() {
         let chosen = Provider {
             kind: ProviderKind::Local,
         };
-        assert!(!status_of(Some("key"), &chosen, local(false)).ready);
-        let status = status_of(None, &chosen, local(true));
+        let status = status_of(None, &chosen, local());
         assert!(status.ready && !status.set);
         assert_eq!(status.provider, ProviderKind::Local);
+    }
+
+    #[test]
+    fn nothing_goes_to_typesafe_with_the_local_mode_chosen() {
+        assert!(paid(&Provider::default()).is_ok());
+        assert_eq!(
+            paid(&Provider { kind: ProviderKind::Local }),
+            Err(JevError::from("local Jev ask cancelled"))
+        );
     }
 
     fn questions(count: usize) -> serde_json::Value {
@@ -352,40 +329,32 @@ mod tests {
 
     #[test]
     fn the_model_is_pinned_whatever_the_page_sent() {
-        let body =
-            checked_body(json!({ "model": "jev-latest", "state": "s", "questions": questions(2) }), JEV_MODEL)
-                .unwrap();
+        let body = checked_body(json!({ "model": "jev-latest", "state": "s", "questions": questions(2) })).unwrap();
         assert_eq!(body["model"], JEV_MODEL);
-        let body = checked_body(json!({ "state": { "a": 1 }, "questions": questions(1) }), JEV_MODEL).unwrap();
+        let body = checked_body(json!({ "state": { "a": 1 }, "questions": questions(1) })).unwrap();
         assert_eq!(body["model"], JEV_MODEL);
-        let body = checked_body(
-            json!({ "model": "jev-latest", "state": { "a": 1 }, "questions": questions(1) }),
-            jev_local::LOCAL_MODEL,
-        )
-        .unwrap();
-        assert_eq!(body["model"], jev_local::LOCAL_MODEL);
         assert_eq!(body["state"], json!({ "a": 1 }));
     }
 
     #[test]
     fn only_the_documented_fields_go_out() {
         let error =
-            checked_body(json!({ "state": "s", "questions": questions(1), "stream": true }), JEV_MODEL)
+            checked_body(json!({ "state": "s", "questions": questions(1), "stream": true }))
                 .unwrap_err();
         assert!(matches!(
             error,
             JevError::Http(JevHttpError { status: 400, .. })
         ));
         assert!(matches!(
-            checked_body(json!({ "state": "s" }), JEV_MODEL),
+            checked_body(json!({ "state": "s" })),
             Err(JevError::Http(JevHttpError { status: 400, .. }))
         ));
         assert!(matches!(
-            checked_body(json!([1, 2]), JEV_MODEL),
+            checked_body(json!([1, 2])),
             Err(JevError::Http(JevHttpError { status: 400, .. }))
         ));
         assert!(matches!(
-            checked_body(json!({ "state": "s", "questions": ["q"] }), JEV_MODEL),
+            checked_body(json!({ "state": "s", "questions": ["q"] })),
             Err(JevError::Http(JevHttpError { status: 400, .. }))
         ));
     }
@@ -393,10 +362,10 @@ mod tests {
     #[test]
     fn too_many_questions_or_bytes_are_refused_as_too_large() {
         assert!(
-            checked_body(json!({ "state": "s", "questions": questions(MAX_QUESTIONS) }), JEV_MODEL).is_ok()
+            checked_body(json!({ "state": "s", "questions": questions(MAX_QUESTIONS) })).is_ok()
         );
         let error =
-            checked_body(json!({ "state": "s", "questions": questions(MAX_QUESTIONS + 1) }), JEV_MODEL)
+            checked_body(json!({ "state": "s", "questions": questions(MAX_QUESTIONS + 1) }))
                 .unwrap_err();
         assert!(matches!(
             error,
@@ -407,7 +376,7 @@ mod tests {
             })
         ));
         let state = "x".repeat(MAX_BODY_BYTES);
-        let error = checked_body(json!({ "state": state, "questions": questions(1) }), JEV_MODEL).unwrap_err();
+        let error = checked_body(json!({ "state": state, "questions": questions(1) })).unwrap_err();
         assert!(matches!(
             error,
             JevError::Http(JevHttpError { status: 413, .. })

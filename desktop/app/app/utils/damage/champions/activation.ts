@@ -9,12 +9,12 @@ import { refuse } from '../errors'
  */
 export const activations: Readonly<Record<number, string>> = {
   1: 'FFFX', 17: 'FFFH', 21: 'FFFX', 22: 'HFFF', 25: 'FFFX', 31: 'FFHF',
-  63: 'XXXX', 67: 'FXFH', 75: 'FFXX', 76: 'FFFX', 81: 'FHFF', 86: 'FFHF',
+  63: 'XXXX', 67: 'FXFH', 75: 'FFXX', 76: 'FFFH', 81: 'FHFF', 86: 'FFHF',
   99: 'FFZF', 103: 'FFFH', 115: 'FZFF', 122: 'FFFX',
   15: 'FFFF', 16: 'FFFF', 18: 'FFHF', 32: 'HXFF', 37: 'FFFF', 40: 'ZFFX',
   45: 'FFFF', 51: 'FHFF', 53: 'FFFX', 54: 'FHFF', 61: 'FFFF',
   89: 'FFFF', 101: 'XFFH', 110: 'ZXFF', 111: 'FFFF', 147: 'FFFF',
-  222: 'XFFF', 236: 'FFFH', 267: 'FFHF', 518: 'FZFF',
+  222: 'HFFF', 236: 'FFFH', 267: 'FFHF', 518: 'FZFF',
   4: 'FXXZ', 12: 'FFHF', 13: 'FFFF', 30: 'FFHH', 42: 'FFFH',
   43: 'FFFH', 57: 'FFFF', 85: 'FHZX', 112: 'HFFH', 113: 'FFHX',
   117: 'FFHF', 134: 'HXFF', 142: 'XXFX', 161: 'FHFX', 201: 'HFFF',
@@ -23,6 +23,20 @@ export const activations: Readonly<Record<number, string>> = {
   84: 'FFHH', 90: 'FXFX', 91: 'FFFX', 105: 'FFXF', 121: 'FFFF', 131: 'FFFF', 157: 'FFHF',
   238: 'FHFF', 245: 'FFFF', 254: 'FFFF', 777: 'FFFF', 875: 'FFFF',
   14: 'ZZFZ', 82: 'FFFF', 106: 'FFFF', 516: 'FFFX',
+  5: 'FFFF', 19: 'FFFF', 59: 'FFFZ', 80: 'FFFF', 92: 'HFFH', 114: 'FFFF', 164: 'HFFF', 266: 'HFFF',
+  29: 'FFFF', 96: 'FFFH', 119: 'HFFX', 145: 'FFFF', 202: 'FFHH', 360: 'FFFF', 429: 'FFFF', 498: 'FFFF',
+  2: 'FFFF', 11: 'FFHF', 23: 'FFFF', 48: 'FFFF', 56: 'FFFH', 120: 'HFFF', 234: 'FFFF', 887: 'FFFH',
+  3: 'FFFF', 7: 'FZFH', 50: 'FFZH', 79: 'ZFFF', 127: 'FFZF', 143: 'FFFF', 163: 'FFFF', 893: 'HFFH',
+}
+
+/**
+ * Buttons that are no ability cast, so nothing that waits for one may see them.
+ * `passive`: nothing to press. `attack`: a basic attack under another button. `switch`: only changes form.
+ * https://wiki.leagueoflegends.com/en-us/Template:Data_Jinx/Switcheroo! and Template:Data_Nidalee/Aspect_of_the_Cougar:
+ * neither sets off on-cast effects.
+ */
+export const roles: Readonly<Record<string, 'passive' | 'attack' | 'switch'>> = {
+  '4E': 'passive', '17E': 'passive', '222Q': 'attack', '76R': 'switch',
 }
 
 // The first activation resolves the selected hit. A command during these
@@ -43,6 +57,11 @@ export const noRepeat: Readonly<Record<string, number>> = {
   '14Q': 2, // SionQ channel, the step already holds the release
   '14W': 6, // SionW.ShieldDuration, the step already holds the detonation
   '14R': 8, // SionR channel
+  '7W': 4, // LeblancW.SnapbackTimeAllowed, the second press returns to the pad
+  '50E': 1.5, // SwainE.RootDuration, the second press only pulls
+  '79Q': 4, // GragasQ.BarrelMaxDuration, the step already holds the burst
+  '127E': 1.5, // Flight of the claw, from its page alone (wiki.ts). The second press only moves her
+  '59R': 3.5, // JarvanIVCataclysm.WallDuration, the second press only drops the arena
   '4R': 6, // Destiny.RecastDuration, +2 seconds per additional rank
 }
 

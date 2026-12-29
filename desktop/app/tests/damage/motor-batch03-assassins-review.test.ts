@@ -153,7 +153,7 @@ describe('refusals that were too wide (R1, R3)', () => {
         }],
       },
     }),
-  }, { TicksPerSecond: 6, Duration: 2.5 })], {})
+  }, { TicksPerSecond: 6, Duration: 2.5, OnHitRatio: [0.25, 0.3, 0.35] })], {})
 
   it('computes Death Lotus with plain stats and refuses it with a listed effect', () => {
     const made = lotus()

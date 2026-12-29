@@ -17,7 +17,9 @@ it('Annie applies the learned R passive even to non-ultimate damage', () => {
   expect(line('E').total).toBeCloseTo(65 / 1.9)
   expect(line('R').total).toBeCloseTo(225 / 1.9)
   expect(line('R').assumptions).toContain('burst')
-  expect(combo.total).toBeNull() // Tibbers attacks are not in the burst.
+  expect(combo.total).toBeCloseTo(385 / 1.9) // The summon only, without the attacks of Tibbers.
+  scenario.attacker.conditions = {} // Nobody attacks the shield.
+  expect(run('Q', 'E', 'R').combo.total).toBeCloseTo(385 / 1.9)
 })
 
 it('Ahri separates return damage, reduces repeat flames and limits dashes', () => {
@@ -79,20 +81,20 @@ it('Morgana interleaves attacks between the two tether hits', () => {
   expect(run('R').combo.total).toBe(280)
 })
 
-it('Brand labels direct damage and refuses a sequence missing Blaze', () => {
+it('Brand adds the Blaze burn of each ability and empowers W against it', () => {
   const { run, scenario } = setup(63, [
     spell('BrandQ', { TotalDamage: linear(70, 0.65) }),
     spell('BrandW', { TotalDamage: linear(75, 0.7), EmpoweredDamage: modified('TotalDamage', num(1.25)) }),
     spell('BrandE', { EDamageCalc: linear(55, 0.6) }),
     spell('BrandR', { TotalDamage: linear(100, 0.3) }),
+    spell('BrandPassive', { ExplosionDamage: calc(num(0.1)) }, { PercentHealthDamage: 2 }),
   ])
-  // At 100 AP, direct hits are 70+65, 75+70, 55+60 and 100+30.
+  // At 100 AP, direct hits are 70+65, 75+70, 55+60 and 100+30. One stack burns 2% of 3000 health.
   const { combo, line } = run('Q', 'W')
-  expect(combo.total).toBeNull()
-  expect(line('Q').assumptions).toContain('direct')
-  expect([line('Q').total, line('W').total, line('E').total, line('R').total]).toEqual([135, 145, 115, 130])
+  expect(combo.total).toBeCloseTo(135 + 145 * 1.25 + 2 * 60)
+  expect([line('Q').total, line('W').total, line('E').total, line('R').total].map(Math.round)).toEqual([195, 205, 175, 190])
   scenario.attacker.conditions = { ablaze: true }
-  expect(run().line('W').total).toBe(145 * 1.25)
+  expect(run().line('W').total).toBeCloseTo(145 * 1.25 + 60)
 })
 
 it('Ziggs uses the actual rank ratio, passive breakpoint and selected blast zone', () => {

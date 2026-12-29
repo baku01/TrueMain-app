@@ -51,15 +51,9 @@ jobs:
         run: |
           mkdir -p app/.output/public
           cargo test --workspace --locked --no-fail-fast
-      # The local Jev model read for real: the pinned download, kept between runs by its manifest.
-      - uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/jev-local-model
-          key: jev-local-${{ hashFiles('desktop/crates/jev-local/src/verdict.manifest.json') }}
-      - name: Local Jev model test
+      - name: Teacher model test
         working-directory: desktop
         env:
-          JEV_LOCAL_ROOT: ${{ runner.temp }}/jev-local-model
           TEACHER_CHECKPOINT: ${{ runner.temp }}/teacher.pt
         run: |
           curl --fail --location --retry 3 --max-time 120 \

@@ -150,9 +150,12 @@ export async function searchBuilds(
     const result = evaluate(trial(scenario, items), data).targets[0]
     const line = objective === 'combo' ? result?.combo : result?.fight
     const score = objective === 'combo' ? result?.combo.total : result?.fight[objective]
-    if (line?.state !== 'estimated' || score == null || !Number.isFinite(score)) {
+    // A combo cut at the kill is no total: the stronger build would show the smaller number.
+    const cut = objective === 'combo' && line?.assumptions.includes('untilKill')
+    if (line?.state !== 'estimated' || cut || score == null || !Number.isFinite(score)) {
       skipped++
-      reasons.add(line?.reason ?? (objective === 'timeToKill' && line?.state === 'estimated' ? 'horizon' : 'build'))
+      reasons.add(cut ? 'untilKill'
+        : line?.reason ?? (objective === 'timeToKill' && line?.state === 'estimated' ? 'horizon' : 'build'))
       continue
     }
     evaluated++

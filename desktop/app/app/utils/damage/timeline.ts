@@ -1,10 +1,11 @@
 import type { Amendment, Place } from './blow'
 import type { Cast } from './champions/rule'
 import type { Prepared } from './prepare'
-import type { ComboStep, DamageHit, DamageLine, EffectContext } from './types'
+import type { AbilityKey, ComboStep, DamageHit, DamageLine, EffectContext } from './types'
 import { actionStats } from './action-stats'
-import { activation } from './champions/activation'
-import { after, before, instant } from './clock'
+import { activation, roles } from './champions/activation'
+import { readsOwnHealth } from './champions/passives'
+import { after, before, elapsed, instant } from './clock'
 import { beforeCast, controlEnd, controlOnHit } from './control'
 import { failure, numeric, refuse } from './errors'
 import { calculateSpell, valueAt } from './formula'
@@ -79,10 +80,26 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
   const queue = impactQueue(input, counters, window ?? Infinity, note)
   const { events, byType } = queue
 
+  /** The command is visible but must not cast again, refresh marks or proc items. */
+  function idle(action: ComboStep, step: number, time: number) {
+    if (isolated) return
+    events.push({
+      key: action.key, step, time, type: 'magic', raw: 0, damage: 0, source: action.key,
+      absorbed: 0, healthLost: 0, healthAfter: queue.blurred ? null : queue.balance,
+    })
+  }
+
   /** `place` turns a delay from this action into an instant of the line. */
   function act(action: ComboStep, step: number, time: number, place: Place) {
     queue.flush(time)
     if (before(time, counters.channelUntil ?? 0)) refuse('timing')
+    const role = roles[championId + action.key]
+    if (role === 'passive' && !isolated) {
+      if (!ranks[action.key as AbilityKey]) refuse('unlearned')
+      note('passiveStep')
+      return idle(action, step, time)
+    }
+    const seen = role === 'attack' ? 'AA' : action.key
     const conditions = { ...input.initial.conditions, ...action.conditions }
     const { stats: attacker } = actionStats(input, counters, time, action, step, conditions)
     const armorReduction = before(time, counters.shredUntil ?? 0) ? numeric(counters.shredAmount) : 0
@@ -90,6 +107,9 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
       .some(key => action.conditions?.[key] != null)) refuse('stacks')
     if (championId === 22 && action.key === 'AA' && before(time, counters.focusUntil ?? 0)
       && items.some(item => item.id === 3071)) refuse('timing')
+    // Read once with the build, so a step cannot move it.
+    if (readsOwnHealth.has(championId)
+      && (conditions.attackerHealthFraction ?? 1) !== (input.initial.conditions.attackerHealthFraction ?? 1)) refuse('variant')
     const context: EffectContext = {
       key: action.key, itemId: action.itemId, time, step,
       attacker, target: enemy.stats, currentHealth: queue.balance, counters,
@@ -97,18 +117,13 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
     }
     // The repeat window in our code came from a duration that has moved.
     if (input.numbers.stale?.has(action.key) && counters['cast:' + action.key] != null) refuse('changed')
-    if (activation(championId, context, ranks.R) === 'zero') {
-      // The command is visible but must not cast again, refresh marks or proc items.
-      events.push({
-        key: action.key, step, time, type: 'magic', raw: 0, damage: 0, source: action.key,
-        absorbed: 0, healthLost: 0, healthAfter: queue.blurred ? null : queue.balance,
-      })
-      return
-    }
+    if (activation(championId, context, ranks.R) === 'zero') return idle(action, step, time)
     const guard = queue.balance === 0 ? 'dead' : queue.blurred ? 'randomHealth' : undefined
     const amendments: Amendment[] = []
     const asks: Asks = { note, refund, stated: action.conditions, amend: change => amendments.push(change) }
     const hits: DamageHit[] = resolveCast(input, context, isolated, asks, guard)
+    if (role === 'switch') return idle(action, step, time)
+    context.key = seen
     beforeCast(input, context, hits[0]?.type)
     const checked = checkedHealth(context, guard)
     const extra = own.effects.onCast?.(checked, hits)
@@ -117,9 +132,12 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
     const response = enemy.effects.onCast?.(checked, hits)
     if (response?.reason) refuse(response.reason)
     if (response?.hits?.length || response?.amplify || response?.controls?.length || response?.refund) refuse('effect')
+    // A kit whose own resource adds critical chance says when its strike is random.
+    const random = counters.kitRandom === step + 1
+    if (random) note('expected')
     queue.launch(hits, {
-      key: action.key, step, time, attacker, conditions, place, armorReduction,
-      random: scenario.crit === 'average' && attacker.critChance > 0 && attacker.critChance < 1,
+      key: action.key, seen, step, time, attacker, conditions, place, armorReduction,
+      random: random || (scenario.crit === 'average' && attacker.critChance > 0 && attacker.critChance < 1),
       amplify: type => numeric(extra?.amplify?.[type] ?? 0),
       scale: type => numeric(extra?.multipliers?.[type] ?? 1) * numeric(response?.multipliers?.[type] ?? 1),
       first: event => controlOnHit(input, context, event),
@@ -164,19 +182,39 @@ export function combat(input: Prepared, key: DamageLine['key'], window?: number,
   }
 }
 
-/** The steps the user wrote, in order. */
+/** When the last channel or cast that holds the champion ends. Alpha Strike and the casts of Gwen and Viego let some buttons through. */
+function busyUntil({ channelUntil = 0, castUntil = 0, alphaUntil = 0 }: Readonly<Record<string, number>>) {
+  return Math.max(channelUntil, castUntil, alphaUntil)
+}
+
+/**
+ * A step without a delay waits for the previous channel or cast to end. A stated delay is kept.
+ * Once the target is dead, a step that reads its health ends the line at the kill.
+ */
 export function sequence(input: Prepared, key: DamageLine['key'], steps: ComboStep[]): DamageLine {
   if (!steps.length || steps.length > 32) refuse('combo')
   const line = combat(input, key)
   const offsets: number[] = []
-  for (const [step, action] of steps.entries()) {
-    const delay = numeric(action.delay ?? 0, 'timing')
-    if (delay < 0 || delay > 120) refuse('timing')
-    if (delay) offsets.push(delay)
-    const time = instant(offsets)
-    line.act(action, step, time, wait => wait ? instant([...offsets, wait]) : time)
+  try {
+    for (const [step, action] of steps.entries()) {
+      const delay = numeric(action.delay ?? 0, 'timing')
+      if (delay < 0 || delay > 120) refuse('timing')
+      if (delay) offsets.push(delay)
+      const busy = busyUntil(line.counters)
+      if (action.delay == null && before(instant(offsets), busy)) {
+        offsets.push(elapsed(busy, instant(offsets)))
+        line.note('channelWait')
+      }
+      const time = instant(offsets)
+      line.act(action, step, time, wait => wait ? instant([...offsets, wait]) : time)
+    }
+    return line.finish()
   }
-  return line.finish()
+  catch (error) {
+    const cut = failure(error) === 'dead' ? line.fallen() : undefined
+    if (!cut) throw error
+    return { ...cut, assumptions: [...cut.assumptions, `killStep:${cut.events.at(-1)!.step + 1}`] }
+  }
 }
 
 export function attempt(key: DamageLine['key'], play: () => DamageLine) {

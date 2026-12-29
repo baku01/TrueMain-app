@@ -6,10 +6,11 @@
  * `npm run dev` the key is kept for the browser session and the call goes
  * through the dev server's `/__jev` proxy.
  *
- * The same questions can go to OpenJev Verdict run inside the app instead
- * (`crates/jev-local`, through `olaya`), free and without a key once its
- * weights are downloaded: the shell holds the choice and the model
- * (`jev_local.rs`). In `npm run dev` there is no shell, so no local model.
+ * The player may choose the Local mode instead, free and without a key: no
+ * question is asked there. Champion picks are ordered by the source's
+ * statistics alone, and Teacher, run inside the app (`crates/jev-local`),
+ * orders the build's purchases. The shell holds the choice (`jev_local.rs`).
+ * In `npm run dev` there is no shell, so no Local mode.
  */
 
 import { readonly, ref } from 'vue'
@@ -22,26 +23,16 @@ export interface JevKeyStatus {
   hint: string | null
   /** An older shell may omit the provider. That cannot authorize a paid call. */
   provider?: JevProvider
-  /** The local model: downloaded or not, its size. */
+  /** What the Local mode holds: Teacher. */
   local?: JevLocalStatus
-  /** Whether a call can go out: a key for TypeSafe, the model downloaded for the local one. */
+  /** Whether an ask can go out: a key for TypeSafe; always in the Local mode. */
   ready?: boolean
 }
 
 export interface JevLocalStatus {
   generation: number
-  installed: boolean
   teacherInstalled?: boolean
-  downloading: boolean
-  totalBytes: number
-  /** What a download cut short left on disk, for Settings to offer deleting; absent from an older shell. */
-  leftoverBytes?: number
-  /** What is downloaded, to show in Settings. */
-  model: string
 }
-
-/** The download's progress, from the shell every half second (`PROGRESS_EVENT` in `jev_local.rs`). */
-export interface JevLocalProgress { received: number, total: number }
 
 /**
  * A question's instructions: a sentence, or — TypeSafe's "structured
@@ -127,8 +118,6 @@ export interface JevReply {
  * were tuned on what it answered — a new version is chosen here, then measured.
  */
 export const JEV_MODEL = 'jev-1.14.0'
-/** What a local model is asked for and echoes back (`jev_local::LOCAL_MODEL`): its reads are kept apart from TypeSafe's. */
-export const LOCAL_MODEL = 'openjev-local'
 const DEV_KEY = 'truemain-jev-key'
 
 /** Who answered last time the status was read: every ask reads it first (`jevReady`), so the cache keys follow a switch at once. */
@@ -137,17 +126,13 @@ const provider = ref<JevProvider | null>(null)
 /** Who answers, as last read: the texts that speak of what an ask costs follow it (`jevText`). */
 export const jevProvider = readonly(provider)
 
-/** The model the reads of this session are kept under: the pinned TypeSafe version, or the local model's. */
-export const jevModel = () => (provider.value === 'local' ? LOCAL_MODEL : JEV_MODEL)
-
-/** A text that says what an ask costs, in its local model's version (`<key>Local`: free, read on this computer) when that one answers. */
+/** A text that differs in the Local mode, in that version (`<key>Local`) when it is the chosen one. */
 export const jevText = <K extends string>(key: K): K | `${K}Local` => (provider.value === 'local' ? `${key}Local` as const : key)
 
-/** One pass of the local model: it takes 4096 tokens and no row passes 1024 (`gliclass.rs`), so four questions always fit in one. */
-export const LOCAL_BATCH = 4
+/** How long one native ask of the Local mode may take. */
 export const LOCAL_TIMEOUT_MS = 120_000
 
-/** Whether a call can go out, the provider noted for `jevModel`. */
+/** Whether a call can go out, the provider noted for `jevText`. */
 export const jevReady = (status: JevKeyStatus) => status.ready ?? status.set
 
 function noted(status: JevKeyStatus): JevKeyStatus {
@@ -166,33 +151,13 @@ export async function jevKeyStatus(): Promise<JevKeyStatus> {
   return noted({ set: !!key, hint: key ? key.slice(-4) : null, provider: 'typesafe', ready: !!key })
 }
 
-/** Choose who answers. Only the shell runs the local model. */
+/** Choose who answers. Only the shell has the Local mode. */
 export async function setJevProvider(next: JevProvider): Promise<JevKeyStatus> {
   if (!insideTauri()) throw new Error('the local Jev model runs in the desktop app only')
   return noted(await invoke<JevKeyStatus>('jev_set_provider', { kind: next }))
 }
 
-/** Download the local model; `onProgress` follows it. Resolves once it is in place and checked. */
-export async function downloadJevLocal(onProgress: (progress: JevLocalProgress) => void): Promise<JevLocalStatus> {
-  if (!insideTauri()) throw new Error('the local Jev model runs in the desktop app only')
-  const { listen } = await import('@tauri-apps/api/event')
-  const stop = await listen<JevLocalProgress>('jev-local-progress', event => onProgress(event.payload))
-  try {
-    return await invoke<JevLocalStatus>('jev_local_download')
-  }
-  finally {
-    stop()
-  }
-}
-
-/** Follow a download already running (Settings opened again while it runs): the stop function. */
-export async function followJevLocal(onProgress: (progress: JevLocalProgress) => void): Promise<() => void> {
-  if (!insideTauri()) return () => {}
-  const { listen } = await import('@tauri-apps/api/event')
-  return await listen<JevLocalProgress>('jev-local-progress', event => onProgress(event.payload))
-}
-
-/** Delete the downloaded local model, or what a cut-short download left. */
+/** Delete the downloaded Teacher. */
 export async function removeJevLocal(): Promise<JevLocalStatus> {
   if (!insideTauri()) throw new Error('the local Jev model runs in the desktop app only')
   return await invoke<JevLocalStatus>('jev_local_remove')
@@ -241,7 +206,7 @@ export function replyOf(raw: unknown, questions: Record<string, JevQuestion>): J
   }
   const usage = body.usage as JevReply['usage'] | undefined
   return {
-    model: typeof body.model === 'string' && body.model ? body.model : jevModel(),
+    model: typeof body.model === 'string' && body.model ? body.model : JEV_MODEL,
     answers,
     usage: usage && finite(usage.input_tokens) && finite(usage.output_tokens) ? usage : null,
     dropped,
@@ -250,7 +215,7 @@ export function replyOf(raw: unknown, questions: Record<string, JevQuestion>): J
 
 export interface LocalCall { signal: AbortSignal, generation: number }
 
-/** One deadline and cancellation id per native batch, including its queue time. */
+/** One deadline and cancellation id per native ask, including its queue time. */
 export async function localInvoke<T>(command: string, args: Record<string, unknown>, call: LocalCall): Promise<T> {
   const { signal, generation } = call
   if (signal.aborted) throw new Error('local Jev ask cancelled')
@@ -274,14 +239,15 @@ export async function localInvoke<T>(command: string, args: Record<string, unkno
   }
 }
 
-/** Ask every question about `state` in one call: the answers by question name, checked (`replyOf`). */
-export async function askJev(state: JevState, questions: Record<string, JevQuestion>, local?: LocalCall): Promise<JevReply> {
-  if (provider.value !== (local ? 'local' : 'typesafe') || (local && !insideTauri())) throw new Error('local Jev ask cancelled')
+/** Ask TypeSafe every question about `state` in one call: the answers by question name, checked (`replyOf`). */
+export async function askJev(state: JevState, questions: Record<string, JevQuestion>): Promise<JevReply> {
+  // The Local mode sends no question anywhere (`jev.rs` refuses one too).
+  if (provider.value !== 'typesafe') throw new Error('local Jev ask cancelled')
   const started = performance.now()
-  const model = local ? LOCAL_MODEL : JEV_MODEL
+  const model = JEV_MODEL
   const body = { model, state, questions }
   const raw = insideTauri()
-    ? await (local ? localInvoke<unknown>('jev_system_one', { body }, local) : invoke<unknown>('jev_system_one', { body }))
+    ? await invoke<unknown>('jev_system_one', { body })
     : await $fetch<unknown>('/__jev/v1/systemone', {
         method: 'POST',
         body,

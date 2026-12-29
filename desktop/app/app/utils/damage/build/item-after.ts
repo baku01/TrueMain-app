@@ -2,6 +2,7 @@ import type { BuildContext, DamageHit, DamageItem, ImpactEffect, ImpactOutcome }
 import { after, before } from '../clock'
 import { refuse } from '../errors'
 import { burnHits, hatefog } from './item-burn'
+import { plainOnHit } from './item-effects'
 import { abilitySource, hypershot, shred, spellDamage } from './item-impact'
 import { stacks } from './runes'
 import { cooldown } from './spells'
@@ -92,6 +93,9 @@ export function itemAfterImpact(owner: BuildContext, hit: ImpactOutcome, itemHas
       continue
     }
     if (item.id === 3147 || item.id === 4633 || item.id === 6653) combat(item, hit)
+    // An ability that applies on-hit effects at a fraction: their damage, behind its own hit.
+    const onHit = hit.onHitShare ? plainOnHit(item.id, hit, () => hit.healthBefore) : undefined
+    if (onHit) hits.push({ ...onHit, amount: onHit.amount * hit.onHitShare! })
     switch (item.id) {
       case 2503: case 2508: case 6653:
         hits.push(...burnHits(owner, item.id, hit))

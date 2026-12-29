@@ -6,6 +6,11 @@ export function missingRune(en: string, pt: string): never {
   refuse(getActiveLocale().startsWith('pt') ? pt : en)
 }
 
+export function ranged(conditions: { melee?: unknown }) {
+  if (typeof conditions.melee !== 'boolean') refuse('form')
+  return !conditions.melee
+}
+
 export function graspHealth(melee: unknown) {
   if (typeof melee !== 'boolean') refuse('form')
   return melee ? 5 : 2

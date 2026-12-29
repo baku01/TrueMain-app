@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import type { JevKeyStatus, JevLocalProgress, JevProvider } from '~/utils/jev'
-import { downloadJevLocal, followJevLocal, jevKeyStatus, removeJevLocal, setJevKey, setJevProvider } from '~/utils/jev'
+import type { JevKeyStatus, JevProvider } from '~/utils/jev'
+import { jevKeyStatus, removeJevLocal, setJevKey, setJevProvider } from '~/utils/jev'
 
 /**
  * Who answers Jev's questions: TypeSafe's API, with the player's key — saved
  * in the shell, out of the webview's reach (`jev.rs`), only its last four
- * characters shown again — or OpenJev Verdict run on this computer
- * (`jev_local.rs`), downloaded here on a click and deleted the same way.
+ * characters shown again — or the Local mode (`jev_local.rs`), which asks no
+ * one: picks are ordered by statistics, and Teacher, downloaded on the first
+ * build asked, orders the purchases on this computer. It is deleted here.
  */
 const { t } = useT()
 const status = ref<JevKeyStatus | null>(null)
@@ -16,45 +17,15 @@ const failed = ref(false)
 const confirmingRemove = ref(false)
 const desktop = insideTauri()
 
-const progress = ref<JevLocalProgress | null>(null)
 const localError = ref<string | null>(null)
 const confirmingDelete = ref(false)
 
 onMounted(async () => {
   status.value = await jevKeyStatus().catch(() => null)
-  if (status.value?.local?.downloading) await follow()
 })
-
-// A download started before this page opened (Settings left and opened again):
-// its progress followed, its end seen by reading the status until it says so.
-let unfollow: (() => void) | null = null
-let watching: ReturnType<typeof setInterval> | null = null
-function stopFollowing() {
-  unfollow?.()
-  unfollow = null
-  if (watching) clearInterval(watching)
-  watching = null
-}
-async function follow() {
-  progress.value = { received: 0, total: status.value?.local?.totalBytes ?? 0 }
-  unfollow = await followJevLocal((next) => { progress.value = next })
-  watching = setInterval(async () => {
-    const next = await jevKeyStatus().catch(() => null)
-    if (next?.local?.downloading) return
-    stopFollowing()
-    progress.value = null
-    if (next) status.value = next
-  }, 2000)
-}
-onBeforeUnmount(stopFollowing)
 
 const provider = computed<JevProvider>(() => status.value?.provider ?? 'typesafe')
 const local = computed(() => status.value?.local ?? null)
-const downloading = computed(() => progress.value !== null || !!local.value?.downloading)
-
-const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`
-const percent = computed(() => (progress.value?.total ? Math.min(100, Math.round((progress.value.received / progress.value.total) * 100)) : 0))
-
 async function save(key: string | null) {
   busy.value = true
   failed.value = false
@@ -79,21 +50,6 @@ async function choose(next: JevProvider) {
   }
   finally {
     busy.value = false
-  }
-}
-
-async function download() {
-  localError.value = null
-  progress.value = { received: 0, total: local.value?.totalBytes ?? 0 }
-  try {
-    await downloadJevLocal((next) => { progress.value = next })
-  }
-  catch (error) {
-    localError.value = error instanceof Error ? error.message : String(error)
-  }
-  finally {
-    progress.value = null
-    status.value = await jevKeyStatus().catch(() => status.value)
   }
 }
 
@@ -170,35 +126,18 @@ async function deleteModel() {
 
     <template v-else-if="local">
       <p class="text-sm text-muted">{{ t('jev.settings.localDescription') }}</p>
-      <p class="text-xs text-dimmed">{{ t('jev.settings.localModel', { model: local.model }) }}</p>
-      <p class="text-xs text-dimmed">{{ t('jev.settings.localSpeed') }}</p>
 
-      <div v-if="downloading" class="space-y-1.5">
-        <UProgress :model-value="percent" size="sm" />
-        <p class="text-xs tabular-nums text-muted">
-          {{ t('jev.settings.downloading', { done: megabytes(progress?.received ?? 0), total: megabytes(progress?.total || local.totalBytes) }) }}
+      <div v-if="local.teacherInstalled" class="flex flex-wrap items-center gap-2">
+        <p class="flex items-center gap-2 text-sm text-default">
+          <UIcon name="i-lucide-circle-check" class="size-4 text-success" />
+          {{ t('jev.settings.teacherReady') }}
         </p>
-      </div>
-
-      <div v-else class="flex flex-wrap items-center gap-2">
-        <p v-if="local.teacherInstalled" class="text-sm text-default">{{ t('jev.settings.teacherReady') }}</p>
-        <UButton v-if="!local.installed" icon="i-lucide-download" :label="t('jev.settings.download', { size: megabytes(local.totalBytes) })" size="sm" :disabled="busy" @click="download()" />
-        <template v-if="local.installed || local.teacherInstalled">
-          <p v-if="local.installed" class="flex items-center gap-2 text-sm text-default">
-            <UIcon name="i-lucide-circle-check" class="size-4 text-success" />
-            {{ t('jev.settings.localReady') }}
-          </p>
-          <span class="flex-1" />
-          <template v-if="confirmingDelete">
-            <UButton :label="t('jev.settings.confirmRemove')" color="error" variant="soft" size="sm" :loading="busy" @click="deleteModel()" />
-            <UButton :label="t('common.cancel')" color="neutral" variant="ghost" size="sm" :disabled="busy" @click="confirmingDelete = false" />
-          </template>
-          <UButton v-else :label="t('jev.settings.localRemove')" color="neutral" variant="soft" size="sm" :disabled="busy" @click="confirmingDelete = true" />
+        <span class="flex-1" />
+        <template v-if="confirmingDelete">
+          <UButton :label="t('jev.settings.confirmRemove')" color="error" variant="soft" size="sm" :loading="busy" @click="deleteModel()" />
+          <UButton :label="t('common.cancel')" color="neutral" variant="ghost" size="sm" :disabled="busy" @click="confirmingDelete = false" />
         </template>
-        <template v-else>
-          <!-- What a download cut short left on disk: deletable without finishing it. -->
-          <UButton v-if="local.leftoverBytes" :label="t('jev.settings.localLeftover', { size: megabytes(local.leftoverBytes) })" color="neutral" variant="ghost" size="sm" :disabled="busy" :loading="busy" @click="deleteModel()" />
-        </template>
+        <UButton v-else :label="t('jev.settings.localRemove')" color="neutral" variant="soft" size="sm" :disabled="busy" @click="confirmingDelete = true" />
       </div>
       <p v-if="localError" class="text-sm text-error">{{ t('jev.settings.localFailed', { message: localError }) }}</p>
     </template>
