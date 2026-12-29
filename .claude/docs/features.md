@@ -321,10 +321,11 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
   player builds by hand, outside the match. It reads static patch files only (Data Dragon, Community Dragon).
   - **Does:** attacker champion, level, ability ranks, items, runes, summoner spells, starting state and mana; up to
     six targets (practice dummy, three editable profiles, or a champion with its build); a combo of up to 32 steps,
-    reordered by drag or keyboard; damage by type and health lost per ability, attack and combo; DPS and time to kill
-    over a set window, with attacks only and with an ability rotation; A against B; build search over up to ten
-    candidate items (ranked by combo or attacks-only figures); 25 local scenarios, a `truemain://damage/v1#` link
-    pasted into the tab, and JSON file export and import.
+    reordered by drag or keyboard; on picking a champion, the values its abilities need are filled in
+    (`components/damage-calc/defaults.ts`), editable and listed with the assumptions; damage by type and health lost
+    per ability, attack and combo; DPS and time to kill over a set window, with attacks only and with an ability
+    rotation; A against B; build search over up to ten candidate items (ranked by combo or attacks-only figures); 25
+    local scenarios, a `truemain://damage/v1#` link pasted into the tab, and JSON file export and import.
   - **Rotation** (the Rotation tab, `utils/damage/rotation.ts`): the first ready button of a priority list is used,
     waiting on cooldowns, mana and base mana regeneration, with no movement or projectile travel. The suggested order
     is stated on screen (buffs, then longest cooldown, finishers below 40% health, attacks in between) and claims no
@@ -352,7 +353,7 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     duration copied into the code moved; a changed champion carries a notice. If a list cannot be checked, builds
     using it are not calculated. Values that have no patch file stay in use and are listed with the assumptions.
   - **Refuses** ("not calculated", with the reason): a new season or a patch older than the reviewed one; champions
-    without rules (96 have them, and some of their buttons are still refused); items with an unreviewed effect, and
+    without rules (112 have them, and some of their buttons are still refused); items with an unreviewed effect, and
     Imperial Mandate on the attacker; runes it does not model, or whose trigger the scenario has to state and does
     not; hit timings it cannot order; a result that depends
     on how long control lasts on a target with tenacity; health lost and time to kill when average critical strikes
@@ -369,19 +370,13 @@ Reads the local League client (LCU) in Rust; the webview renders the state. Deta
     too little mana (the rotation models both).
   - **Not present:** overlay, live match read, kill signal, opening a scenario link from outside the app.
 - **Confronto · Jev** (`/jev`, `pages/jev.vue`) — choose Local or TypeSafe in Settings → Integrations (#26).
-  Local uses OpenJev Verdict for draft picks and Teacher for build purchases in sequence. Other slots use the most
-  popular option. Each click uses the provider shown when the player clicked. Leaving the page, turning off
-  Jev in draft or switching providers cancels local work. A Local click never calls TypeSafe (`utils/jev-ask.ts`,
-  `src-tauri/src/jev.rs`, `jev_local.rs`). Concurrent requests share the Teacher download. Only the current session
-  can save the model while a request still needs it (`jev_teacher.rs`).
-  Verdict reads the pick's questions four at a time, one batch after the other, each with its own 120 s limit
-  (`askBatches`). Without a compatible graphics card, as on Windows, a whole pick can take minutes: the Ask button
-  shows how many questions are read and stops the read, and one projected past a minute waits for the player to
-  continue or stop — before the first batch where this computer's pace is already saved (`utils/jev-pace.ts`,
-  in `localStorage`), else once a batch is measured, the one that loads the model left out. A stopped read shows
-  no ranking of its own — stopping an Ask again keeps the previous one, said to be so, while the draft is the same —; the batches read are kept while the app is open and the next ask goes on from them. Settings →
-  Integrations says so beside the Local mode (#22). A read whose first batch runs past its 120 s ends there, says this computer is too
-  slow for local reading right now and offers to try again. TypeSafe asks are unchanged and never offered as a way out.
+  Local is free and sends nothing to TypeSafe. Champion picks are ordered at once by the source's statistics alone,
+  the screen says so and lists no enemy reading (#22). Builds use Teacher, which orders the purchases in sequence on
+  this computer; the other slots use the most popular option. Each click uses the provider shown when the player
+  clicked. Leaving the page, turning off Jev in draft or switching providers cancels Teacher's work. A Local click
+  never calls TypeSafe (`utils/jev-ask.ts`, `src-tauri/src/jev.rs`, `jev_local.rs`). Concurrent requests share the
+  Teacher download. Only the current session can save the model while a request still needs it (`jev_teacher.rs`).
+  The app deletes the files left by OpenJev Verdict, which used to read the picks; Teacher's stay.
   The shell stores the TypeSafe key in `jev-key` until the player removes it in Settings. It only returns the
   last four characters to the webview. One click can make several paid calls
   through batching and retries (`POST api.typesafe.ai/v1/systemone`, pinned to `jev-1.14.0`).

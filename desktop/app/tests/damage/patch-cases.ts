@@ -113,13 +113,13 @@ export const cases: Record<string, PatchCase> = {
   Brand: {
     id: 63,
     stats: [570, 105, 24, 4.2, 30, 1.3, 57, 3, 0.681, 2, 0.625],
+    // Each isolated spell applies one full Blaze burn for 2% of the target's maximum health.
     lines: {
-      Q: ({ r }) => [0, [70, 100, 130, 160, 190][r]],
-      W: ({ r }) => [0, [75, 120, 165, 210, 255][r]],
-      E: ({ r }) => [0, [55, 80, 105, 130, 155][r]],
-      R: ({ r }) => [0, [100, 175, 250][r]],
+      Q: ({ r, health }) => [0, [70, 100, 130, 160, 190][r]! + 0.02 * health],
+      W: ({ r, health }) => [0, [75, 120, 165, 210, 255][r]! + 0.02 * health],
+      E: ({ r, health }) => [0, [55, 80, 105, 130, 155][r]! + 0.02 * health],
+      R: ({ r, health }) => [0, [100, 175, 250][r]! + 0.02 * health],
     },
-    // No combo: the burn of the passive is not calculated.
   },
   Tristana: {
     id: 18,

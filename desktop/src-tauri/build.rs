@@ -21,8 +21,6 @@ const COMMANDS: &[&str] = &[
     "jev_set_key",
     "jev_system_one",
     "jev_set_provider",
-    "jev_local_status",
-    "jev_local_download",
     "jev_local_remove",
     "jev_local_cancel",
     "jev_teacher_rank",

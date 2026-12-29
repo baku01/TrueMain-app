@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { JevAnswerStatus } from '~/utils/jev-answers'
 import type { JevCoverage, JevFailure } from '~/utils/jev-ask'
-import { jevText } from '~/utils/jev'
 import { keyFailure, REFUSED_STATUSES, retryable } from '~/utils/jev-ask'
 
 /**
@@ -61,7 +60,7 @@ const canRetry = computed(() => !props.failure || retryable(props.failure))
     variant="subtle"
     icon="i-lucide-circle-dashed"
     :title="t('jev.partial.title', { answered: partial.answered, asked: partial.asked })"
-    :description="[t(jevText('jev.partial.description')), cause].filter(Boolean).join(' ')"
+    :description="[t('jev.partial.description'), cause].filter(Boolean).join(' ')"
     :actions="canRetry ? [{ label: t('jev.partial.retry'), color: 'warning', variant: 'outline', onClick: () => emit('retry') }] : undefined"
     data-jev-partial
   />

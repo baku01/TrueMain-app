@@ -19,6 +19,7 @@ function setup() {
     103: item(103, { totalGold: 300, description: '<stats>50% Attack Speed</stats>' }),
     104: item(104, { totalGold: 500, from: [101], description: '<stats>100 Attack Damage</stats>' }),
     105: item(105, { totalGold: 100, description: '<stats>1 Unknown</stats>' }),
+    3153: item(3153, { totalGold: 300, description: '<stats>40 Attack Damage</stats>' }),
     ...Object.fromEntries([106, 107, 108, 109].map(id =>
       [id, item(id, { totalGold: 100, description: '<stats>10 Attack Damage</stats>' })])),
   }
@@ -57,6 +58,17 @@ describe('bounded search over one target', () => {
     expect(result?.evaluated).toBe(3)
     expect(result?.skipped).toBe(1)
     expect(result?.reasons).toHaveLength(1)
+  })
+
+  it('leaves out a combo cut at the kill, which would rank the stronger build as less damage', async () => {
+    const { search, scenario } = setup()
+    scenario.attacker.conditions = { melee: true }
+    scenario.combo = [{ key: 'AA' }, { key: 'AA' }]
+    scenario.targets[0]!.health = 100
+    // The first attack with 3153 kills, and the second one would read the health of a dead target.
+    const result = await search({ pool: [101, 3153] })
+    expect(result?.best).toEqual([{ ids: [101], cost: 100, score: 240 }])
+    expect(result?.reasons).toEqual(['untilKill'])
   })
 
   it('maximizes DPS and minimizes time to kill, including time zero', async () => {

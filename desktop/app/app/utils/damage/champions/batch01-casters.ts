@@ -1,29 +1,73 @@
-import type { Kit, Rule } from './rule'
+import type { Cast, Kit, Rule } from './rule'
 import { after, before } from '../clock'
 import { refuse } from '../errors'
+import { calculateSpell } from '../formula'
 import { critScale, noCrit, physical, premise } from './impacts'
 import { attack, count, hit, magic, utility } from './rule'
 
-// CDragon 16.24, champion 45. E doesn't hit for damage. An earlier spell
-// may change AP, including percentage amplification, before the next hit.
-function evil(rule: Rule): Rule {
+// CDragon 16.24, champion 45. Phenomenal Evil: an ability that hits a champion gives one stack of 1 AP,
+// Event Horizon without any damage, Dark Matter when it lands. Values of the passive: its page on the wiki.
+const percentAp = { deathcap: 3089, blackfire: 2503 }
+
+/** Stacks held at this cast, with the Dark Matter that has landed by now. */
+function evilStacks(c: Cast) {
+  const { counters } = c
+  if (counters.evilW != null && !before(c.time, counters.evilW)) {
+    counters.evil = (counters.evil ?? 0) + 1
+    delete counters.evilW
+  }
+  return counters.evil ?? 0
+}
+
+const owns = (c: Cast, id: number) => c.build.items.some(item => item.id === id)
+
+/** The stacks reach Veigar's own abilities. Items and runes keep reading the ability power of the start. */
+function evilNote(c: Cast, held: number) {
+  if (!held) return
+  premise(c, 'Phenomenal Evil gained in the combo adds AP to abilities', 'O Poder Maligno ganho no combo soma PdH às habilidades')
+  if (c.equipped) premise(c, 'Items and runes ignore that gained AP', 'Itens e runas não contam esse PdH ganho')
+}
+
+function evilGain(c: Cast) {
+  c.counters.evil = (c.counters.evil ?? 0) + 1
+}
+
+/** An ability of Veigar with the stacks held at this cast in its ability power. */
+function evil(rule: Rule, gains: (c: Cast) => void = evilGain): Rule {
   return (c) => {
-    if (c.counters.evil || c.conditions.evilStacks) refuse('stacks')
-    c.counters.evil = 1
-    premise(c, 'No initial Phenomenal Evil stacks', 'Sem acúmulos iniciais de Poder Maligno')
-    return rule(c)
+    if (c.conditions.evilStacks) refuse('stacks')
+    const held = evilStacks(c)
+    // Blackfire Torch raises AP by the enemies burning, which is not read here.
+    if (held && owns(c, percentAp.blackfire)) refuse('effect')
+    premise(c, 'No initial Phenomenal Evil; every ability hits a champion', 'Sem Poder Maligno inicial; toda habilidade acerta um campeão')
+    evilNote(c, held)
+    const gained = held * (owns(c, percentAp.deathcap) ? 1.3 : 1)
+    const stats = { ...c.stats, abilityPower: c.stats.abilityPower + gained }
+    const formula = { numbers: c.numbers, base: c.base, level: c.level, stats, bonusMana: c.bonusMana, maxMana: c.maxMana }
+    // The cast is changed, not copied: copying it would read a health that may be unknown.
+    c.spell = (script, name, rank = c.rank, stacks) => calculateSpell(formula, script, name, rank, stacks)
+    const hits = rule(c)
+    gains(c)
+    return hits
   }
 }
 
 export const veigar: Kit = {
-  AA: c => c.counters.evil ? refuse('stacks') : attack(c),
+  AA: (c) => {
+    evilNote(c, evilStacks(c))
+    return attack(c)
+  },
   Q: evil(magic('VeigarBalefulStrike')),
-  W: evil(magic('VeigarDarkMatter')),
+  W: evil(magic('VeigarDarkMatter'), (c) => {
+    if (c.counters.evilW != null) refuse('timing')
+    c.counters.evilW = after(c.time, c.value('VeigarDarkMatter', 'ImpactDelay'))
+  }),
   E: evil(utility),
+  // Primordial Burst: 1.5% more for each 1% of health missing, up to double.
   R: evil((c) => {
-    if (c.currentHealth === c.target.health) return [hit('magic', c.spell('VeigarR', 'MinDamage'))]
-    if (c.currentHealth / c.target.health < 0.33) return [hit('magic', c.spell('VeigarR', 'MaxDamage'))]
-    return refuse('variant')
+    const low = c.spell('VeigarR', 'MinDamage')
+    const missing = Math.max(0, 1 - c.currentHealth / c.target.health)
+    return [hit('magic', low + (c.spell('VeigarR', 'MaxDamage') - low) * Math.min(1, missing * 1.5))]
   }),
 }
 

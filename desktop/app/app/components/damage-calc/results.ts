@@ -37,6 +37,12 @@ export function explanation(line: DamageLine, catalogue: Catalogue) {
   return line.state === 'estimated' ? '' : tr('dc.' + line.state)
 }
 
+/** A total cut at the kill says so beside the number, not only among the assumptions. */
+export function killText(line: DamageLine, catalogue: Catalogue) {
+  const code = line.assumptions.find(item => item.startsWith('killStep:'))
+  return code ? reasonText(code, catalogue) : ''
+}
+
 /** Health lost, only where it is not simply the damage. */
 export function lostText(line: DamageLine) {
   if (line.total == null || line.healthLost == null || Math.round(line.total) === Math.round(line.healthLost)) return ''

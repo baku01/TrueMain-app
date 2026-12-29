@@ -1,6 +1,7 @@
 import type { Prepared } from './prepare'
 import type { CombatStats, ComboStep, Conditions, Moment, SlotHaste } from './types'
 import { championStat } from './champion-stats'
+import { roles } from './champions/activation'
 import { swordCrit } from './champions/batch03-fighters-swords'
 import { jhinPassive } from './champions/batch04-marksmen-jhin'
 import { convertsHealth } from './champions/starting'
@@ -48,6 +49,14 @@ function built(input: Prepared, stats: CombatStats, moment: Omit<Moment, 'attack
   return result
 }
 
+/** 222. The rocket launcher takes a tenth of all bonus attack speed. A value at the cap hides how much there was. */
+function launcher(input: Prepared, stats: CombatStats) {
+  const rank = input.scenario.attacker.ranks.Q
+  if (!rank || stats.attackSpeed >= 3) return
+  const bonus = stats.attackSpeed - championStat(input.numbers, 'attackspeed')
+  stats.attackSpeed -= bonus * valueAt(input.numbers, 'JinxQ', 'RocketASPDPenalty', rank)
+}
+
 /** Snapshot only at cast time. A delayed hit retains its original scaling. */
 export function actionStats(
   input: Prepared, counters: Record<string, number>, time: number, action: ComboStep,
@@ -74,7 +83,10 @@ export function actionStats(
     if (convertsHealth({ items, runes })) refuse('effect')
     stats.health += numeric(counters.kitHealth)
   }
-  let speed = active('kitSpeedUntil') ? numeric(counters.kitSpeed) : 0
+  const attack = roles[championId + action.key] === 'attack'
+  const rocket = championId === 222 && attack
+  // Only the first rocket after the minigun keeps the speed of its stacks (Template:Data_Jinx/Switcheroo!).
+  let speed = active('kitSpeedUntil') && !(rocket && counters.rocketed) ? numeric(counters.kitSpeed) : 0
   // 5: a share of the bonus attack speed that is not temporary, which is what `own` holds.
   if (speed && counters.kitSpeedShare) {
     const bonus = own.stats.attackSpeed - championStat(numbers, 'attackspeed')
@@ -85,5 +97,7 @@ export function actionStats(
   if (active('strutUntil')) speed += valueAt(numbers, 'MissFortuneViciousStrikes', 'ActiveAS', ranks.W)
   if (active('rapidUntil')) speed += valueAt(numbers, 'TristanaQ', 'AttackSpeedMod', ranks.Q)
   if (speed) stats.attackSpeed += positive(championStat(numbers, 'attackspeedratio'), 'stats') * speed
-  return built(input, stats, { phase, key: action.key, time, step, counters, conditions })
+  const result = built(input, stats, { phase, key: attack ? 'AA' : action.key, time, step, counters, conditions })
+  if (rocket) launcher(input, stats)
+  return result
 }

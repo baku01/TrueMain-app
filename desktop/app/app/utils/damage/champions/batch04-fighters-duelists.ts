@@ -50,7 +50,8 @@ export const camille: Kit = {
     // A Spellblade hit is partly turned into true damage as well.
     if (c.build.items.some(item => spellblades.includes(item.id))) refuse('effect')
     const amount = total('EmpoweredBonusDamage')
-    const share = c.spell(script, 'DamageConversionPercentage')
+    // The level steps can add up to a hair over the whole.
+    const share = Math.min(1, c.spell(script, 'DamageConversionPercentage'))
     premise(c, 'Second Q after the wait: part of the attack is true damage',
       'Segundo Q depois da espera: parte do ataque é dano verdadeiro')
     return [

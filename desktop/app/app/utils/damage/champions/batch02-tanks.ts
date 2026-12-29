@@ -1,7 +1,7 @@
 import type { Kit, Rule } from './rule'
 import { after, before, compareTime } from '../clock'
 import { refuse } from '../errors'
-import { isolated, premise } from './impacts'
+import { premise } from './impacts'
 import { attack, hit, magic, needsControl, timed, utility } from './rule'
 
 // Tags of 201 and 113: `spelleffects` of https://wiki.leagueoflegends.com/en-us/Template:Data_{champion}/{ability}
@@ -94,6 +94,15 @@ function shatter(rule: Rule): Rule {
   }
 }
 
+const prison: Rule = (c) => {
+  if (c.conditions.maxRange) {
+    premise(c, 'Long R, full damage', 'R de longo alcance, dano total')
+    return [hit('magic', c.spell('SejuaniR', 'TotalDamageTooltip'))]
+  }
+  premise(c, 'R before the range threshold', 'R antes do alcance de fortalecimento')
+  return [hit('magic', c.spell('SejuaniR', 'MinorDamageTooltip'))]
+}
+
 export const sejuani: Kit = {
   AA: shatter(attack),
   Q: shatter(magic('SejuaniQ', 'TotalDamageTooltip')),
@@ -111,12 +120,12 @@ export const sejuani: Kit = {
     premise(c, 'E on an enemy with four Frost stacks', 'E contra alvo com quatro cargas de Congelamento')
     return [hit('magic', c.spell('SejuaniE', 'TotalDamage'))]
   },
-  R: isolated((c) => {
-    if (c.conditions.maxRange) {
-      premise(c, 'Long R, full damage', 'R de longo alcance, dano total')
-      return [hit('magic', c.spell('SejuaniR', 'TotalDamageTooltip'))]
-    }
-    premise(c, 'R before the range threshold', 'R antes do alcance de fortalecimento')
-    return [hit('magic', c.spell('SejuaniR', 'MinorDamageTooltip'))]
-  }, 'passive'),
+  // Glacial Prison stuns, and Icebreaker marks whoever she stuns (wiki, Fury_of_the_North).
+  R: (c) => {
+    const long = !!c.conditions.maxRange
+    const hits = shatter(prison)(c)
+    if (!c.isolated && !c.conditions.ccImmune)
+      timed(c, 'ice', 'stun', c.value('SejuaniR', long ? 'EmpoweredStunDuration' : 'BaseStunDuration'))
+    return hits
+  },
 }

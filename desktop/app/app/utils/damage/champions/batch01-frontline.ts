@@ -48,14 +48,16 @@ export const malphite: Kit = {
 // Tags: notes of Template:Data_Blitzcrank/Power_Fist and Static_Field, on the same wiki.
 // CDragon 16.24, champion 53. StaticField.PassiveDamage also uses mana.
 function fist(c: Cast) {
-  if (c.ranks.R && typeof c.conditions.staticReady !== 'boolean') refuse('passive')
+  // Once R is cast the passive is on cooldown, and attacks no longer leave a mark.
+  const spent = !!c.counters.fieldSpent
+  if (c.ranks.R && !spent && typeof c.conditions.staticReady !== 'boolean') refuse('passive')
   const hits = attack(c)
   if (c.key === 'E') {
     noCrit(c)
     c.note('empowered')
     hits[0] = { ...hit('physical', c.spell('PowerFist', 'TotalDamage')), attack: true, onHit: true, tag: 'both' }
   }
-  if (c.ranks.R && c.conditions.staticReady) {
+  if (c.ranks.R && !spent && c.conditions.staticReady) {
     if (before(c.time, c.counters.shock ?? 0)) refuse('timing')
     const delay = c.value('StaticField', 'ZapCountdown', c.ranks.R)
     c.counters.shock = after(c.time, delay)
@@ -69,8 +71,13 @@ export const blitzcrank: Kit = {
   Q: magic('RocketGrab'),
   W: utility,
   E: fist,
-  // Active destroys the shield before damage. The cast has no shield access yet.
-  R: () => refuse('effect'),
+  // The active destroys shields before its damage. With no shield on the target that changes nothing.
+  R: (c) => {
+    if (c.shield) refuse('effect')
+    c.counters.fieldSpent = 1
+    premise(c, 'R on a target with no shield', 'R em alvo sem escudo')
+    return [hit('magic', c.spell('StaticField', 'ActiveDamage'))]
+  },
 }
 
 // CDragon 16.24, champion 111. One target. No second Staggering Blow until its timer ends.
@@ -127,5 +134,5 @@ export const amumu: Kit = {
     return [pulse, { ...pulse, delay: 0.5 }]
   })),
   E: uncursed(magic('Tantrum', 'TantrumDamage')),
-  R: () => refuse('passive'),
+  R: uncursed(magic('CurseoftheSadMummy', 'RCalculatedDamage')),
 }

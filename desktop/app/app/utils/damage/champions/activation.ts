@@ -9,12 +9,12 @@ import { refuse } from '../errors'
  */
 export const activations: Readonly<Record<number, string>> = {
   1: 'FFFX', 17: 'FFFH', 21: 'FFFX', 22: 'HFFF', 25: 'FFFX', 31: 'FFHF',
-  63: 'XXXX', 67: 'FXFH', 75: 'FFXX', 76: 'FFFX', 81: 'FHFF', 86: 'FFHF',
+  63: 'XXXX', 67: 'FXFH', 75: 'FFXX', 76: 'FFFH', 81: 'FHFF', 86: 'FFHF',
   99: 'FFZF', 103: 'FFFH', 115: 'FZFF', 122: 'FFFX',
   15: 'FFFF', 16: 'FFFF', 18: 'FFHF', 32: 'HXFF', 37: 'FFFF', 40: 'ZFFX',
   45: 'FFFF', 51: 'FHFF', 53: 'FFFX', 54: 'FHFF', 61: 'FFFF',
   89: 'FFFF', 101: 'XFFH', 110: 'ZXFF', 111: 'FFFF', 147: 'FFFF',
-  222: 'XFFF', 236: 'FFFH', 267: 'FFHF', 518: 'FZFF',
+  222: 'HFFF', 236: 'FFFH', 267: 'FFHF', 518: 'FZFF',
   4: 'FXXZ', 12: 'FFHF', 13: 'FFFF', 30: 'FFHH', 42: 'FFFH',
   43: 'FFFH', 57: 'FFFF', 85: 'FHZX', 112: 'HFFH', 113: 'FFHX',
   117: 'FFHF', 134: 'HXFF', 142: 'XXFX', 161: 'FHFX', 201: 'HFFF',
@@ -27,6 +27,16 @@ export const activations: Readonly<Record<number, string>> = {
   29: 'FFFF', 96: 'FFFH', 119: 'HFFX', 145: 'FFFF', 202: 'FFHH', 360: 'FFFF', 429: 'FFFF', 498: 'FFFF',
   2: 'FFFF', 11: 'FFHF', 23: 'FFFF', 48: 'FFFF', 56: 'FFFH', 120: 'HFFF', 234: 'FFFF', 887: 'FFFH',
   3: 'FFFF', 7: 'FZFH', 50: 'FFZH', 79: 'ZFFF', 127: 'FFZF', 143: 'FFFF', 163: 'FFFF', 893: 'HFFH',
+}
+
+/**
+ * Buttons that are no ability cast, so nothing that waits for one may see them.
+ * `passive`: nothing to press. `attack`: a basic attack under another button. `switch`: only changes form.
+ * https://wiki.leagueoflegends.com/en-us/Template:Data_Jinx/Switcheroo! and Template:Data_Nidalee/Aspect_of_the_Cougar:
+ * neither sets off on-cast effects.
+ */
+export const roles: Readonly<Record<string, 'passive' | 'attack' | 'switch'>> = {
+  '4E': 'passive', '17E': 'passive', '222Q': 'attack', '76R': 'switch',
 }
 
 // The first activation resolves the selected hit. A command during these

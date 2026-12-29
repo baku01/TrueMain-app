@@ -60,8 +60,10 @@ it('Camille adds maximum health on the outer half of W and current health inside
   expect(run('E').combo.total).toBeCloseTo(97.5)
   scenario.combo = [{ key: 'W', conditions: { edge: true } }]
   expect(run().combo.total).toBeCloseTo(337.5)
-  // R: nothing during the 0.5 s leap. Then 4% of 3000, and of the 2730 left.
-  expect(run('R', 'AA').combo.reason).toBe('timing')
+  // R: nothing during the 0.5 s leap, which a step without a delay waits for. Then 4% of 3000, and of the 2730 left.
+  expect(run('R', 'AA').combo.total).toBeCloseTo(270)
+  scenario.combo = [{ key: 'R' }, { key: 'AA', delay: 0.4 }]
+  expect(run().combo.reason).toBe('timing')
   scenario.combo = [{ key: 'R' }, { key: 'AA', delay: 0.5 }]
   expect(run().combo.total).toBeCloseTo(270)
   scenario.combo.push({ key: 'AA' })

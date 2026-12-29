@@ -2,6 +2,7 @@ import type { DamageData, DamageResult, DamageComparison } from '~/utils/damage/
 import { calculateDamage, chooseDamagePatch, compareDamage, loadDamageData } from '~/utils/damage'
 import { byId, copy, newBoard, scenario, target, type Board, type Catalogue, type Side } from '~/components/damage-calc/scenario'
 import { inspectBoard } from '~/components/damage-calc/exchange'
+import { prefillMarks } from '~/components/damage-calc/defaults'
 import { declared } from '~/components/damage-calc/declare'
 import { kitItemGroups, RIFT_SPELLS } from '~/utils/kit-items'
 import { createResolveBuild } from '~/utils/damage/build'
@@ -93,7 +94,12 @@ export function useDamageScenario() {
 
   function addTarget(duplicate: boolean) {
     if (board.value.targets.length >= 6) return
-    board.value.targets.push(duplicate ? copy(enemy.value) : target('dummy'))
+    const added = duplicate ? copy(enemy.value) : target('dummy')
+    if (!duplicate) {
+      prefillMarks(added, board.value.a.attacker.championId, 'a')
+      if (board.value.b) prefillMarks(added, board.value.b.attacker.championId, 'b')
+    }
+    board.value.targets.push(added)
     selected.value = board.value.targets.length - 1
   }
 

@@ -221,7 +221,7 @@ function afterImpact(owner: BuildContext, outcome: ImpactOutcome): ImpactEffect 
   if (!(outcome.damage > 0)) return
   const hits: DamageHit[] = []
   const conq = find(owner, 8010)
-  if (conq) grantConqueror(owner.championId, conq, outcome)
+  if (conq) grantConqueror(owner.championId ?? undefined, conq, outcome)
   if (find(owner, 8369) && source !== '8369') {
     counters.strikeStart ??= time
     if (before(time, after(counters.strikeStart, firstStrike.duration)))

@@ -160,7 +160,7 @@ describe('empowered attacks off the AA step', () => {
 
   // Jinx's rocket is her basic attack: 1.1 x (85.325 base AD at level 11 + 50) = 148.86.
   it('keeps the rocket of Jinx with Yun Tal', () => {
-    const rocket = spell('JinxQ', { RocketDamage: calc(stat(1.1, 2)) })
+    const rocket = spell('JinxQ', { RocketDamage: calc(stat(1.1, 2)) }, { RocketASPDPenalty: 0.1 })
     const jinx = play({ items: [{ id: 3032, stacks: 0 }], conditions: { melee: false } }, [q()], 222, [rocket])
     Object.assign(jinx.stats, { attackdamage: 59, attackdamageperlevel: 3 })
     expect(jinx.run().line('Q').total).toBeCloseTo(148.8575, 2)
