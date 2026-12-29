@@ -16,7 +16,7 @@ Part of the [decision log](../decisions.md). Format: **Decision** — why — `s
 
 **Bind local Jev work to the request and provider selected at click time.** Cancel it when the request ends or the provider changes. A Local click must never reach the paid TypeSafe API. (2026-12-28) — #26.
 
-**A long local read waits for the player.** Verdict reads four questions a batch, one pass of the model, and one batch at a time, so each has its own time limit. A read projected past a minute on this computer asks before going on, can be stopped from the button, and shows no partial ranking when stopped: a stopped Ask again keeps the previous ranking, marked as such, only while the draft is the same. The paid API is never offered as the way out: the player chose Local. Without a compatible graphics card a whole pick takes longer than a champion select leaves. (2026-12-28) — #22.
+**The Local mode orders champion picks by the source's statistics alone; no local model reads the draft.** Measured on 2026-12-20, OpenJev Verdict got 30 of 82 questions right, fewer than constant answers would, and it made the screen wait — minutes without a compatible graphics card. Verdict, its download and its pacing are removed, and the app deletes the files it left (its own folder only, never Teacher's). Teacher still orders a build's purchases, and a saved Local choice stays Local: nobody is moved to the paid API. This reverses the local read of the pick. (2026-12-28) — #22.
 
 **Share one Teacher download per session.** Only the current session with a waiting request may save the model, so a late download cannot undo removal. (2026-12-28) — #26.
 
@@ -1072,7 +1072,7 @@ scores an off-class item low; the item reads' cache key carries the questions' v
   share on another scale is brought to the first source's before it is pooled — Blitz's picks to ten a game, op.gg's
   cores from the games that finished three items —, op.gg's rounded rates are recomputed from its counts, two patches
   are never blended, and a list read without one of its sources is read again after a minute. Jev is asked again three
-  times when busy (429, 529), once after a failure on the way, never the local model; Teacher never takes a purchase
+  times when busy (429, 529), once after a failure on the way; Teacher never takes a purchase
   that wins credibly less than the most played (2026-12-22) — #24
 - Every palette theme is made legible by one rule (`flavorTokens`, `utils/contrast`) rather than theme by theme: small
   text and accents reach 4.5:1 on a pane, faint type and marks 3:1, a published colour that falls short moved the

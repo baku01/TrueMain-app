@@ -11,7 +11,7 @@ import { buildReads, laneFits } from '~/utils/jev-build-reads'
 import type { Needs, RankedSlot } from '~/utils/jev-recommend'
 import type { JevBase, LoadedBase } from '~/utils/jev-bases'
 import type { Outcome } from '~/utils/jev-answers'
-import { jevModel, jevReady } from '~/utils/jev'
+import { JEV_MODEL, jevReady } from '~/utils/jev'
 import { answeredBy, askBatches, jevStatusForClick, mergeAsked, outcomeOf, textsFailure, useJevLifetime } from '~/utils/jev-ask'
 import type { SlotStats } from '~/utils/jev-item-stats'
 import type { ItemOption } from '~/utils/sources/model'
@@ -187,7 +187,7 @@ export function useJevBuild(
     if (failure && !partial) return { status: 'error', failure }
     if (!partial) memo.clear()
     // Kept for the session under the version that answered (`answeredBy`); used for this answer whichever did.
-    const model = answeredBy(asked, jevModel())
+    const model = answeredBy(asked, JEV_MODEL)
     reads.keep(answers, model)
     const itemReads = reads.itemReads(answers, model)
     const fits = laneFits(answers)

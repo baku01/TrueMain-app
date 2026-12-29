@@ -1,8 +1,7 @@
 import { getCurrentInstance, getCurrentScope, onScopeDispose, watch } from 'vue'
 import type { JevAnswer, JevReply, JevState, JevQuestion } from '~/utils/jev'
-import type { LocalRead } from '~/utils/jev-pace'
 import type { Request } from '~/utils/jev-read'
-import { LOCAL_MODEL, askJev, jevKeyStatus, jevModel, jevProvider } from '~/utils/jev'
+import { JEV_MODEL, askJev, jevKeyStatus, jevProvider } from '~/utils/jev'
 
 /**
  * Jev's batches asked so that one failing does not lose the others: each is
@@ -47,8 +46,7 @@ export interface Asked {
  * not held that long. A failure on the way (408, any other 5xx, no
  * connection, no answer in time) is asked again once: TypeSafe's SDKs retry
  * those too (docs.typesafe.ai/sdk/python/api/retries), but each of ours may
- * hold the page the shell's whole timeout. Never the local model's: its
- * failure is not a network's, and it reads for seconds.
+ * hold the page the shell's whole timeout.
  */
 export const RETRIES = 3
 export const BACKOFF_MS = 1000
@@ -58,7 +56,6 @@ const BUSY = new Set([429, 529])
 /** How many more times a failure is worth asking on its own. */
 function retriesOf(failure: JevFailure): number {
   if (failure.status !== null && BUSY.has(failure.status)) return RETRIES
-  if (jevModel() === LOCAL_MODEL) return 0
   const transient = failure.status === null ? failure.kind === 'unreachable' : failure.status === 408 || failure.status >= 500
   return transient ? 1 : 0
 }
@@ -103,12 +100,12 @@ export function failureOf(error: unknown): JevFailure {
   const status = statusOf(error, message)
   if (/local Jev ask cancelled|Teacher: cancelled|Teacher: local provider is disabled/i.test(message))
     return { kind: 'other', status, message: '', retryable: true }
-  // No key for TypeSafe, or the local model chosen and not downloaded: either way, Settings.
-  if (/no Jev API key|local Jev model is not downloaded/i.test(message)) return { kind: 'noKey', status, message, retryable: false }
+  // No key for TypeSafe: Settings.
+  if (/no Jev API key/i.test(message)) return { kind: 'noKey', status, message, retryable: false }
   if (status === 401 || status === 403) return { kind: 'badKey', status, message, retryable: false }
   if (status === 429) return { kind: 'rateLimited', status, message, retryable: true }
   if (status !== null) return { kind: 'http', status, message, retryable: !REFUSED.has(status) }
-  // The local model past its time limit (`localInvoke` in `jev.ts`): what it read is kept, the rest asked on the next click.
+  // Teacher past its time limit (`localInvoke` in `jev.ts`).
   if (/local Jev timed out/i.test(message)) return { kind: 'slow', status, message, retryable: true }
   if (/unreachable|timed? ?out|network|fetch/i.test(message)) return { kind: 'unreachable', status, message, retryable: true }
   return { kind: 'other', status, message, retryable: true }
@@ -137,7 +134,7 @@ export async function jevStatusForClick(signal: AbortSignal) {
   return status?.provider ? status : null
 }
 
-/** Keep answers across changes of the board, but stop local work when
+/** Keep answers across changes of the board, but stop an ask when
  * leaving the page or switching Jev off in the draft. */
 export function useJevLifetime() {
   let controller = new AbortController()
@@ -164,12 +161,6 @@ export interface AskOptions {
    * that failed. Its owner clears it once an ask answers in full.
    */
   memo?: Map<string, JevReply>
-  /**
-   * A local read (`utils/jev-pace`): told the questions of this ask as it starts
-   * (`asked`), then those of each batch as it settles (`done`), a memo's
-   * included; each batch sent to the model goes through its `turn`.
-   */
-  local?: LocalRead
 }
 
 const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
@@ -196,46 +187,24 @@ async function askOne(part: Request, ask: Ask, wait: (ms: number) => Promise<voi
 }
 
 /**
- * The local model reads one batch at a time and a batch's time limit counts its
- * wait in the queue (`localInvoke`): each is sent once the one before it
- * settled, whichever ask it belongs to, so each has the whole limit.
- */
-let localLine: Promise<unknown> = Promise.resolve()
-function inLine<T>(work: () => Promise<T>): Promise<T> {
-  const turn = localLine.then(work)
-  localLine = turn.catch(() => {})
-  return turn
-}
-
-/**
  * Every batch asked, each settled on its own (`Promise.allSettled`): the answers
- * that came back, merged, and how many did. TypeSafe's are sent at once, the
- * local model's one after the other (`inLine`).
+ * that came back, merged, and how many did. They are sent at once.
  */
 export async function askBatches(parts: Request[], options: AskOptions = {}): Promise<Asked> {
-  const { ask = askJev, wait = pause, random = Math.random, memo, signal, local } = options
-  const model = jevModel()
-  const sizeOf = (part: Request) => Object.keys(part.questions).length
+  const { ask = askJev, wait = pause, random = Math.random, memo, signal } = options
   const send: Ask = (state, questions) => {
     if (signal?.aborted) throw new Error('local Jev ask cancelled')
     return ask(state, questions)
   }
-  local?.count(parts.reduce((sum, part) => sum + sizeOf(part), 0), 0)
   const settled = await Promise.allSettled(parts.map(async (part) => {
-    // Keyed by the model too: after a switch, a batch the other one answered is not served for this one.
-    const key = memo ? `${model}|${JSON.stringify(part)}` : ''
-    const one = () => askOne(part, send, wait, random)
-    try {
-      const known = memo?.get(key)
-      if (known) return known
-      const reply = await (model === LOCAL_MODEL ? inLine(() => (local ? local.turn(sizeOf(part), one) : one())) : one())
-      // A batch with answers dropped is asked again whole next time, not served from here.
-      if (!reply.dropped.length) memo?.set(key, reply)
-      return reply
-    }
-    finally {
-      local?.count(0, sizeOf(part))
-    }
+    // Keyed by the model too: a batch another version answered is not served for this one.
+    const key = memo ? `${JEV_MODEL}|${JSON.stringify(part)}` : ''
+    const known = memo?.get(key)
+    if (known) return known
+    const reply = await askOne(part, send, wait, random)
+    // A batch with answers dropped is asked again whole next time, not served from here.
+    if (!reply.dropped.length) memo?.set(key, reply)
+    return reply
   }))
   const answers: Record<string, JevAnswer> = {}
   const models = new Set<string>()

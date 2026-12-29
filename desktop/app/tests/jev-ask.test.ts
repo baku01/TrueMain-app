@@ -1,10 +1,9 @@
 import type { JevAnswer, JevQuestion, JevReply } from '~/utils/jev'
 import type { Request } from '~/utils/jev-read'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BACKOFF_MS, MAX_WAIT_MS, RETRIES, answeredBy, askBatches, backoffOf, failureOf, keyFailure, mergeAsked, outcomeOf, retryAfterOf, retryable } from '~/utils/jev-ask'
 
-const model = vi.hoisted(() => ({ name: 'jev-test' }))
-vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevModel: () => model.name, LOCAL_MODEL: 'openjev-local', LOCAL_BATCH: 24, jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
+vi.mock('~/utils/jev', () => ({ askJev: vi.fn(), JEV_MODEL: 'jev-test', jevReady: (status: { set: boolean, ready?: boolean }) => status.ready ?? status.set }))
 
 const score: JevAnswer = { type: 'score', score: 2, confidence: 1, probabilities: {} }
 const question: JevQuestion = { type: 'score', instructions: 'q', criteria: ['a', 'b', 'c'] }
@@ -29,19 +28,15 @@ const failingFirst = (times: number, error: unknown) => {
 describe('failureOf', () => {
   it('tells a missing key, a refused one, too many requests and another status apart, from the shell\'s message or the fetch error', () => {
     expect(failureOf('no Jev API key is set')).toMatchObject({ kind: 'noKey' })
-    // The local model chosen but not downloaded (`LocalError::NotInstalled`): Settings, like a missing key.
-    expect(failureOf('the local Jev model is not downloaded')).toMatchObject({ kind: 'noKey', retryable: false })
-    // A local load or read failure keeps the shell's words for the alert.
-    expect(failureOf('local Jev failed: model load failed: GLiClass uni-encoder requires scorer_type=mlp')).toMatchObject({ kind: 'other', message: 'local Jev failed: model load failed: GLiClass uni-encoder requires scorer_type=mlp' })
+    // Teacher failing to load or run keeps the shell's words for the alert.
+    expect(failureOf('local Jev failed: Teacher checkpoint checksum mismatch')).toMatchObject({ kind: 'other', message: 'local Jev failed: Teacher checkpoint checksum mismatch' })
     expect(failureOf('Jev answered 401 Unauthorized: bad key')).toMatchObject({ kind: 'badKey', status: 401 })
     expect(failureOf(Object.assign(new Error('Forbidden'), { statusCode: 403 }))).toMatchObject({ kind: 'badKey', status: 403 })
     expect(failureOf('Jev answered 429 Too Many Requests: slow down')).toMatchObject({ kind: 'rateLimited', status: 429 })
     expect(failureOf('Jev answered 502 Bad Gateway: ')).toMatchObject({ kind: 'http', status: 502 })
     expect(failureOf('Jev unreachable: error sending request')).toMatchObject({ kind: 'unreachable', status: null })
-    // The local model past its time limit: its own words, retried on the next click.
+    // Teacher past its time limit: its own words, retried on the next click.
     expect(failureOf(new Error('local Jev timed out'))).toMatchObject({ kind: 'slow', retryable: true })
-    // A request the local model refuses as it is (too long, malformed): a 400, not asked again.
-    expect(failureOf({ status: 400, message: 'local Jev refused the request: part of the state was dropped' })).toMatchObject({ kind: 'http', status: 400, retryable: false })
     expect(failureOf(new Error('our champion is not known yet'))).toMatchObject({ kind: 'other' })
     // The shell's own error object, when it passes the status on (`jev.rs`).
     expect(failureOf({ status: 529, retryAfter: '2', message: 'Jev answered 529: overloaded' })).toMatchObject({ kind: 'http', status: 529, message: 'Jev answered 529: overloaded' })
@@ -137,14 +132,6 @@ describe('askBatches', () => {
     expect((await askBatches([part('a')], { ask: failingFirst(1, 'Jev answered 502 Bad Gateway: '), wait })).coverage.answered).toBe(1)
   })
 
-  it('never asks the local model again by itself after a failure', async () => {
-    model.name = 'openjev-local'
-    const refused = jev(['a'], 'Jev answered 500 Internal Server Error: ')
-    await askBatches([part('a')], { ask: refused, wait })
-    model.name = 'jev-test'
-    expect(refused).toHaveBeenCalledTimes(1)
-  })
-
   it('counts an answer Jev dropped as not come back, and asks its batch again next time', async () => {
     const memo = new Map<string, JevReply>()
     const short = vi.fn(async () => reply({ a: score }, { dropped: ['b'] }))
@@ -171,51 +158,16 @@ describe('askBatches', () => {
     expect(Object.keys(merged.answers)).toEqual(['b'])
     expect(merged.failure).toMatchObject({ kind: 'http' })
   })
-})
 
-describe('askBatches on this computer', () => {
-  beforeEach(() => { model.name = 'openjev-local' })
-  afterEach(() => { model.name = 'jev-test' })
-
-  /** Jev as a fake that answers a batch only when told to. */
-  const held = () => {
-    const sent: string[] = []
+  it('sends the batches at once', async () => {
     const release: (() => void)[] = []
     const ask = vi.fn((_state: unknown, questions: Record<string, JevQuestion>) => new Promise<JevReply>((resolve) => {
-      sent.push(Object.keys(questions).join())
       release.push(() => resolve(reply(Object.fromEntries(Object.keys(questions).map(name => [name, score])))))
     }))
-    return { sent, release, ask }
-  }
-
-  it('sends one batch at a time, in order, across the asks made together', async () => {
-    const { sent, release, ask } = held()
-    const first = askBatches([part('a'), part('b')], { ask })
-    const second = askBatches([part('c')], { ask })
-    for (const count of [1, 2, 3]) {
-      await vi.waitFor(() => expect(sent).toHaveLength(count))
-      release[count - 1]!()
-    }
-    expect(Object.keys((await first).answers)).toEqual(['a', 'b'])
-    expect(Object.keys((await second).answers)).toEqual(['c'])
-    expect(sent).toEqual(['a', 'b', 'c'])
-  })
-
-  it('keeps the batches around a middle one that failed, and asks only that one again', async () => {
-    const memo = new Map<string, JevReply>()
-    const parts = [part('a'), part('b'), part('c')]
-    const steps: [number, number][] = []
-    const local = { count: (total: number, done: number) => steps.push([total, done]), turn: <T>(_questions: number, work: () => Promise<T>) => work() }
-    const asked = await askBatches(parts, { ask: jev(['b'], new Error('local Jev timed out')), wait, memo, local })
-    expect(Object.keys(asked.answers)).toEqual(['a', 'c'])
-    expect(asked.coverage).toEqual({ asked: 3, answered: 2 })
-    expect(asked.failure).toMatchObject({ kind: 'slow', retryable: true })
-    expect(steps).toEqual([[3, 0], [0, 1], [0, 1], [0, 1]])
-    const again = jev()
-    const second = await askBatches(parts, { ask: again, wait, memo })
-    expect(again).toHaveBeenCalledTimes(1)
-    expect(Object.keys(again.mock.calls[0]![1])).toEqual(['b'])
-    expect(Object.keys(second.answers)).toEqual(['a', 'b', 'c'])
+    const asked = askBatches([part('a'), part('b')], { ask })
+    expect(ask).toHaveBeenCalledTimes(2)
+    release.forEach(answer => answer())
+    expect((await asked).coverage).toEqual({ asked: 2, answered: 2 })
   })
 
   it('sends none of the batches left once the ask is cancelled', async () => {
@@ -227,14 +179,5 @@ describe('askBatches on this computer', () => {
     const asked = await askBatches([part('a'), part('b'), part('c')], { ask, signal: controller.signal })
     expect(ask).toHaveBeenCalledTimes(1)
     expect(asked.coverage).toEqual({ asked: 3, answered: 1 })
-  })
-
-  it('leaves TypeSafe\'s batches sent at once', async () => {
-    model.name = 'jev-test'
-    const { release, ask } = held()
-    const asked = askBatches([part('a'), part('b')], { ask })
-    expect(ask).toHaveBeenCalledTimes(2)
-    release.forEach(answer => answer())
-    expect((await asked).coverage).toEqual({ asked: 2, answered: 2 })
   })
 })
